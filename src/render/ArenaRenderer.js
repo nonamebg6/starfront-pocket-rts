@@ -1,0 +1,2990 @@
+import {
+  ENTITY_KINDS,
+  FOG_STATE,
+  GRID_COLS,
+  GRID_ROWS,
+  TILE_SIZE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../data/constants.js';
+import { getBuildingDef, getFaction } from '../data/factions.js';
+import { getMap } from '../data/maps.js';
+
+const INK = '#14111f';
+const SHADOW_COLOR = 'rgba(20, 17, 31, 0.34)';
+
+function clamp(v, min, max) {
+  return v < min ? min : v > max ? max : v;
+}
+
+function hash2d(x, y) {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function idSeed(id) {
+  if (typeof id === 'number') return Number.isFinite(id) ? id : 0;
+  if (!id) return 0;
+  const str = String(id);
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (h * 31 + str.charCodeAt(i)) | 0;
+  }
+  return h * 0.13;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function drawStarPolygonPath(ctx, cx, cy, outerR, innerR, points, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = rot + (i * Math.PI) / points;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+export class ArenaRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.dpr = 1;
+    this.cssWidth = WORLD_WIDTH;
+    this.cssHeight = WORLD_HEIGHT;
+    this.scale = 1;
+    this.offsetX = 0;
+    this.offsetY = 0;
+
+    this._terrainCache = new Map();
+    this._fogCanvas = this._createOffscreenCanvas(270, 480);
+    this._fogCtx = this._fogCanvas.getContext('2d');
+    this._localTapMarkers = [];
+    this._lastTime = 0;
+
+    this.resize();
+  }
+
+  _createOffscreenCanvas(width, height) {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = height;
+      return c;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') {
+      return new OffscreenCanvas(width, height);
+    }
+    return {
+      width,
+      height,
+      getContext: () => null,
+    };
+  }
+
+  resize() {
+    if (!this.canvas) return;
+    const rect = this.canvas.getBoundingClientRect
+      ? this.canvas.getBoundingClientRect()
+      : { width: this.canvas.clientWidth || WORLD_WIDTH, height: this.canvas.clientHeight || WORLD_HEIGHT };
+
+    const cssW = Math.max(1, rect.width || this.canvas.clientWidth || WORLD_WIDTH);
+    const cssH = Math.max(1, rect.height || this.canvas.clientHeight || WORLD_HEIGHT);
+    const dpr = typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
+
+    this.dpr = dpr;
+    this.cssWidth = cssW;
+    this.cssHeight = cssH;
+
+    const targetW = Math.max(1, Math.round(cssW * dpr));
+    const targetH = Math.max(1, Math.round(cssH * dpr));
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+      this.canvas.width = targetW;
+      this.canvas.height = targetH;
+    }
+
+    this.scale = Math.min(cssW / WORLD_WIDTH, cssH / WORLD_HEIGHT);
+    this.offsetX = (cssW - WORLD_WIDTH * this.scale) / 2;
+    this.offsetY = (cssH - WORLD_HEIGHT * this.scale) / 2;
+  }
+
+  getLayout() {
+    return {
+      offsetX: this.offsetX,
+      offsetY: this.offsetY,
+      scale: this.scale,
+      cssWidth: this.cssWidth,
+      cssHeight: this.cssHeight,
+      dpr: this.dpr,
+    };
+  }
+
+  screenToWorld(clientX, clientY, viewerTeam = 0) {
+    const rect = this.canvas.getBoundingClientRect
+      ? this.canvas.getBoundingClientRect()
+      : { left: 0, top: 0, width: this.cssWidth, height: this.cssHeight };
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const wx = clamp((sx - this.offsetX) / this.scale, 0, WORLD_WIDTH);
+    const dy = clamp((sy - this.offsetY) / this.scale, 0, WORLD_HEIGHT);
+    const wy = viewerTeam === 1 ? WORLD_HEIGHT - dy : dy;
+    return { x: wx, y: wy, wx, wy, displayY: dy };
+  }
+
+  worldToScreen(wx, wy, viewerTeam = 0) {
+    const rect = this.canvas.getBoundingClientRect
+      ? this.canvas.getBoundingClientRect()
+      : { left: 0, top: 0 };
+    const dy = viewerTeam === 1 ? WORLD_HEIGHT - wy : wy;
+    const sx = this.offsetX + wx * this.scale;
+    const sy = this.offsetY + dy * this.scale;
+    return {
+      x: sx,
+      y: sy,
+      clientX: rect.left + sx,
+      clientY: rect.top + sy,
+    };
+  }
+
+  addTapMarker(wx, wy, kind = 'move') {
+    const now = typeof performance !== 'undefined' ? performance.now() * 0.001 : Date.now() * 0.001;
+    this._localTapMarkers.push({
+      x: wx,
+      y: wy,
+      kind,
+      createdAt: now,
+      duration: 0.75,
+    });
+    if (this._localTapMarkers.length > 16) {
+      this._localTapMarkers.shift();
+    }
+  }
+
+  _mapY(wy, viewerTeam) {
+    return viewerTeam === 1 ? WORLD_HEIGHT - wy : wy;
+  }
+
+  _mapRectY(wy, wh, viewerTeam) {
+    return viewerTeam === 1 ? WORLD_HEIGHT - (wy + wh) : wy;
+  }
+
+  _mapAngle(angle, viewerTeam) {
+    if (angle == null) return 0;
+    return viewerTeam === 1 ? -angle : angle;
+  }
+
+  _getNowSec(viewSnapshot) {
+    if (typeof performance !== 'undefined') return performance.now() * 0.001;
+    return viewSnapshot?.time ?? 0;
+  }
+
+  render(viewSnapshot, uiState = {}) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    if (
+      this.canvas.clientWidth &&
+      (Math.abs(this.canvas.clientWidth - this.cssWidth) > 1 ||
+        Math.abs(this.canvas.clientHeight - this.cssHeight) > 1)
+    ) {
+      this.resize();
+    }
+
+    const viewerTeam = viewSnapshot?.viewerTeam === 1 ? 1 : 0;
+    const mapId = viewSnapshot?.mapId || viewSnapshot?.map?.id || 'twin_bridges';
+    const map = getMap(mapId) || getMap('twin_bridges');
+    const now = this._getNowSec(viewSnapshot);
+    this._lastTime = now;
+
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 1. Ambient cartoon edge fill (covers full viewport so nothing ever looks cropped)
+    this._drawAmbientBackdrop(ctx, map, now);
+
+    // Transform into canonical 540x960 world space
+    ctx.translate(this.offsetX, this.offsetY);
+    ctx.scale(this.scale, this.scale);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.clip();
+
+    // 2. Cached static map terrain
+    const terrainCanvas = this._getTerrainCanvas(map, viewerTeam);
+    ctx.drawImage(terrainCanvas, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    // 3. Live chasm ripples / lava glow & Swarm Bio-Creep
+    this._drawAnimatedMapDetails(ctx, map, viewerTeam, now);
+
+    const entities = this._extractEntities(viewSnapshot);
+    const buildings = [];
+    const units = [];
+    for (const ent of entities) {
+      if (ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) {
+        buildings.push(ent);
+      } else {
+        units.push(ent);
+      }
+    }
+
+    this._drawBioCreep(ctx, buildings, viewerTeam, now);
+
+    // 4. Watchtower dais & capture ring
+    this._drawWatchtower(ctx, viewSnapshot?.watchtower || map.watchtower, viewerTeam, now);
+
+    // 5. Resources (minerals, gold minerals, vespene geysers)
+    const resources = viewSnapshot?.resources || map.resources || [];
+    this._drawResources(ctx, resources, buildings, viewerTeam, now);
+
+    // 6. Ghost buildings in explored Fog of War
+    if (viewSnapshot?.ghostBuildings?.length) {
+      this._drawGhostBuildings(ctx, viewSnapshot.ghostBuildings, viewerTeam);
+    }
+
+    // 7. Ground target bounce rings (under units so units walk over them)
+    this._drawTapMarkers(ctx, uiState?.tapMarkers, viewerTeam, now);
+
+    // 8. Selected building rally line
+    this._drawSelectedBuildingRally(ctx, buildings, uiState, viewerTeam, now);
+
+    // 9. Ground layer: buildings & ground units sorted by display Y
+    const groundDrawables = [];
+    const airDrawables = [];
+    for (const b of buildings) {
+      const cy = b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE;
+      groundDrawables.push({ kind: 'building', entity: b, sortY: this._mapY(cy, viewerTeam) });
+    }
+    for (const u of units) {
+      const def = getFaction(u.factionId)?.units?.[u.typeId];
+      const isFlying = u.isFlying ?? def?.isFlying ?? false;
+      const sortY = this._mapY(u.y, viewerTeam);
+      if (isFlying) {
+        airDrawables.push({ kind: 'unit', entity: u, sortY });
+      } else {
+        groundDrawables.push({ kind: 'unit', entity: u, sortY });
+      }
+    }
+
+    groundDrawables.sort((a, b) => a.sortY - b.sortY);
+    airDrawables.sort((a, b) => a.sortY - b.sortY);
+
+    // Ground shadows pass
+    for (const item of groundDrawables) {
+      if (item.kind === 'building') {
+        this._drawBuildingShadow(ctx, item.entity, viewerTeam);
+      } else {
+        this._drawUnitShadow(ctx, item.entity, viewerTeam, false);
+      }
+    }
+    for (const item of airDrawables) {
+      this._drawUnitShadow(ctx, item.entity, viewerTeam, true);
+    }
+
+    // Ground entities pass
+    const selectedUnitIds = this._toIdSet(uiState?.selectedUnitIds);
+    for (const item of groundDrawables) {
+      if (item.kind === 'building') {
+        this._drawBuilding(ctx, item.entity, viewerTeam, uiState, now);
+      } else {
+        this._drawUnit(ctx, item.entity, viewerTeam, selectedUnitIds, uiState, now);
+      }
+    }
+
+    // 10. Medic heal beams & ground projectiles
+    this._drawMedicBeams(ctx, units, entities, viewerTeam, now);
+    this._drawProjectiles(ctx, viewSnapshot?.projectiles, viewerTeam, now);
+
+    // 11. Flying units pass
+    for (const item of airDrawables) {
+      this._drawUnit(ctx, item.entity, viewerTeam, selectedUnitIds, uiState, now);
+    }
+
+    // 12. Vision Zones (Scanner Sweep / Watcher Eye spores)
+    this._drawVisionZones(ctx, viewSnapshot?.visionZones, viewerTeam, now);
+
+    // 13. Comic starburst hit flashes & effects
+    this._drawEffects(ctx, viewSnapshot?.effects, viewerTeam, now);
+
+    // 14. 3-State Cartoon Fog of War Layer
+    if (viewSnapshot?.fogGrid) {
+      this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam, now);
+    }
+
+    // 15. Re-draw crisp selection rings / HP bars / squad badges / placement / targeting / lasso above fog
+    this._drawUnitOverlays(ctx, units, viewerTeam, selectedUnitIds, uiState);
+    this._drawBuildingOverlays(ctx, buildings, viewerTeam, uiState);
+
+    if (uiState?.placementMode) {
+      this._drawPlacementOverlay(ctx, map, buildings, uiState.placementMode, viewerTeam, now);
+    }
+    if (uiState?.targetingAbility) {
+      this._drawTargetingOverlay(ctx, uiState.targetingAbility, viewerTeam, now);
+    }
+    if (uiState?.lassoRect) {
+      this._drawLassoRect(ctx, uiState.lassoRect, viewerTeam);
+    }
+    if (uiState?.tutorialBeacon) {
+      this._drawTutorialBeacon(ctx, uiState.tutorialBeacon, viewerTeam, now);
+    }
+
+    ctx.restore();
+
+    // Crisp outer comic frame border around 540x960 arena
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    ctx.restore();
+  }
+
+  _extractEntities(viewSnapshot) {
+    if (!viewSnapshot) return [];
+    if (Array.isArray(viewSnapshot.entities)) return viewSnapshot.entities;
+    const out = [];
+    if (Array.isArray(viewSnapshot.buildings)) out.push(...viewSnapshot.buildings);
+    if (Array.isArray(viewSnapshot.units)) out.push(...viewSnapshot.units);
+    return out;
+  }
+
+  _toIdSet(val) {
+    if (!val) return new Set();
+    if (val instanceof Set) return val;
+    if (Array.isArray(val)) return new Set(val);
+    return new Set();
+  }
+
+  _drawAmbientBackdrop(ctx, map, now) {
+    const t = map.theme;
+    const grad = ctx.createLinearGradient?.(0, 0, 0, this.cssHeight);
+    if (grad?.addColorStop) {
+      grad.addColorStop(0, t.groundEdge);
+      grad.addColorStop(0.5, t.chasmColor);
+      grad.addColorStop(1, t.groundEdge);
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = t.chasmColor;
+    }
+    ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
+
+    // Subtle diagonal 2000s cartoon halftone stripe bands in the outer margin
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = t.accentColor || '#ffffff';
+    const stripeSpacing = 36;
+    const shift = (now * 12) % stripeSpacing;
+    for (let x = -this.cssHeight; x < this.cssWidth + this.cssHeight; x += stripeSpacing) {
+      ctx.beginPath();
+      ctx.moveTo(x + shift, 0);
+      ctx.lineTo(x + 14 + shift, 0);
+      ctx.lineTo(x - this.cssHeight * 0.35 + 14 + shift, this.cssHeight);
+      ctx.lineTo(x - this.cssHeight * 0.35 + shift, this.cssHeight);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Hard comic drop shadow behind the 540x960 battlefield panel
+    ctx.fillStyle = 'rgba(20, 17, 31, 0.55)';
+    ctx.fillRect(
+      this.offsetX + 6 * this.scale,
+      this.offsetY + 6 * this.scale,
+      WORLD_WIDTH * this.scale,
+      WORLD_HEIGHT * this.scale
+    );
+  }
+
+  _getTerrainCanvas(map, viewerTeam) {
+    const key = `${map.id}_${viewerTeam}`;
+    if (this._terrainCache.has(key)) return this._terrainCache.get(key);
+
+    const c = this._createOffscreenCanvas(WORLD_WIDTH, WORLD_HEIGHT);
+    const tctx = c.getContext('2d');
+    if (!tctx) return c;
+
+    tctx.lineJoin = 'round';
+    tctx.lineCap = 'round';
+    const theme = map.theme;
+
+    // Base ground
+    tctx.fillStyle = theme.groundBase;
+    tctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    // Cartoon stepped terrain patches & cel-shaded lane accents
+    tctx.fillStyle = theme.groundAlt;
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let col = 0; col < GRID_COLS; col++) {
+        const h = hash2d(col, r);
+        const dr = viewerTeam === 1 ? GRID_ROWS - 1 - r : r;
+        const px = col * TILE_SIZE;
+        const py = dr * TILE_SIZE;
+        if (h > 0.72) {
+          drawRoundedRectPath(tctx, px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4, 6);
+          tctx.fill();
+        } else if (h < 0.14) {
+          tctx.beginPath();
+          tctx.arc(px + 10, py + 10, 4.5, 0, Math.PI * 2);
+          tctx.fill();
+        }
+      }
+    }
+
+    // Subtle centerline & lane guide markings
+    tctx.save();
+    tctx.globalAlpha = 0.2;
+    tctx.strokeStyle = theme.groundEdge;
+    tctx.lineWidth = 2;
+    tctx.setLineDash([8, 8]);
+    tctx.beginPath();
+    tctx.moveTo(0, WORLD_HEIGHT / 2);
+    tctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT / 2);
+    tctx.stroke();
+    tctx.restore();
+
+    // Subtle buildable zone boundary ticks
+    for (const team of [0, 1]) {
+      const bz = map.buildZones?.[team];
+      if (!bz) continue;
+      const boundaryRow = team === 0 ? bz.minRow : bz.maxRow + 1;
+      const yWorld = boundaryRow * TILE_SIZE;
+      const dy = this._mapY(yWorld, viewerTeam);
+      tctx.save();
+      tctx.strokeStyle = team === viewerTeam ? '#22c55e' : '#f43f5e';
+      tctx.globalAlpha = 0.25;
+      tctx.lineWidth = 2;
+      tctx.setLineDash([6, 6]);
+      tctx.beginPath();
+      tctx.moveTo(8, dy);
+      tctx.lineTo(WORLD_WIDTH - 8, dy);
+      tctx.stroke();
+      tctx.restore();
+    }
+
+    // Subtle expansion hint markers
+    for (const hint of map.expansionHints || []) {
+      const x = hint.tileX * TILE_SIZE;
+      const y = this._mapRectY(hint.tileY * TILE_SIZE, hint.tileH * TILE_SIZE, viewerTeam);
+      const w = hint.tileW * TILE_SIZE;
+      const h = hint.tileH * TILE_SIZE;
+      tctx.save();
+      tctx.strokeStyle = theme.groundEdge;
+      tctx.globalAlpha = 0.26;
+      tctx.lineWidth = 2;
+      tctx.setLineDash([5, 5]);
+      drawRoundedRectPath(tctx, x + 3, y + 3, w - 6, h - 6, 8);
+      tctx.stroke();
+      tctx.restore();
+    }
+
+    // Chasms
+    for (const rect of map.blockedTiles || []) {
+      if (rect.kind !== 'chasm') continue;
+      const x = rect.col * TILE_SIZE;
+      const w = rect.w * TILE_SIZE;
+      const h = rect.h * TILE_SIZE;
+      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+
+      // Cliff lip
+      tctx.fillStyle = theme.groundEdge;
+      tctx.fillRect(x, y, w, h);
+      // Inner chasm fill
+      tctx.fillStyle = theme.chasmColor;
+      tctx.fillRect(x + 2, y + 4, w - 4, h - 6);
+      // Highlight rim
+      tctx.fillStyle = theme.chasmAccent;
+      tctx.globalAlpha = 0.35;
+      tctx.fillRect(x + 4, y + 6, w - 8, 6);
+      tctx.globalAlpha = 1;
+
+      tctx.strokeStyle = INK;
+      tctx.lineWidth = 2.5;
+      tctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    }
+
+    // Bridges
+    for (const br of map.bridges || []) {
+      const x = br.col * TILE_SIZE;
+      const w = br.w * TILE_SIZE;
+      const h = br.h * TILE_SIZE;
+      const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
+
+      // Drop shadow onto chasm
+      tctx.fillStyle = SHADOW_COLOR;
+      tctx.fillRect(x + 2, y + 5, w - 4, h);
+
+      // Bridge deck
+      tctx.fillStyle = theme.bridgeColor;
+      drawRoundedRectPath(tctx, x + 1, y - 2, w - 2, h + 4, 5);
+      tctx.fill();
+
+      // Trim bands top & bottom
+      tctx.fillStyle = theme.bridgeTrim;
+      tctx.fillRect(x + 2, y - 1, w - 4, 6);
+      tctx.fillRect(x + 2, y + h - 4, w - 4, 5);
+
+      // Plank seams
+      tctx.strokeStyle = INK;
+      tctx.lineWidth = 1.6;
+      for (let px = x + 14; px < x + w - 4; px += 14) {
+        tctx.beginPath();
+        tctx.moveTo(px, y + 5);
+        tctx.lineTo(px, y + h - 4);
+        tctx.stroke();
+      }
+
+      // Bold ink outline
+      tctx.lineWidth = 3;
+      drawRoundedRectPath(tctx, x + 1, y - 2, w - 2, h + 4, 5);
+      tctx.stroke();
+
+      // Corner rivets
+      tctx.fillStyle = '#ffffff';
+      for (const [rx, ry] of [
+        [x + 6, y + 2],
+        [x + w - 6, y + 2],
+        [x + 6, y + h - 1],
+        [x + w - 6, y + h - 1],
+      ]) {
+        tctx.beginPath();
+        tctx.arc(rx, ry, 2, 0, Math.PI * 2);
+        tctx.fill();
+      }
+    }
+
+    // Rocks (cel-shaded boulders)
+    for (const rect of map.blockedTiles || []) {
+      if (rect.kind !== 'rock') continue;
+      const x = rect.col * TILE_SIZE;
+      const w = rect.w * TILE_SIZE;
+      const h = rect.h * TILE_SIZE;
+      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+
+      // Ground drop shadow
+      tctx.fillStyle = SHADOW_COLOR;
+      tctx.beginPath();
+      tctx.ellipse(x + w / 2 + 3, y + h - 2, w * 0.48, h * 0.34, 0, 0, Math.PI * 2);
+      tctx.fill();
+
+      // Rock body polygon
+      tctx.fillStyle = theme.rockColor;
+      tctx.beginPath();
+      tctx.moveTo(x + 5, y + h * 0.72);
+      tctx.lineTo(x + w * 0.16, y + h * 0.22);
+      tctx.lineTo(x + w * 0.54, y + 4);
+      tctx.lineTo(x + w * 0.88, y + h * 0.26);
+      tctx.lineTo(x + w - 4, y + h * 0.76);
+      tctx.lineTo(x + w * 0.65, y + h - 3);
+      tctx.lineTo(x + w * 0.24, y + h - 4);
+      tctx.closePath();
+      tctx.fill();
+
+      // Top-left cel highlight facet
+      tctx.fillStyle = theme.rockHighlight;
+      tctx.beginPath();
+      tctx.moveTo(x + w * 0.18, y + h * 0.26);
+      tctx.lineTo(x + w * 0.54, y + 6);
+      tctx.lineTo(x + w * 0.64, y + h * 0.42);
+      tctx.lineTo(x + w * 0.28, y + h * 0.5);
+      tctx.closePath();
+      tctx.fill();
+
+      // Bottom-right cel shadow crescent
+      tctx.fillStyle = 'rgba(20, 17, 31, 0.25)';
+      tctx.beginPath();
+      tctx.moveTo(x + w * 0.64, y + h * 0.42);
+      tctx.lineTo(x + w * 0.86, y + h * 0.28);
+      tctx.lineTo(x + w - 5, y + h * 0.75);
+      tctx.lineTo(x + w * 0.64, y + h - 4);
+      tctx.lineTo(x + w * 0.26, y + h - 5);
+      tctx.lineTo(x + w * 0.55, y + h * 0.65);
+      tctx.closePath();
+      tctx.fill();
+
+      // Ink outline
+      tctx.strokeStyle = INK;
+      tctx.lineWidth = 3;
+      tctx.beginPath();
+      tctx.moveTo(x + 5, y + h * 0.72);
+      tctx.lineTo(x + w * 0.16, y + h * 0.22);
+      tctx.lineTo(x + w * 0.54, y + 4);
+      tctx.lineTo(x + w * 0.88, y + h * 0.26);
+      tctx.lineTo(x + w - 4, y + h * 0.76);
+      tctx.lineTo(x + w * 0.65, y + h - 3);
+      tctx.lineTo(x + w * 0.24, y + h - 4);
+      tctx.closePath();
+      tctx.stroke();
+    }
+
+    this._terrainCache.set(key, c);
+    return c;
+  }
+
+  _drawAnimatedMapDetails(ctx, map, viewerTeam, now) {
+    const theme = map.theme;
+    ctx.save();
+    for (const rect of map.blockedTiles || []) {
+      if (rect.kind !== 'chasm') continue;
+      const x = rect.col * TILE_SIZE;
+      const w = rect.w * TILE_SIZE;
+      const h = rect.h * TILE_SIZE;
+      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+      const count = Math.max(2, Math.floor(w / 24));
+      ctx.fillStyle = theme.chasmAccent;
+      ctx.globalAlpha = 0.55;
+      for (let i = 0; i < count; i++) {
+        const px = x + ((i + 0.5) / count) * w + Math.sin(now * 2 + i) * 4;
+        const py = y + h * 0.55 + Math.cos(now * 2.4 + i * 1.7) * 4;
+        const r = 2 + Math.sin(now * 3 + i) * 0.8;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1, r), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawBioCreep(ctx, buildings, viewerTeam, now) {
+    const swarmBuildings = buildings.filter((b) => b.factionId === 'swarm');
+    if (swarmBuildings.length === 0) return;
+
+    const creepRadius = getFaction('swarm')?.creepRadius || 110;
+    ctx.save();
+    // Outer dark plum rim
+    for (const b of swarmBuildings) {
+      const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
+      const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
+      const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
+      const r = creepRadius * prog;
+
+      ctx.fillStyle = 'rgba(88, 28, 135, 0.45)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Inner bright purple/magenta bubbly mat
+    for (const b of swarmBuildings) {
+      const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
+      const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
+      const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
+      const r = creepRadius * prog * 0.88;
+
+      ctx.fillStyle = 'rgba(147, 51, 234, 0.38)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated lime/magenta ooze bubbles
+      for (let i = 0; i < 4; i++) {
+        const ang = i * 1.57 + now * 0.4 + idSeed(b.id);
+        const dist = r * (0.45 + 0.25 * Math.sin(now * 1.5 + i));
+        const bx = cx + Math.cos(ang) * dist;
+        const by = cy + Math.sin(ang) * dist;
+        const br = 4 + Math.sin(now * 3 + i * 2) * 1.8;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(132, 204, 22, 0.45)' : 'rgba(217, 70, 239, 0.45)';
+        ctx.beginPath();
+        ctx.arc(bx, by, Math.max(2, br), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawWatchtower(ctx, wt, viewerTeam, now) {
+    if (!wt) return;
+    const x = wt.x;
+    const y = this._mapY(wt.y, viewerTeam);
+    const r = wt.radius || 40;
+    const owner = wt.ownerTeam ?? wt.team ?? wt.capturedBy ?? -1;
+
+    const ringColor =
+      owner === -1
+        ? '#cbd5e1'
+        : owner === viewerTeam
+          ? '#38bdf8'
+          : '#fb7185';
+
+    ctx.save();
+    // Pulsing capture ring
+    const pulse = 1 + Math.sin(now * 4) * 0.04;
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.arc(x, y, r * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Capture progress arc if contested
+    if (wt.captureProgress > 0 && wt.captureProgress < 1) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * wt.captureProgress);
+      ctx.stroke();
+    }
+
+    // Shadow
+    ctx.fillStyle = SHADOW_COLOR;
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + 6, 19, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Stone dais
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner beacon ring
+    ctx.fillStyle = ringColor;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spinning beacon core
+    const rot = now * 2.2;
+    ctx.fillStyle = '#fef08a';
+    drawStarPolygonPath(ctx, x, y, 7, 3.2, 4, rot);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawResources(ctx, resources, buildings, viewerTeam, now) {
+    const extractorCoords = new Set();
+    for (const b of buildings) {
+      if (b.typeId === 'refinery' || b.typeId === 'extractor') {
+        extractorCoords.add(`${b.tileX}_${b.tileY}`);
+      }
+    }
+
+    for (const res of resources) {
+      if (res.amount != null && res.amount <= 0) continue;
+      if (res.kind === 'gas') {
+        if (extractorCoords.has(`${res.tileX}_${res.tileY}`) || res.hasExtractor) continue;
+        this._drawGasGeyser(ctx, res, viewerTeam, now);
+      } else {
+        this._drawMineralCluster(ctx, res, viewerTeam, now);
+      }
+    }
+  }
+
+  _drawMineralCluster(ctx, res, viewerTeam, now) {
+    const x = res.x ?? (res.tileX + 0.5) * TILE_SIZE;
+    const y = this._mapY(res.y ?? (res.tileY + 0.5) * TILE_SIZE, viewerTeam);
+    const isGold = res.kind === 'gold_mineral';
+    const ratio = res.maxAmount ? clamp(res.amount / res.maxAmount, 0.35, 1) : 1;
+    const s = 0.72 + ratio * 0.28;
+
+    const mainCol = isGold ? '#facc15' : '#38bdf8';
+    const darkCol = isGold ? '#ea580c' : '#0284c7';
+    const shineCol = isGold ? '#fef9c3' : '#e0f2fe';
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    // Shadow
+    ctx.fillStyle = SHADOW_COLOR;
+    ctx.beginPath();
+    ctx.ellipse(2, 6, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3 chunky crystals
+    const shards = [
+      { ox: -5, oy: 1, w: 7, h: 12, ang: -0.32 },
+      { ox: 5, oy: 2, w: 7, h: 11, ang: 0.35 },
+      { ox: 0, oy: -1, w: 8, h: 15, ang: 0.05 },
+    ];
+
+    for (const sh of shards) {
+      ctx.save();
+      ctx.translate(sh.ox, sh.oy);
+      ctx.rotate(sh.ang);
+
+      ctx.fillStyle = mainCol;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.h);
+      ctx.lineTo(sh.w * 0.65, -sh.h * 0.3);
+      ctx.lineTo(sh.w * 0.5, sh.h * 0.35);
+      ctx.lineTo(-sh.w * 0.5, sh.h * 0.35);
+      ctx.lineTo(-sh.w * 0.65, -sh.h * 0.3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cel shadow right side
+      ctx.fillStyle = darkCol;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.h);
+      ctx.lineTo(sh.w * 0.65, -sh.h * 0.3);
+      ctx.lineTo(sh.w * 0.5, sh.h * 0.35);
+      ctx.lineTo(0, sh.h * 0.35);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glossy edge highlight
+      ctx.fillStyle = shineCol;
+      ctx.beginPath();
+      ctx.moveTo(-1, -sh.h + 2);
+      ctx.lineTo(-sh.w * 0.45, -sh.h * 0.28);
+      ctx.lineTo(-1, -sh.h * 0.1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.h);
+      ctx.lineTo(sh.w * 0.65, -sh.h * 0.3);
+      ctx.lineTo(sh.w * 0.5, sh.h * 0.35);
+      ctx.lineTo(-sh.w * 0.5, sh.h * 0.35);
+      ctx.lineTo(-sh.w * 0.65, -sh.h * 0.3);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Sparkle
+    const twinkle = Math.sin(now * 5 + x * 0.1);
+    if (twinkle > 0.3) {
+      ctx.fillStyle = '#ffffff';
+      drawStarPolygonPath(ctx, -3, -9, 3.5 * twinkle, 1.2, 4, now);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawGasGeyser(ctx, res, viewerTeam, now) {
+    const x = res.x ?? (res.tileX + 1) * TILE_SIZE;
+    const y = this._mapY(res.y ?? (res.tileY + 1) * TILE_SIZE, viewerTeam);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Shadow / outer rim
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 17, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing green pool
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Rising cartoon gas bubbles
+    for (let i = 0; i < 3; i++) {
+      const phase = (now * 1.1 + i * 0.33) % 1;
+      const bx = Math.sin(i * 2.1 + now * 2) * 5;
+      const by = -phase * 16;
+      const br = (1 - phase * 0.5) * 4;
+      ctx.fillStyle = '#bef264';
+      ctx.globalAlpha = 1 - phase;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawGhostBuildings(ctx, ghosts, viewerTeam) {
+    for (const g of ghosts) {
+      const tw = g.tileW || getBuildingDef(g.factionId, g.typeId)?.tileW || 2;
+      const th = g.tileH || getBuildingDef(g.factionId, g.typeId)?.tileH || 2;
+      const wx = g.tileX != null ? g.tileX * TILE_SIZE : (g.x - (tw * TILE_SIZE) / 2);
+      const wy = g.tileY != null ? g.tileY * TILE_SIZE : (g.y - (th * TILE_SIZE) / 2);
+      const w = tw * TILE_SIZE;
+      const h = th * TILE_SIZE;
+      const dy = this._mapRectY(wy, h, viewerTeam);
+
+      ctx.save();
+      ctx.globalAlpha = 0.65;
+      ctx.fillStyle = '#475569';
+      drawRoundedRectPath(ctx, wx + 3, dy + 3, w - 6, h - 6, 8);
+      ctx.fill();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Blueprint crosshair + ? mark
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', wx + w / 2, dy + h / 2);
+      ctx.restore();
+    }
+  }
+
+  _getBuildingRect(b, viewerTeam) {
+    const def = getBuildingDef(b.factionId, b.typeId);
+    const tw = b.tileW || def?.tileW || 2;
+    const th = b.tileH || def?.tileH || 2;
+    const w = tw * TILE_SIZE;
+    const h = th * TILE_SIZE;
+    const wx = b.tileX != null ? b.tileX * TILE_SIZE : b.x - w / 2;
+    const wy = b.tileY != null ? b.tileY * TILE_SIZE : b.y - h / 2;
+    const dy = this._mapRectY(wy, h, viewerTeam);
+    return { x: wx, y: dy, w, h, cx: wx + w / 2, cy: dy + h / 2 };
+  }
+
+  _drawBuildingShadow(ctx, b, viewerTeam) {
+    if (b.typeId === 'depot' && b.isLowered) return;
+    const r = this._getBuildingRect(b, viewerTeam);
+    ctx.save();
+    ctx.fillStyle = SHADOW_COLOR;
+    drawRoundedRectPath(ctx, r.x + 5, r.y + 7, r.w - 4, r.h - 4, 10);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawBuilding(ctx, b, viewerTeam, uiState, now) {
+    const r = this._getBuildingRect(b, viewerTeam);
+    const isFriendly = b.team === viewerTeam;
+    const teamAccent = isFriendly ? '#38bdf8' : '#fb7185';
+    const progress = b.buildProgress != null ? clamp(b.buildProgress, 0, 1) : 1;
+    const isConstructing = b.isConstructing ?? (b.isConstructed === false ? true : progress < 1);
+
+    ctx.save();
+    if (isConstructing) {
+      ctx.globalAlpha = 0.55 + progress * 0.45;
+    }
+
+    switch (b.typeId) {
+      case 'cc':
+        this._spriteCC(ctx, r, teamAccent, now);
+        break;
+      case 'depot':
+        this._spriteDepot(ctx, r, teamAccent, !!b.isLowered);
+        break;
+      case 'refinery':
+        this._spriteRefinery(ctx, r, teamAccent, now);
+        break;
+      case 'barracks':
+        this._spriteBarracks(ctx, r, teamAccent);
+        break;
+      case 'techlab':
+        this._spriteTechLab(ctx, r, teamAccent, now);
+        break;
+      case 'factory':
+        this._spriteFactory(ctx, r, teamAccent, now);
+        break;
+      case 'starport':
+        this._spriteStarport(ctx, r, teamAccent, now);
+        break;
+      case 'turret':
+        this._spriteTurret(ctx, r, teamAccent, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        break;
+      case 'hatchery':
+        this._spriteHatchery(ctx, r, teamAccent, now);
+        break;
+      case 'biopod':
+        this._spriteBiopod(ctx, r, teamAccent, now);
+        break;
+      case 'extractor':
+        this._spriteExtractor(ctx, r, teamAccent, now);
+        break;
+      case 'pool':
+        this._spritePool(ctx, r, teamAccent, now);
+        break;
+      case 'evo':
+        this._spriteEvo(ctx, r, teamAccent, now);
+        break;
+      case 'warren':
+        this._spriteWarren(ctx, r, teamAccent, now);
+        break;
+      case 'hydraden':
+        this._spriteHydraden(ctx, r, teamAccent, now);
+        break;
+      case 'spire':
+        this._spriteSpire(ctx, r, teamAccent, now);
+        break;
+      case 'spore':
+        this._spriteSpore(ctx, r, teamAccent, now, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        break;
+      default:
+        ctx.fillStyle = teamAccent;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        drawRoundedRectPath(ctx, r.x + 3, r.y + 3, r.w - 6, r.h - 6, 8);
+        ctx.fill();
+        ctx.stroke();
+        break;
+    }
+
+    if (isConstructing) {
+      // Cartoon construction scaffold / egg aura
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = b.factionId === 'swarm' ? '#a3e635' : '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      drawRoundedRectPath(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.restore();
+  }
+
+  _drawBuildingOverlays(ctx, buildings, viewerTeam, uiState) {
+    const selectedId = uiState?.selectedBuildingId;
+    for (const b of buildings) {
+      const r = this._getBuildingRect(b, viewerTeam);
+      const isSelected = selectedId != null && b.id === selectedId;
+      const isFriendly = b.team === viewerTeam;
+
+      if (isSelected) {
+        ctx.save();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        drawRoundedRectPath(ctx, r.x - 2, r.y - 2, r.w + 4, r.h + 4, 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const maxHp = b.maxHp || getBuildingDef(b.factionId, b.typeId)?.hp || 500;
+      const showHp = isSelected || b.hp < maxHp || (b.buildProgress != null && b.buildProgress < 1);
+      if (showHp) {
+        this._drawHealthBar(
+          ctx,
+          r.cx,
+          r.y - 7,
+          Math.max(28, r.w - 10),
+          b.hp,
+          maxHp,
+          isFriendly ? '#22c55e' : '#ef4444'
+        );
+      }
+
+      if (b.buildProgress != null && b.buildProgress < 1) {
+        this._drawProgressBar(ctx, r.cx, r.y + r.h + 5, r.w - 12, b.buildProgress, '#facc15');
+      } else if (isFriendly && Array.isArray(b.queue) && b.queue.length > 0) {
+        const qItem = b.queue[0];
+        const p = qItem.progress != null ? qItem.progress : qItem.totalTime ? 1 - qItem.remaining / qItem.totalTime : 0.5;
+        this._drawProgressBar(ctx, r.cx, r.y + r.h + 5, r.w - 14, clamp(p, 0, 1), '#38bdf8');
+      }
+    }
+  }
+
+  // ---- VANGUARD BUILDING SPRITES ----
+  _spriteCC(ctx, r, teamAccent, now) {
+    const pad = 4;
+    // Main armored hull
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.2;
+    drawRoundedRectPath(ctx, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2, 12);
+    ctx.fill();
+
+    // Bottom-right cel shadow
+    ctx.fillStyle = '#64748b';
+    drawRoundedRectPath(ctx, r.x + pad + 6, r.y + r.h * 0.58, r.w - pad * 2 - 6, r.h * 0.34, 8);
+    ctx.fill();
+
+    // Re-stroke outer hull
+    drawRoundedRectPath(ctx, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2, 12);
+    ctx.stroke();
+
+    // Side thruster pods
+    ctx.fillStyle = teamAccent;
+    for (const sx of [r.x + 2, r.x + r.w - 12]) {
+      drawRoundedRectPath(ctx, sx, r.cy - 10, 10, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Center dome
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy dome highlight
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.ellipse(r.cx - 5, r.cy - 6, 5, 3, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Yellow command visor
+    ctx.fillStyle = '#facc15';
+    drawRoundedRectPath(ctx, r.cx - 12, r.cy + 10, 24, 7, 3);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Spinning radar dish
+    ctx.save();
+    ctx.translate(r.cx + 9, r.cy - 11);
+    ctx.rotate(now * 2.6);
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _spriteDepot(ctx, r, teamAccent, isLowered) {
+    if (isLowered) {
+      // Flat lowered floor plate!
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.5;
+      drawRoundedRectPath(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner recessed hatch + yellow safety chevrons
+      ctx.fillStyle = '#334155';
+      drawRoundedRectPath(ctx, r.x + 6, r.y + 6, r.w - 12, r.h - 12, 3);
+      ctx.fill();
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(r.x + 10, r.cy - 4);
+      ctx.lineTo(r.cx, r.cy + 3);
+      ctx.lineTo(r.x + r.w - 10, r.cy - 4);
+      ctx.stroke();
+      return;
+    }
+
+    // Raised bright-blue/yellow bunker!
+    ctx.fillStyle = teamAccent;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 3, r.y + 2, r.w - 6, r.h - 5, 7);
+    ctx.fill();
+
+    // Cel shadow lower lip
+    ctx.fillStyle = 'rgba(20, 17, 31, 0.25)';
+    ctx.fillRect(r.x + 4, r.y + r.h * 0.62, r.w - 8, r.h * 0.26);
+
+    drawRoundedRectPath(ctx, r.x + 3, r.y + 2, r.w - 6, r.h - 5, 7);
+    ctx.stroke();
+
+    // Top yellow bunker dome
+    ctx.fillStyle = '#facc15';
+    drawRoundedRectPath(ctx, r.x + 8, r.y + 6, r.w - 16, r.h - 16, 5);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Gloss highlight
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(r.x + 10, r.y + 8, r.w - 22, 4);
+  }
+
+  _spriteRefinery(ctx, r, teamAccent, now) {
+    // Base cylinder over geyser
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 3, r.y + 6, r.w - 6, r.h - 9, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Green glowing gas tank
+    ctx.fillStyle = '#84cc16';
+    drawRoundedRectPath(ctx, r.x + 7, r.y + 13, 14, 16, 5);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Team stripe
+    ctx.fillStyle = teamAccent;
+    ctx.fillRect(r.x + 23, r.y + 16, 10, 10);
+    ctx.strokeRect(r.x + 23, r.y + 16, 10, 10);
+
+    // Smokestack + puffing cartoon smoke
+    ctx.fillStyle = '#475569';
+    drawRoundedRectPath(ctx, r.x + r.w - 14, r.y + 2, 8, 14, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let i = 0; i < 3; i++) {
+      const p = (now * 0.9 + i * 0.33) % 1;
+      const sx = r.x + r.w - 10 + Math.sin(now * 3 + i) * 3;
+      const sy = r.y - p * 14;
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.5 + p * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _spriteBarracks(ctx, r, teamAccent) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 4, r.y + 5, r.w - 8, r.h - 9, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Roof plate
+    ctx.fillStyle = teamAccent;
+    drawRoundedRectPath(ctx, r.x + 9, r.y + 9, r.w - 18, r.h * 0.45, 6);
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Bay door
+    ctx.fillStyle = '#1e293b';
+    drawRoundedRectPath(ctx, r.cx - 12, r.y + r.h - 22, 24, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Yellow hazard bar
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(r.cx - 10, r.y + 13, 20, 5);
+  }
+
+  _spriteTechLab(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    drawRoundedRectPath(ctx, r.x + 4, r.y + 5, r.w - 8, r.h - 8, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing plasma tube
+    const glow = 0.75 + Math.sin(now * 6) * 0.25;
+    ctx.fillStyle = `rgba(34, 211, 238, ${glow})`;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy - 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.fillRect(r.x + 7, r.y + r.h - 11, r.w - 14, 5);
+  }
+
+  _spriteFactory(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 4, r.y + 6, r.w - 8, r.h - 10, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sloped yellow/team roof
+    ctx.fillStyle = '#facc15';
+    drawRoundedRectPath(ctx, r.x + 8, r.y + 10, r.w - 16, 18, 5);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Giant spinning gear emblem
+    ctx.save();
+    ctx.translate(r.cx, r.cy + 8);
+    ctx.rotate(now * 1.2);
+    ctx.fillStyle = teamAccent;
+    drawStarPolygonPath(ctx, 0, 0, 12, 8, 6, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _spriteStarport(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 3, r.y + 3, r.w - 6, r.h - 6, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Landing pad circle
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy + 2, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Glowing H pad
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(r.cx - 6, r.cy - 4);
+    ctx.lineTo(r.cx - 6, r.cy + 8);
+    ctx.moveTo(r.cx + 6, r.cy - 4);
+    ctx.lineTo(r.cx + 6, r.cy + 8);
+    ctx.moveTo(r.cx - 6, r.cy + 2);
+    ctx.lineTo(r.cx + 6, r.cy + 2);
+    ctx.stroke();
+
+    // Blinking beacon lights
+    ctx.fillStyle = Math.sin(now * 6) > 0 ? teamAccent : '#fef08a';
+    ctx.beginPath();
+    ctx.arc(r.x + 9, r.y + 9, 3, 0, Math.PI * 2);
+    ctx.arc(r.x + r.w - 9, r.y + 9, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteTurret(ctx, r, teamAccent, angle) {
+    // Pedestal
+    ctx.fillStyle = '#64748b';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy + 2, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotating missile head
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = teamAccent;
+    drawRoundedRectPath(ctx, -10, -9, 18, 18, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Twin missile tubes
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(5, -7, 8, 5);
+    ctx.strokeRect(5, -7, 8, 5);
+    ctx.fillRect(5, 2, 8, 5);
+    ctx.strokeRect(5, 2, 8, 5);
+    ctx.restore();
+  }
+
+  // ---- SWARM BUILDING SPRITES ----
+  _spriteHatchery(ctx, r, teamAccent, now) {
+    const pulse = 1 + Math.sin(now * 3.5) * 0.045;
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.scale(pulse, 2 - pulse);
+
+    // Chitinous hive ring
+    ctx.fillStyle = '#9333ea';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Magenta fleshy ribs
+    ctx.fillStyle = '#d946ef';
+    ctx.beginPath();
+    ctx.ellipse(-2, -2, 17, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Lime glowing core pool
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 9, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Team accent crest
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(0, -14, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _spriteBiopod(ctx, r, teamAccent, now) {
+    const wob = Math.sin(now * 4 + r.cx) * 1.5;
+    ctx.fillStyle = '#a855f7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(r.cx, r.cy + 1, 14 + wob * 0.5, 13 - wob * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bubbly lime sac
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(r.cx - 3, r.cy - 2, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Gloss dot
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(r.cx - 5, r.cy - 4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx + 7, r.cy + 5, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteExtractor(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#7e22ce';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(r.cx, r.cy + 1, 16, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pulsing lime venom bladder
+    const p = 1 + Math.sin(now * 5) * 0.12;
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy - 2, 8 * p, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx + 8, r.cy + 6, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spritePool(ctx, r, teamAccent, now) {
+    // Spiky ring
+    ctx.fillStyle = '#6b21a8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawStarPolygonPath(ctx, r.cx, r.cy, 27, 21, 8, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lime bubbling vat
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Bubbles
+    ctx.fillStyle = '#ecfccb';
+    for (let i = 0; i < 3; i++) {
+      const a = now * 1.6 + i * 2.1;
+      ctx.beginPath();
+      ctx.arc(r.cx + Math.cos(a) * 6, r.cy + Math.sin(a) * 5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy - 18, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteEvo(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#a21caf';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brain folds
+    ctx.strokeStyle = '#d9f99d';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(r.cx - 3, r.cy - 2, 6, 0.3, Math.PI * 1.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(r.cx + 4, r.cy + 2, 5, Math.PI, Math.PI * 2.1);
+    ctx.stroke();
+
+    ctx.fillStyle = Math.sin(now * 5) > 0 ? '#a3e635' : teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy - 9, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteWarren(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#581c87';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 5, r.y + 7, r.w - 10, r.h - 12, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Armored beetle shell ridge
+    ctx.fillStyle = '#a855f7';
+    drawRoundedRectPath(ctx, r.x + 11, r.y + 10, r.w - 22, r.h - 26, 10);
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Glowing acid maw
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.ellipse(r.cx, r.y + r.h - 14, 9, 5 + Math.sin(now * 4), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.y + 14, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteHydraden(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#7e22ce';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(r.cx, r.cy + 3, 23, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Serpentine dorsal crest
+    ctx.fillStyle = '#e879f9';
+    ctx.beginPath();
+    ctx.moveTo(r.cx - 10, r.cy + 8);
+    ctx.quadraticCurveTo(r.cx, r.y + 2, r.cx + 10, r.cy + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Venom eyes
+    ctx.fillStyle = Math.sin(now * 4) > -0.5 ? '#a3e635' : teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx - 5, r.cy - 2, 3, 0, Math.PI * 2);
+    ctx.arc(r.cx + 5, r.cy - 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteSpire(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#6b21a8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy + 5, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tall central horn spire
+    const sway = Math.sin(now * 2.5) * 2;
+    ctx.fillStyle = '#c026d3';
+    ctx.beginPath();
+    ctx.moveTo(r.cx - 12, r.cy + 8);
+    ctx.quadraticCurveTo(r.cx - 4, r.y + 4, r.cx + sway, r.y + 2);
+    ctx.quadraticCurveTo(r.cx + 8, r.y + 8, r.cx + 12, r.cy + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(r.cx + sway, r.y + 7, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy + 14, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteSpore(ctx, r, teamAccent, now, angle) {
+    ctx.fillStyle = '#7e22ce';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    drawStarPolygonPath(ctx, r.cx, r.cy + 2, 16, 11, 5, 0.2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Googly spore launcher orb
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(0, 0, 9 + Math.sin(now * 5) * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(4, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ---- UNIT SHADOWS & SPRITES ----
+  _drawUnitShadow(ctx, u, viewerTeam, isFlying) {
+    const x = u.x;
+    const y = this._mapY(u.y, viewerTeam);
+    const rad = u.radius || 10;
+    ctx.save();
+    ctx.fillStyle = SHADOW_COLOR;
+    ctx.beginPath();
+    ctx.ellipse(
+      x + (isFlying ? 6 : 2),
+      y + (isFlying ? 18 : rad * 0.55),
+      rad * (isFlying ? 0.85 : 0.95),
+      rad * 0.52,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawUnit(ctx, u, viewerTeam, selectedUnitIds, uiState, now) {
+    const x = u.x;
+    const y = this._mapY(u.y, viewerTeam);
+    const isFriendly = u.team === viewerTeam;
+    const teamAccent = isFriendly ? '#38bdf8' : '#fb7185';
+    let worldAngle = u.facing ?? u.angle;
+    if (worldAngle == null) {
+      if (Math.hypot(u.vx || 0, u.vy || 0) > 1) {
+        worldAngle = Math.atan2(u.vy, u.vx);
+      } else if (u.targetX != null && u.targetY != null && Math.hypot(u.targetX - u.x, u.targetY - u.y) > 4) {
+        worldAngle = Math.atan2(u.targetY - u.y, u.targetX - u.x);
+      } else {
+        worldAngle = u.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
+    }
+    const angle = this._mapAngle(worldAngle, viewerTeam);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Stimpack or Frenzy aura
+    if (
+      u.isStimpack ||
+      u.stimmed ||
+      (u.stimTimer && u.stimTimer > 0) ||
+      (u.stimRemaining && u.stimRemaining > 0) ||
+      u.isFrenzied ||
+      (u.frenzyTimer && u.frenzyTimer > 0) ||
+      (u.frenzyRemaining && u.frenzyRemaining > 0)
+    ) {
+      ctx.save();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.7 + Math.sin(now * 16) * 0.25;
+      ctx.beginPath();
+      ctx.arc(0, 0, (u.radius || 10) + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    switch (u.typeId) {
+      case 'scv':
+      case 'mule':
+        this._spriteSCV(ctx, u, teamAccent, angle, now, u.typeId === 'mule' || !!u.isMule);
+        break;
+      case 'marine':
+        this._spriteMarine(ctx, teamAccent, angle);
+        break;
+      case 'medic':
+        this._spriteMedic(ctx, teamAccent, angle);
+        break;
+      case 'tank':
+        this._spriteTank(ctx, u, teamAccent, angle);
+        break;
+      case 'wraith':
+        this._spriteWraith(ctx, teamAccent, angle, now);
+        break;
+      case 'battlecruiser':
+        this._spriteBattlecruiser(ctx, teamAccent, angle, now);
+        break;
+      case 'drone':
+        this._spriteDrone(ctx, u, teamAccent, angle, now);
+        break;
+      case 'bugling':
+        this._spriteBugling(ctx, teamAccent, angle, now);
+        break;
+      case 'roach':
+        this._spriteRoach(ctx, u, teamAccent, angle, now);
+        break;
+      case 'hydralisk':
+        this._spriteHydralisk(ctx, teamAccent, angle);
+        break;
+      case 'mutalisk':
+        this._spriteMutalisk(ctx, u, teamAccent, angle, now);
+        break;
+      case 'ultralisk':
+        this._spriteUltralisk(ctx, teamAccent, angle, now);
+        break;
+      default:
+        ctx.fillStyle = teamAccent;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, u.radius || 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+    }
+
+    ctx.restore();
+  }
+
+  // ---- VANGUARD UNIT SPRITES ----
+  _spriteSCV(ctx, u, teamAccent, angle, now, isMule) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Claw arms
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.moveTo(4, -7);
+    ctx.lineTo(13, -5);
+    ctx.lineTo(11, -2);
+    ctx.moveTo(4, 7);
+    ctx.lineTo(13, 5);
+    ctx.lineTo(11, 2);
+    ctx.stroke();
+
+    // Chunky yellow/gold body
+    ctx.fillStyle = isMule ? '#fde047' : '#facc15';
+    drawRoundedRectPath(ctx, -9, -8, 16, 16, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit visor
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(1, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Oversized glowing crystal/gas if carrying resource
+    const carry = u.cargoAmount ?? u.carryAmount ?? u.carryingAmount ?? (u.carryingResource ? 8 : 0);
+    if (carry > 0) {
+      const carryKind = u.cargoKind || u.carryKind || u.carryingKind || 'mineral';
+      ctx.fillStyle = carryKind === 'gas' ? '#84cc16' : carryKind === 'gold_mineral' ? '#fef08a' : '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.lineTo(10, -5);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(10, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (isMule && Math.sin(now * 16) > 0) {
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(-11, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _spriteMarine(ctx, teamAccent, angle) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Chunky Gauss blaster
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    drawRoundedRectPath(ctx, 2, 2, 12, 5, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Armored shoulder pads + body
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Bubble visor helmet
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(2, 0, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Gloss dot
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(3.5, -1.5, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteMedic(ctx, teamAccent, angle) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // White & team armor
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Shoulder trim
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-3, -6, 3.5, 0, Math.PI * 2);
+    ctx.arc(-3, 6, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Visor
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(2.5, 0, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Upright bright red cross badge on top!
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-1.5, -4, 3, 8);
+    ctx.fillRect(-4, -1.5, 8, 3);
+  }
+
+  _spriteTank(ctx, u, teamAccent, angle) {
+    const sieged = !!u.isSieged;
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Popped-out oversized stabilizer legs in Siege Mode!
+    if (sieged) {
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      for (const [lx, ly] of [
+        [-14, -14],
+        [10, -14],
+        [-14, 14],
+        [10, 14],
+      ]) {
+        drawRoundedRectPath(ctx, lx, ly - 2.5, 7, 5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Treads
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    drawRoundedRectPath(ctx, -12, -11, 24, 6, 2);
+    ctx.fill();
+    ctx.stroke();
+    drawRoundedRectPath(ctx, -12, 5, 24, 6, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tank hull
+    ctx.fillStyle = teamAccent;
+    drawRoundedRectPath(ctx, -10, -8, 20, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cannon barrel (huge in Siege Mode!)
+    ctx.fillStyle = sieged ? '#facc15' : '#94a3b8';
+    const barrelLen = sieged ? 21 : 14;
+    const barrelW = sieged ? 6 : 4;
+    drawRoundedRectPath(ctx, 2, -barrelW / 2, barrelLen, barrelW, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Turret cap
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(0, 0, sieged ? 7.5 : 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _spriteWraith(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Jet flame
+    ctx.fillStyle = Math.sin(now * 24) > 0 ? '#facc15' : '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(-10, -3);
+    ctx.lineTo(-17, 0);
+    ctx.lineTo(-10, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Forward-swept wings
+    ctx.fillStyle = teamAccent;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.lineTo(-2, -13);
+    ctx.lineTo(-10, -11);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(-10, 11);
+    ctx.lineTo(-2, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cockpit bubble
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _spriteBattlecruiser(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Twin engine plumes
+    ctx.fillStyle = Math.sin(now * 20) > 0 ? '#38bdf8' : '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(-18, -7, 6, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(-18, 7, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hammerhead cruiser body
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(19, -8);
+    ctx.lineTo(19, 8);
+    ctx.lineTo(9, 12);
+    ctx.lineTo(4, 7);
+    ctx.lineTo(-16, 11);
+    ctx.lineTo(-16, -11);
+    ctx.lineTo(4, -7);
+    ctx.lineTo(9, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Team armor plates
+    ctx.fillStyle = teamAccent;
+    drawRoundedRectPath(ctx, -10, -5, 18, 10, 3);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing Yamato reactor nose
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(13, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ---- SWARM UNIT SPRITES ----
+  _spriteDrone(ctx, u, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Flapping tiny wings
+    const wing = Math.sin(now * 22 + idSeed(u.id)) * 3;
+    ctx.fillStyle = '#e9d5ff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(-2, -7 - wing * 0.3, 5, 3, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(-2, 7 + wing * 0.3, 5, 3, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Chitin grub body
+    ctx.fillStyle = '#a855f7';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Fierce-cute eyes
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(5, -2.5, 2, 0, Math.PI * 2);
+    ctx.arc(5, 2.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Carried resource
+    const carry = u.cargoAmount ?? u.carryAmount ?? u.carryingAmount ?? (u.carryingResource ? 8 : 0);
+    if (carry > 0) {
+      const carryKind = u.cargoKind || u.carryKind || u.carryingKind || 'mineral';
+      ctx.fillStyle = carryKind === 'gas' ? '#84cc16' : carryKind === 'gold_mineral' ? '#fef08a' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(11, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-4, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteBugling(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Sickle claws
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    const chomp = Math.sin(now * 18) * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(4, -5);
+    ctx.lineTo(11, -4 + chomp);
+    ctx.moveTo(4, 5);
+    ctx.lineTo(11, 4 - chomp);
+    ctx.stroke();
+
+    // Fast hunched body
+    ctx.fillStyle = '#c026d3';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Googly-fierce eyes!
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(3.5, -3, 2.6, 0, Math.PI * 2);
+    ctx.arc(3.5, 3, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(4.2, -3, 1.1, 0, Math.PI * 2);
+    ctx.arc(4.2, 3, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-4, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteRoach(ctx, u, teamAccent, angle, now) {
+    if (u.isBurrowed) {
+      // Burrowed dirt mound with pulsing heal rings
+      ctx.fillStyle = '#78350f';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 12, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#84cc16';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12 + Math.sin(now * 8) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      return;
+    }
+
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Wide armored carapace
+    ctx.fillStyle = '#6b21a8';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy lime-olive shell plate
+    ctx.fillStyle = '#65a30d';
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 7, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Acid cheeks
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath();
+    ctx.arc(7, -4, 2.5, 0, Math.PI * 2);
+    ctx.arc(7, 4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-7, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteHydralisk(ctx, teamAccent, angle) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Back spines
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    for (const sy of [-6, 0, 6]) {
+      ctx.beginPath();
+      ctx.moveTo(-4, sy);
+      ctx.lineTo(-11, sy - 2);
+      ctx.lineTo(-6, sy + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Cobra hood & body
+    ctx.fillStyle = '#9333ea';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Scythe arms
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.moveTo(4, -7);
+    ctx.lineTo(13, -5);
+    ctx.lineTo(7, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(4, 7);
+    ctx.lineTo(13, 5);
+    ctx.lineTo(7, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(5, -2.5, 2, 0, Math.PI * 2);
+    ctx.arc(5, 2.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteMutalisk(ctx, u, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    const flap = Math.sin(now * 16 + idSeed(u.id)) * 5;
+
+    // Flapping bat wings
+    ctx.fillStyle = '#a855f7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(2, -3);
+    ctx.quadraticCurveTo(-4, -17 + flap, -13, -12 + flap);
+    ctx.lineTo(-6, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(2, 3);
+    ctx.quadraticCurveTo(-4, 17 - flap, -13, 12 - flap);
+    ctx.lineTo(-6, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Body
+    ctx.fillStyle = '#d946ef';
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lime glaive mouth
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(8, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-3, 0, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _spriteUltralisk(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+
+    // Giant curved Kaiser-horn blades!
+    ctx.fillStyle = '#fef9c3';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    const chop = Math.sin(now * 8) * 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(6, -10);
+    ctx.quadraticCurveTo(22, -18 + chop, 21, -5 + chop);
+    ctx.lineTo(10, -5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(6, 10);
+    ctx.quadraticCurveTo(22, 18 - chop, 21, 5 - chop);
+    ctx.lineTo(10, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Massive armored carapace
+    ctx.fillStyle = '#7e22ce';
+    ctx.lineWidth = 3.2;
+    drawRoundedRectPath(ctx, -16, -14, 28, 28, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    // Dorsal armor ridge
+    ctx.fillStyle = '#c026d3';
+    drawRoundedRectPath(ctx, -11, -9, 17, 18, 7);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Fierce lime eyes
+    ctx.fillStyle = '#a3e635';
+    ctx.beginPath();
+    ctx.arc(9, -4, 2.5, 0, Math.PI * 2);
+    ctx.arc(9, 4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(-6, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // ---- OVERLAYS: SELECTION, HP, SQUADS, HEAL BEAMS, PROJECTILES, VFX ----
+  _drawUnitOverlays(ctx, units, viewerTeam, selectedUnitIds, uiState) {
+    const squadASet = this._toIdSet(uiState?.squads?.A);
+    const squadBSet = this._toIdSet(uiState?.squads?.B);
+
+    for (const u of units) {
+      const x = u.x;
+      const y = this._mapY(u.y, viewerTeam);
+      const rad = u.radius || 10;
+      const isFriendly = u.team === viewerTeam;
+      const isSelected = selectedUnitIds.has(u.id);
+
+      if (isSelected) {
+        ctx.save();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, rad + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const maxHp = u.maxHp || 65;
+      if (isSelected || u.hp < maxHp) {
+        this._drawHealthBar(
+          ctx,
+          x,
+          y - rad - 7,
+          Math.max(18, rad * 2),
+          u.hp,
+          maxHp,
+          isFriendly ? '#22c55e' : '#ef4444'
+        );
+      }
+
+      const squadLabel = u.squad || (squadASet.has(u.id) ? 'A' : squadBSet.has(u.id) ? 'B' : null);
+      if (isFriendly && squadLabel) {
+        ctx.save();
+        ctx.fillStyle = squadLabel === 'A' ? '#38bdf8' : '#f472b6';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(x + rad + 2, y - rad, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.font = '900 8px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(squadLabel, x + rad + 2, y - rad + 0.5);
+        ctx.restore();
+      }
+    }
+  }
+
+  _drawHealthBar(ctx, cx, y, width, hp, maxHp, fillColor) {
+    const ratio = clamp((hp || 0) / Math.max(1, maxHp), 0, 1);
+    const x = cx - width / 2;
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.fillRect(x - 1, y - 1, width + 2, 5);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x, y, width, 3);
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(x, y, width * ratio, 3);
+    ctx.restore();
+  }
+
+  _drawProgressBar(ctx, cx, y, width, progress, fillColor) {
+    const x = cx - width / 2;
+    ctx.save();
+    ctx.fillStyle = INK;
+    ctx.fillRect(x - 1, y - 1, width + 2, 5);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(x, y, width, 3);
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(x, y, width * clamp(progress, 0, 1), 3);
+    ctx.restore();
+  }
+
+  _drawMedicBeams(ctx, units, allEntities, viewerTeam, now) {
+    const byId = new Map(allEntities.map((e) => [e.id, e]));
+    for (const u of units) {
+      if (u.typeId !== 'medic') continue;
+      const targetId = u.healTargetId ?? u.healingTargetId;
+      if (targetId == null) continue;
+      const target = byId.get(targetId);
+      if (!target) continue;
+
+      const x1 = u.x;
+      const y1 = this._mapY(u.y, viewerTeam);
+      const x2 = target.x;
+      const y2 = this._mapY(target.y, viewerTeam);
+
+      ctx.save();
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 4 + Math.sin(now * 20) * 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#dcfce7';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Little + heal pulse at target
+      ctx.fillStyle = '#4ade80';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(x2 - 2, y2 - 12 - Math.abs(Math.sin(now * 6)) * 4, 4, 10);
+      ctx.fillRect(x2 - 5, y2 - 9 - Math.abs(Math.sin(now * 6)) * 4, 10, 4);
+      ctx.restore();
+    }
+  }
+
+  _drawProjectiles(ctx, projectiles, viewerTeam, now) {
+    if (!projectiles?.length) return;
+    for (const p of projectiles) {
+      const px = p.x;
+      const py = this._mapY(p.y, viewerTeam);
+      const tx = p.targetX ?? p.x;
+      const ty = this._mapY(p.targetY ?? p.y, viewerTeam);
+      const sx = p.startX ?? p.x;
+      const sy = this._mapY(p.startY ?? p.y, viewerTeam);
+      const ang = Math.atan2(ty - sy, tx - sx);
+      const kind = p.projectileType || p.type || 'laser';
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ang);
+
+      if (kind === 'laser' || kind === 'pulse') {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-7, 0);
+        ctx.lineTo(7, 0);
+        ctx.stroke();
+        ctx.strokeStyle = p.team === 0 ? '#38bdf8' : '#fb7185';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      } else if (kind === 'missile') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        drawRoundedRectPath(ctx, -6, -2.5, 12, 5, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(2, -2, 4, 4);
+      } else if (kind === 'artillery' || kind === 'shell') {
+        ctx.fillStyle = kind === 'artillery' ? '#f97316' : '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, kind === 'artillery' ? 5.5 : 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (kind === 'glaive') {
+        ctx.rotate(now * 20);
+        ctx.fillStyle = '#a3e635';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        drawStarPolygonPath(ctx, 0, 0, 7, 2.5, 3, 0);
+        ctx.fill();
+        ctx.stroke();
+      } else if (kind === 'acid') {
+        ctx.fillStyle = '#84cc16';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (kind === 'spine') {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.lineTo(6, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#d946ef';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = p.color || '#22d3ee';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawVisionZones(ctx, visionZones, viewerTeam, now) {
+    if (!visionZones?.length) return;
+    for (const vz of visionZones) {
+      if (vz.team !== viewerTeam) continue;
+      const x = vz.x;
+      const y = this._mapY(vz.y, viewerTeam);
+      const r = vz.radius || 130;
+      const kind = vz.kind || vz.type || 'scanner_sweep';
+
+      ctx.save();
+      if (kind === 'watcher_spore') {
+        // Scanning spore aura
+        ctx.strokeStyle = '#a3e635';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Floating cartoon Watcher Eye spore!
+        const bob = Math.sin(now * 5) * 4;
+        ctx.fillStyle = '#a855f7';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(x, y + bob, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Big cartoon eyeball
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.arc(x, y + bob, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(now * 2) * 2, y + bob + Math.sin(now * 2) * 1.5, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Radar Scanner Sweep reticle
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Sweeping beam wedge
+        const ang = now * 3.5;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, r, ang, ang + 0.8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawEffects(ctx, effects, viewerTeam, now) {
+    if (!effects?.length) return;
+    const pulseColors = {
+      scanner_sweep: '#38bdf8',
+      mule_drop: '#38bdf8',
+      watcher_spore: '#a3e635',
+      swarm_frenzy: '#a3e635',
+      frenzy_roar: '#a3e635',
+      frenzy: '#a3e635',
+      stimpack: '#22c55e',
+      siege_toggle: '#facc15',
+      burrow: '#a855f7',
+    };
+
+    for (const fx of effects) {
+      const x = fx.x;
+      const y = this._mapY(fx.y, viewerTeam);
+      const dur = fx.duration || fx.maxDuration;
+      const prog = clamp(
+        fx.progress ?? (dur ? 1 - (fx.remaining ?? 0) / dur : 0.4),
+        0,
+        1
+      );
+      const kind = fx.kind || fx.type || 'hit';
+
+      ctx.save();
+      ctx.globalAlpha = 1 - prog;
+
+      if (kind === 'heal_beam' && fx.targetX != null) {
+        const tx = fx.targetX;
+        const ty = this._mapY(fx.targetY, viewerTeam);
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      } else if (kind === 'yamato' || kind === 'yamato_blast' || kind === 'explosion' || kind === 'splash') {
+        const radius = (fx.radius || 28) * (0.45 + prog * 0.75);
+        ctx.fillStyle = kind === 'yamato' || kind === 'yamato_blast' ? '#38bdf8' : '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
+        drawStarPolygonPath(ctx, x, y, radius, radius * 0.52, 9, prog * 0.8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        drawStarPolygonPath(ctx, x, y, radius * 0.5, radius * 0.25, 7, -prog);
+        ctx.fill();
+      } else if (kind === 'ring' || pulseColors[kind]) {
+        const ringColor = fx.color || pulseColors[kind] || '#a3e635';
+        const r = (fx.radius || 26) * (0.35 + prog * 0.65);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      } else {
+        // Comic starburst hit flash
+        const baseR = Math.min(fx.radius || 14, 28);
+        const r = baseR * (0.65 + prog * 0.55);
+        ctx.fillStyle = fx.color || (Math.floor(now * 20) % 2 === 0 ? '#fef08a' : '#fb923c');
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        drawStarPolygonPath(ctx, x, y, r, r * 0.45, 7, x * 0.1);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawTapMarkers(ctx, externalMarkers, viewerTeam, now) {
+    this._localTapMarkers = this._localTapMarkers.filter((m) => now - m.createdAt < m.duration);
+    const all = [...this._localTapMarkers, ...(externalMarkers || [])];
+    for (const m of all) {
+      const age = m.age != null ? m.age : now - (m.createdAt || now);
+      const dur = m.duration || 0.75;
+      const p = clamp(age / dur, 0, 1);
+      if (p >= 1) continue;
+
+      const x = m.x;
+      const y = this._mapY(m.y, viewerTeam);
+      const color =
+        m.kind === 'attack'
+          ? '#ef4444'
+          : m.kind === 'harvest'
+            ? '#38bdf8'
+            : m.kind === 'ability'
+              ? '#facc15'
+              : m.kind === 'rally'
+                ? '#fbbf24'
+                : '#22c55e';
+
+      const bounceR = 16 * (1 - p * 0.35) + Math.sin(p * Math.PI * 2) * 3;
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(4, bounceR), 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Center bounce chevron
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 4 * (1 - p), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawSelectedBuildingRally(ctx, buildings, uiState, viewerTeam, now) {
+    const selId = uiState?.selectedBuildingId;
+    if (selId == null) return;
+    const b = buildings.find((item) => item.id === selId);
+    if (!b || b.team !== viewerTeam || b.rallyX == null || b.rallyY == null) return;
+
+    const r = this._getBuildingRect(b, viewerTeam);
+    const rx = b.rallyX;
+    const ry = this._mapY(b.rallyY, viewerTeam);
+
+    ctx.save();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(r.cx, r.cy);
+    ctx.lineTo(rx, ry);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rally flag
+    const wave = Math.sin(now * 7) * 1.5;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx, ry - 18);
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(rx, ry - 18);
+    ctx.lineTo(rx + 12, ry - 14 + wave);
+    ctx.lineTo(rx, ry - 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawTutorialBeacon(ctx, beacon, viewerTeam, now) {
+    if (!beacon || beacon.x == null || beacon.y == null) return;
+    const x = clamp(beacon.x, 22, WORLD_WIDTH - 22);
+    const y = clamp(this._mapY(beacon.y, viewerTeam), 26, WORLD_HEIGHT - 22);
+    const pulse = 0.5 + 0.5 * Math.sin(now * 5.2);
+    const outerR = 22 + pulse * 8;
+    const innerR = 12 + pulse * 3;
+    const bobY = Math.sin(now * 6.5) * 4;
+
+    ctx.save();
+
+    // Pulsing outer ring
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(x, y, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner bright ring
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, innerR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Bouncing downward cartoon arrow
+    const tipY = Math.max(26, y - outerR - 4 + bobY);
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x, tipY);
+    ctx.lineTo(x - 8, tipY - 12);
+    ctx.lineTo(x - 3, tipY - 12);
+    ctx.lineTo(x - 3, tipY - 20);
+    ctx.lineTo(x + 3, tipY - 20);
+    ctx.lineTo(x + 3, tipY - 12);
+    ctx.lineTo(x + 8, tipY - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp pill label
+    if (beacon.label) {
+      ctx.font = '900 10.5px "Trebuchet MS", sans-serif';
+      const tw = ctx.measureText(beacon.label).width;
+      const pw = tw + 14;
+      const ph = 18;
+      const px = clamp(x, pw * 0.5 + 6, WORLD_WIDTH - pw * 0.5 - 6);
+      const py = Math.max(12, tipY - 31);
+
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      drawRoundedRectPath(ctx, px - pw * 0.5, py - ph * 0.5, pw, ph, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = INK;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(beacon.label, px, py + 0.5);
+    }
+
+    ctx.restore();
+  }
+
+  _drawFogOfWar(ctx, fogGrid, viewerTeam, now) {
+    const fctx = this._fogCtx;
+    if (!fctx || !fogGrid || fogGrid.length < GRID_COLS * GRID_ROWS) return;
+
+    const cell = 10; // fogCanvas is 270x480
+    fctx.clearRect(0, 0, this._fogCanvas.width, this._fogCanvas.height);
+
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * cell;
+      for (let col = 0; col < GRID_COLS; col++) {
+        const state = fogGrid[row * GRID_COLS + col];
+        if (state === FOG_STATE.VISIBLE) continue;
+
+        const px = col * cell;
+        if (state === FOG_STATE.UNEXPLORED) {
+          fctx.fillStyle = 'rgba(20, 17, 43, 0.92)';
+          fctx.fillRect(px, py, cell + 0.5, cell + 0.5);
+          if ((col + row) % 3 === 0) {
+            fctx.fillStyle = 'rgba(49, 46, 129, 0.35)';
+            fctx.beginPath();
+            fctx.arc(px + 5, py + 5 + Math.sin(now + col) * 0.6, 5.5, 0, Math.PI * 2);
+            fctx.fill();
+          }
+        } else if (state === FOG_STATE.EXPLORED) {
+          fctx.fillStyle = 'rgba(20, 17, 43, 0.46)';
+          fctx.fillRect(px, py, cell + 0.5, cell + 0.5);
+        }
+      }
+    }
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this._fogCanvas, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.restore();
+  }
+
+  _drawPlacementOverlay(ctx, map, buildings, placement, viewerTeam, now) {
+    const bz = map.buildZones?.[viewerTeam];
+    const expRadius = map.buildZones?.expansionRadiusTiles ?? 6;
+    const mainBases = buildings.filter(
+      (b) => b.team === viewerTeam && (b.typeId === 'cc' || b.typeId === 'hatchery')
+    );
+
+    // Subtle tile grid lines in buildable rows/radii
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1;
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const inHomeZone = bz && row >= bz.minRow && row <= bz.maxRow;
+      for (let col = 0; col < GRID_COLS; col++) {
+        let inZone = inHomeZone;
+        if (!inZone) {
+          for (const hq of mainBases) {
+            const hx = hq.tileX ?? Math.floor(hq.x / TILE_SIZE - 1);
+            const hy = hq.tileY ?? Math.floor(hq.y / TILE_SIZE - 1);
+            if (Math.max(Math.abs(col - (hx + 1)), Math.abs(row - (hy + 1))) <= expRadius) {
+              inZone = true;
+              break;
+            }
+          }
+        }
+        if (!inZone) continue;
+        const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+        ctx.strokeRect(col * TILE_SIZE, dr * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+      }
+    }
+
+    // Snapped tileW x tileH footprint preview
+    if (placement.tileX != null && placement.tileY != null) {
+      const tw = placement.tileW || 2;
+      const th = placement.tileH || 2;
+      const x = placement.tileX * TILE_SIZE;
+      const w = tw * TILE_SIZE;
+      const h = th * TILE_SIZE;
+      const y = this._mapRectY(placement.tileY * TILE_SIZE, h, viewerTeam);
+      const valid = placement.valid ?? placement.canPlace ?? true;
+
+      const fill = valid ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.38)';
+      const stroke = valid ? '#4ade80' : '#f87171';
+
+      ctx.fillStyle = fill;
+      drawRoundedRectPath(ctx, x + 1, y + 1, w - 2, h - 2, 6);
+      ctx.fill();
+
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.lineDashOffset = -now * 16;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  _drawTargetingOverlay(ctx, targeting, viewerTeam, now) {
+    if (!targeting || targeting.x == null || targeting.y == null) return;
+    const x = targeting.x;
+    const y = this._mapY(targeting.y, viewerTeam);
+    const r = targeting.radius || 40;
+
+    ctx.save();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -now * 20;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawLassoRect(ctx, rect, viewerTeam) {
+    const x = Math.min(rect.x, rect.x + rect.w);
+    const yWorld = Math.min(rect.y, rect.y + rect.h);
+    const w = Math.abs(rect.w);
+    const h = Math.abs(rect.h);
+    const dy = this._mapRectY(yWorld, h, viewerTeam);
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+    ctx.fillRect(x, dy, w, h);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, dy, w, h);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x, dy, w, h);
+    ctx.restore();
+  }
+}

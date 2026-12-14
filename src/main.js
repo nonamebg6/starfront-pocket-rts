@@ -1,0 +1,665 @@
+import { BALANCE } from '../balance.js';
+import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
+import { getMap } from './data/maps.js';
+import { GameWorld } from './sim/GameWorld.js';
+import { Pathing } from './sim/Pathing.js';
+import { AICommander } from './ai/AICommander.js';
+import { SoundEngine } from './audio/SoundEngine.js';
+import { NetClient } from './net/NetClient.js';
+import { ArenaRenderer } from './render/ArenaRenderer.js';
+import { InputController } from './input/InputController.js';
+import { HUDController } from './ui/HUDController.js';
+import { TutorialController } from './ui/TutorialController.js';
+
+const AUDIO_KIND_MAP = {
+  building_complete: 'build_complete',
+  overtime_start: 'overtime',
+  tiebreaker_start: 'tiebreaker',
+  ui_queue: 'click',
+  ui_cancel: 'cancel',
+  unit_lost: 'warning',
+  enemy_killed: 'boom',
+};
+
+function normalizeAudioEvents(events) {
+  if (!Array.isArray(events) || events.length === 0) return [];
+  return events.map((ev) => {
+    if (!ev || typeof ev !== 'object') return ev;
+    const raw = String(ev.kind || ev.type || '');
+    if (raw.startsWith('attack_')) {
+      return { ...ev, kind: raw.slice(7) };
+    }
+    if (AUDIO_KIND_MAP[raw]) {
+      return { ...ev, kind: AUDIO_KIND_MAP[raw] };
+    }
+    return ev;
+  });
+}
+
+function adaptSnapshotForRenderer(snapshot) {
+  if (!snapshot) return null;
+
+  const entities = (snapshot.entities || []).map((ent) => {
+    if ((ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) && ent.rallyPoint) {
+      return {
+        ...ent,
+        rallyX: ent.rallyPoint.x,
+        rallyY: ent.rallyPoint.y,
+      };
+    }
+    return ent;
+  });
+
+  const projectiles = (snapshot.projectiles || []).map((p) => ({
+    ...p,
+    projectileType:
+      p.projectileType || (p.kind === 'glaive_bounce' ? 'glaive' : p.kind || 'laser'),
+  }));
+
+  const effects = (snapshot.effects || []).map((fx) => ({
+    ...fx,
+    maxDuration: fx.maxDuration ?? fx.duration ?? 0.35,
+  }));
+
+  return {
+    ...snapshot,
+    entities,
+    projectiles,
+    effects,
+  };
+}
+
+class StarfrontApp {
+  constructor() {
+    this.canvas = document.getElementById('battle-canvas');
+    this.sound = new SoundEngine();
+    this.renderer = new ArenaRenderer(this.canvas);
+    this.net = new NetClient();
+
+    this.mode = null; // 'ai' | 'mp'
+    this.world = null;
+    this.ai = null;
+    this.tutorial = null;
+    this.viewerTeam = 0;
+    this.mpPathing = null;
+    this.mpFactionIds = ['vanguard', 'swarm'];
+    this.mpMapId = 'twin_bridges';
+    this.currentSnapshot = null;
+    this.paused = false;
+
+    this._rafId = null;
+    this._lastFrameMs = 0;
+    this._lastLobbyConfig = null;
+
+    this.hud = new HUDController({
+      onUiSound: (kind) => {
+        this.sound.unlock();
+        this.sound.playUi(kind);
+      },
+      onToggleMute: () => {
+        this.sound.unlock();
+        this.sound.setMuted(!this.sound.isMuted());
+        this.hud.setMuteUI(this.sound.isMuted());
+      },
+      onLaunchAi: (cfg) => this.startAiMatch(cfg),
+      onMpCreateRoom: (cfg) => this.mpCreateRoom(cfg),
+      onMpJoinRoom: (code, cfg) => this.mpJoinRoom(code, cfg),
+      onMpQuickMatch: (cfg) => this.mpQuickMatch(cfg),
+      onMpLeaveRoom: () => this.mpLeaveRoom(),
+      onSendCommand: (cmd) => this.dispatchCommand(cmd),
+      onConfirmPlacement: (buildingTypeId, tileX, tileY) =>
+        this.confirmPlacement(buildingTypeId, tileX, tileY),
+      onRematch: () => this.handleRematch(),
+      onQuitToLobby: () => this.returnToLobby(),
+      onTutorialSkip: () => {
+        if (!this.tutorial || !this.world) return;
+        this.sound.playUi('click');
+        const res = this.tutorial.skipStep(this.world);
+        this.hud.updateTutorialBanner(res.state);
+        if (!res.state.active) {
+          this.renderer.resize();
+        }
+      },
+      onTutorialClose: () => {
+        if (!this.tutorial) return;
+        this.sound.playUi('cancel');
+        this.hud.updateTutorialBanner(this.tutorial.dismiss());
+        this.renderer.resize();
+      },
+    });
+
+    this.input = new InputController(this.canvas, this.renderer, {
+      getViewerTeam: () => this.viewerTeam,
+      getUiState: () => this.hud.uiState,
+      getSnapshot: () => this.currentSnapshot,
+      onPlacePreview: (tileX, tileY) => {
+        const pm = this.hud.uiState.placementMode;
+        if (!pm) return;
+        const check = this.validatePlacement(pm.buildingTypeId, tileX, tileY);
+        this.hud.updatePlacementPreview(
+          check.tileX ?? tileX,
+          check.tileY ?? tileY,
+          check
+        );
+      },
+      onPlaceConfirm: (tileX, tileY) => {
+        const pm = this.hud.uiState.placementMode;
+        if (!pm) return;
+        const check = this.validatePlacement(pm.buildingTypeId, tileX, tileY);
+        const fx = check.tileX ?? tileX;
+        const fy = check.tileY ?? tileY;
+        this.hud.updatePlacementPreview(fx, fy, check);
+        if (check.ok) {
+          this.confirmPlacement(pm.buildingTypeId, fx, fy);
+        } else {
+          this.sound.playUi('error');
+        }
+      },
+      onTargetAbility: (wx, wy) => {
+        const ta = this.hud.uiState.targetingAbility;
+        if (!ta) return;
+        if (ta.kind === 'command') {
+          this.dispatchCommand({
+            type: 'command_ability',
+            abilityId: ta.abilityId,
+            target: { x: wx, y: wy },
+          });
+        } else if (ta.kind === 'unit') {
+          this.dispatchCommand({
+            type: 'unit_ability',
+            unitIds: ta.unitIds || [],
+            abilityId: ta.abilityId,
+            target: { x: wx, y: wy },
+          });
+        }
+        this.sound.playUi(ta.abilityId);
+        this.hud.cancelTransientModes();
+      },
+      onTargetPreview: (wx, wy) => {
+        if (this.hud.uiState.targetingAbility) {
+          this.hud.uiState.targetingAbility.x = wx;
+          this.hud.uiState.targetingAbility.y = wy;
+        }
+      },
+      onSetRally: (wx, wy) => {
+        const bid = this.hud.uiState.selectedBuildingId;
+        if (bid) {
+          this.dispatchCommand({
+            type: 'set_rally',
+            buildingId: bid,
+            x: wx,
+            y: wy,
+          });
+          this.sound.playUi('rally');
+          this.hud.showToast('Rally Point Updated!', 1300);
+        }
+        this.hud.uiState.settingRally = false;
+        this.hud.cancelTransientModes();
+      },
+      onArmyMapTap: (wx, wy, hitEnemyId, hitResource) => {
+        const unitIds = Array.from(this.hud.uiState.selectedUnitIds);
+        if (unitIds.length === 0) return;
+
+        const snap = this.currentSnapshot;
+        const entityById = new Map();
+        for (const ent of snap?.entities || []) {
+          entityById.set(ent.id, ent);
+        }
+        const workerIds = [];
+        const combatIds = [];
+        for (const id of unitIds) {
+          const ent = entityById.get(id);
+          if (ent?.isWorker) workerIds.push(id);
+          else combatIds.push(id);
+        }
+
+        const orderMode = this.hud.uiState.orderMode || ORDER_TYPES.ATTACK_MOVE;
+        const enemyCheckRadius = BALANCE.combat.smartAttackMoveEnemyRadius ?? 95;
+
+        // A. Direct tap on enemy entity (when not explicitly in Move mode)
+        if (hitEnemyId != null && orderMode !== ORDER_TYPES.MOVE) {
+          this.renderer.addTapMarker?.(wx, wy, 'attack');
+          this.dispatchCommand({
+            type: 'command_units',
+            unitIds,
+            order: { type: ORDER_TYPES.ATTACK_TARGET, targetId: hitEnemyId, x: wx, y: wy },
+          });
+          this.sound.playUi('attack_move');
+          return;
+        }
+
+        // B. Resource tap with selected workers -> return workers to mining!
+        if (hitResource != null && workerIds.length > 0) {
+          if (hitResource.kind === 'gas' && !hitResource.hasFriendlyExtractor) {
+            this.sound.playUi('error');
+            this.hud.showToast('Build a Refinery/Extractor on Gas first!', 1800);
+            if (combatIds.length === 0) return;
+          } else {
+            this.renderer.addTapMarker?.(wx, wy, 'harvest');
+            this.dispatchCommand({
+              type: 'command_units',
+              unitIds: workerIds,
+              order: {
+                type: ORDER_TYPES.HARVEST,
+                targetResourceId: hitResource.resourceId,
+                x: wx,
+                y: wy,
+              },
+            });
+            this.sound.playUi('confirm');
+            if (combatIds.length > 0) {
+              const combatOrder =
+                orderMode === ORDER_TYPES.MOVE
+                  ? ORDER_TYPES.MOVE
+                  : this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius)
+                    ? ORDER_TYPES.ATTACK_MOVE
+                    : ORDER_TYPES.MOVE;
+              this.dispatchCommand({
+                type: 'command_units',
+                unitIds: combatIds,
+                order: { type: combatOrder, x: wx, y: wy },
+              });
+            }
+            return;
+          }
+        }
+
+        const targetIds = hitResource != null && workerIds.length > 0 ? combatIds : unitIds;
+        if (targetIds.length === 0) return;
+
+        // C. Explicit Move mode OR Smart Attack-Move far from visible enemies -> Move (disengages combat cleanly)
+        const shouldAttackMove =
+          orderMode !== ORDER_TYPES.MOVE && this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius);
+
+        if (shouldAttackMove) {
+          this.renderer.addTapMarker?.(wx, wy, 'attack');
+          this.dispatchCommand({
+            type: 'command_units',
+            unitIds: targetIds,
+            order: { type: ORDER_TYPES.ATTACK_MOVE, x: wx, y: wy },
+          });
+          this.sound.playUi('attack_move');
+        } else {
+          this.renderer.addTapMarker?.(wx, wy, 'move');
+          this.dispatchCommand({
+            type: 'command_units',
+            unitIds: targetIds,
+            order: { type: ORDER_TYPES.MOVE, x: wx, y: wy },
+          });
+          this.sound.playUi('move');
+        }
+      },
+      onSelectBuilding: (buildingId) => {
+        this.sound.playUi('select');
+        this.hud.selectBuilding(buildingId);
+      },
+      onLassoChange: (rect) => {
+        this.hud.uiState.lassoRect = rect;
+      },
+      onLassoSelect: (unitIds) => {
+        if (unitIds?.length) {
+          this.sound.playUi('select');
+          this.hud.applyLassoSelection(unitIds);
+        } else {
+          this.hud.deselectArmy();
+        }
+      },
+      onMapEmptyTap: () => {
+        if (this.hud.uiState.activeTab === 'base' && this.hud.uiState.selectedBuildingId != null) {
+          this.sound.playUi('click');
+          this.hud.deselectBuildingToConstruct();
+        }
+      },
+      onCancelMode: () => {
+        this.sound.playUi('cancel');
+        this.hud.cancelTransientModes();
+      },
+      onShortcut: (action) => {
+        if (action === 'tab_base') this.hud.openConstructMenu();
+        else if (action === 'tab_army') this.hud.setActiveTab('army');
+        else if (action === 'order_attack_move') this.hud.setOrderMode(ORDER_TYPES.ATTACK_MOVE);
+        else if (action === 'order_move') this.hud.setOrderMode(ORDER_TYPES.MOVE);
+        else if (action === 'order_hold') this.hud.setOrderMode(ORDER_TYPES.HOLD);
+      },
+    });
+
+    this._wireNetworkEvents();
+    this._bindGlobalListeners();
+    this._registerServiceWorker();
+    this.hud.setMuteUI(this.sound.isMuted());
+  }
+
+  _hasVisibleEnemyNear(wx, wy, radius) {
+    const snap = this.currentSnapshot;
+    if (!snap) return false;
+    const viewerTeam = this.viewerTeam === 1 ? 1 : 0;
+    for (const ent of snap.entities || []) {
+      if (ent.team === viewerTeam || ent.team < 0) continue;
+      if (ent.isDead || (ent.hp != null && ent.hp <= 0)) continue;
+      const isBuilding = ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null;
+      if (isBuilding) {
+        const w = (ent.tileW || 2) * TILE_SIZE;
+        const h = (ent.tileH || 2) * TILE_SIZE;
+        const x0 = ent.tileX != null ? ent.tileX * TILE_SIZE : ent.x - w / 2;
+        const y0 = ent.tileY != null ? ent.tileY * TILE_SIZE : ent.y - h / 2;
+        const cx = Math.max(x0, Math.min(wx, x0 + w));
+        const cy = Math.max(y0, Math.min(wy, y0 + h));
+        if (Math.hypot(wx - cx, wy - cy) <= radius) return true;
+      } else {
+        const d = Math.hypot(wx - ent.x, wy - ent.y) - (ent.radius || 10);
+        if (d <= radius) return true;
+      }
+    }
+    return false;
+  }
+
+  _bindGlobalListeners() {
+    const unlockOnce = () => this.sound.unlock();
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
+    window.addEventListener('resize', () => this.renderer.resize());
+  }
+
+  _registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }
+
+  _wireNetworkEvents() {
+    this.net.on('room_created', (msg) => {
+      this.hud.clearMpError();
+      this.hud.setMpRoomState({
+        visible: true,
+        code: msg.code,
+        status: 'Room Ready! Share code & wait for opponent...',
+      });
+    });
+
+    this.net.on('room_joined', (msg) => {
+      this.hud.clearMpError();
+      this.hud.setMpRoomState({
+        visible: true,
+        code: msg.code,
+        status: 'Opponent connected! Starting match...',
+      });
+    });
+
+    this.net.on('quick_match_queued', () => {
+      this.hud.clearMpError();
+      this.hud.setMpRoomState({
+        visible: true,
+        code: 'AUTO',
+        status: 'In Quick Match queue... waiting for opponent',
+      });
+    });
+
+    this.net.on('match_start', (msg) => {
+      this._stopLoop();
+      this.mode = 'mp';
+      this.world = null;
+      this.ai = null;
+      this.tutorial = null;
+      this.viewerTeam = msg.team === 1 ? 1 : 0;
+      this.mpMapId = msg.mapId || 'twin_bridges';
+      this.mpFactionIds = [
+        msg.team0Faction || 'vanguard',
+        msg.team1Faction || 'swarm',
+      ];
+      const map = getMap(this.mpMapId) || getMap('twin_bridges');
+      this.mpPathing = new Pathing(map);
+
+      this.hud.setMpRoomState({ visible: false });
+      this.hud.showGameScreen();
+      this.renderer.resize();
+      this.input.attach();
+      this.sound.playUi('match_start');
+      this._startLoop();
+    });
+
+    this.net.on('rematch_voted', (msg) => {
+      if (msg.team !== this.viewerTeam) {
+        this.hud.setPostMatchMpStatus('Opponent voted for Rematch! Tap REMATCH to start!', false);
+      }
+    });
+
+    this.net.on('opponent_left', () => {
+      if (this.hud.uiState.screen === 'game') {
+        this.hud.showToast('Opponent left the match!', 3200);
+        this.hud.setPostMatchMpStatus('Opponent disconnected.', true);
+      } else {
+        this.hud.setMpRoomState({ visible: false });
+        this.hud.showMpError('Opponent disconnected from room.');
+      }
+    });
+
+    this.net.on('cmd_ack', (msg) => {
+      if (msg && msg.ok === false && msg.reason) {
+        this.sound.playUi('error');
+        this.hud.showToast(msg.reason, 1400);
+      }
+    });
+
+    this.net.on('error', (msg) => {
+      const message = msg?.message || 'Network error';
+      this.hud.showMpError(message);
+    });
+
+    this.net.on('close', () => {
+      if (this.mode === 'mp' && this.hud.uiState.screen === 'lobby') {
+        this.hud.setMpRoomState({ visible: false });
+      }
+    });
+  }
+
+  async _ensureNetConnected() {
+    await this.net.connect();
+  }
+
+  async mpCreateRoom(cfg) {
+    try {
+      await this._ensureNetConnected();
+      this.net.createRoom({ faction: cfg.playerFaction, mapId: cfg.mapId });
+    } catch {
+      this.hud.showMpError('Could not connect to multiplayer server.');
+    }
+  }
+
+  async mpJoinRoom(code, cfg) {
+    try {
+      await this._ensureNetConnected();
+      this.net.joinRoom(code, { faction: cfg.playerFaction });
+    } catch {
+      this.hud.showMpError('Could not connect to multiplayer server.');
+    }
+  }
+
+  async mpQuickMatch(cfg) {
+    try {
+      await this._ensureNetConnected();
+      this.net.quickMatch({ faction: cfg.playerFaction, mapId: cfg.mapId });
+    } catch {
+      this.hud.showMpError('Could not connect to multiplayer server.');
+    }
+  }
+
+  mpLeaveRoom() {
+    this.net.leaveRoom();
+    this.hud.setMpRoomState({ visible: false });
+  }
+
+  startAiMatch(cfg) {
+    this._stopLoop();
+    this._lastLobbyConfig = { ...cfg };
+    const isTesting = cfg.mode === 'test';
+    const isTutorial = cfg.mode === 'tutorial';
+    this.mode = 'ai';
+    this.viewerTeam = 0;
+    this.mpPathing = null;
+
+    this.world = new GameWorld({
+      team0Faction: cfg.playerFaction,
+      team1Faction: cfg.aiFaction,
+      mapId: cfg.mapId,
+      passiveEnemy: isTesting,
+      tutorialMode: isTutorial,
+    });
+    this.ai =
+      isTesting || isTutorial
+        ? null
+        : new AICommander(this.world, {
+            team: 1,
+            difficulty: cfg.difficulty,
+          });
+    this.tutorial = isTutorial ? new TutorialController(this.world, cfg.playerFaction) : null;
+
+    this.hud.showGameScreen();
+    if (this.tutorial) {
+      this.hud.updateTutorialBanner(this.tutorial.getState());
+      this.hud.showToast('🎓 Tutorial Started — Follow the gold beacon!', 2400);
+    } else if (isTesting) {
+      this.hud.showToast('🧪 Testing Mode — Enemy will not attack!', 2600);
+    }
+    this.renderer.resize();
+    this.input.attach();
+    this.sound.playUi('match_start');
+    this._startLoop();
+  }
+
+  validatePlacement(buildingTypeId, tileX, tileY) {
+    if (this.mode === 'ai' && this.world) {
+      return this.world.canPlaceBuilding(this.viewerTeam, buildingTypeId, tileX, tileY);
+    }
+    if (this.mode === 'mp' && this.mpPathing && this.currentSnapshot) {
+      const mockWorld = {
+        teamFactions: this.mpFactionIds,
+        entities: this.currentSnapshot.entities || [],
+        resources: this.currentSnapshot.resources || [],
+      };
+      return this.mpPathing.canPlaceBuilding(
+        mockWorld,
+        this.viewerTeam,
+        buildingTypeId,
+        tileX,
+        tileY
+      );
+    }
+    return { ok: false, reason: 'Not ready' };
+  }
+
+  confirmPlacement(buildingTypeId, tileX, tileY) {
+    const check = this.validatePlacement(buildingTypeId, tileX, tileY);
+    if (!check.ok) {
+      this.sound.playUi('error');
+      this.hud.showToast(check.reason || 'Cannot place here');
+      return;
+    }
+
+    const fx = check.tileX ?? tileX;
+    const fy = check.tileY ?? tileY;
+    this.dispatchCommand({
+      type: 'build_structure',
+      buildingTypeId,
+      tileX: fx,
+      tileY: fy,
+    });
+    this.sound.playUi('place');
+    this.hud.cancelTransientModes();
+  }
+
+  dispatchCommand(cmd) {
+    if (!cmd) return;
+    this.tutorial?.onPlayerCommand(cmd);
+    if (this.mode === 'ai' && this.world) {
+      const res = this.world.applyPlayerCommand(this.viewerTeam, cmd);
+      if (res && res.ok === false && res.reason) {
+        this.sound.playUi('error');
+        this.hud.showToast(res.reason, 1500);
+      }
+    } else if (this.mode === 'mp') {
+      this.net.sendCommand(cmd);
+    }
+  }
+
+  handleRematch() {
+    if (this.mode === 'ai' && this._lastLobbyConfig) {
+      this.startAiMatch(this._lastLobbyConfig);
+    } else if (this.mode === 'mp') {
+      this.net.requestRematch();
+      this.hud.setPostMatchMpStatus('Voted for Rematch! Waiting for opponent...', true);
+    }
+  }
+
+  returnToLobby() {
+    this._stopLoop();
+    this.input.detach();
+    if (this.mode === 'mp') {
+      this.net.leaveRoom();
+    }
+    this.world = null;
+    this.ai = null;
+    this.tutorial = null;
+    this.mode = null;
+    this.currentSnapshot = null;
+    this.hud.updateTutorialBanner(null);
+    this.hud.setMpRoomState({ visible: false });
+    this.hud.showLobbyScreen();
+  }
+
+  _startLoop() {
+    this._lastFrameMs = performance.now();
+    const tick = (nowMs) => {
+      const rawDt = (nowMs - this._lastFrameMs) / 1000;
+      this._lastFrameMs = nowMs;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+      let snap = null;
+      if (this.mode === 'ai' && this.world) {
+        const guideOpen = !document.getElementById('guide-modal')?.classList.contains('hidden');
+        if (!guideOpen && this.world.status === MATCH_STATUS.PLAYING) {
+          this.world.update(dt);
+          this.ai?.update(dt);
+        }
+        if (this.tutorial) {
+          const tutRes = this.tutorial.update(this.world, this.hud.uiState);
+          if (tutRes.advanced) {
+            this.sound.playUi('confirm');
+            this.hud.showToast(`✅ ${tutRes.completedTitle} Complete!`, 2000);
+          }
+          const wasBeaconHidden = document.getElementById('tutorial-banner')?.classList.contains('hidden');
+          this.hud.updateTutorialBanner(tutRes.state);
+          if (tutRes.finished && !wasBeaconHidden) {
+            this.renderer.resize();
+          }
+        }
+        snap = this.world.serializeForTeam(this.viewerTeam);
+      } else if (this.mode === 'mp') {
+        snap = this.net.getInterpolatedView();
+      }
+
+      if (snap) {
+        const adapted = adaptSnapshotForRenderer(snap);
+        this.currentSnapshot = adapted;
+        if (adapted.audioEvents?.length) {
+          this.sound.processEvents(normalizeAudioEvents(adapted.audioEvents));
+        }
+        this.hud.updateFromSnapshot(adapted);
+        this.renderer.render(adapted, this.hud.uiState);
+      }
+
+      this._rafId = requestAnimationFrame(tick);
+    };
+    this._rafId = requestAnimationFrame(tick);
+  }
+
+  _stopLoop() {
+    if (this._rafId != null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.__starfrontApp = new StarfrontApp();
+});

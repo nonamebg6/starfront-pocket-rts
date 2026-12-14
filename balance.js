@@ -1,0 +1,301 @@
+/**
+ * ============================================================================
+ * STARFRONT: POCKET CARTOON RTS — MASTER BALANCE CONFIG
+ * ============================================================================
+ * Edit any number below, save this file, and refresh your browser to test!
+ * (For live 1v1 multiplayer rooms, restart `node server.mjs` after editing.)
+ * ============================================================================
+ */
+
+export const BALANCE = {
+  // --------------------------------------------------------------------------
+  // 1. MATCH CLOCK, OVERTIME & WATCHTOWER
+  // --------------------------------------------------------------------------
+  match: {
+    regulationSec: 210,            // 0:00 - 3:30: Normal 1x economy
+    overtimeEndSec: 270,           // 3:30 - 4:30: 2x Overdrive + Sudden Death
+    tiebreakerMaxSec: 285,         // 4:30 - 4:45: Hard cap tiebreaker resolve
+    overtimeHarvestMultiplier: 2,  // Mining yield multiplier during Overtime/Tiebreaker
+    tiebreakerDrainHpPerSec: 120,  // HP/sec drained from main bases after 4:30
+    watchtowerCaptureSec: 1.5,     // Seconds to capture the central Watchtower
+    watchtowerRadius: 40,          // Capture circle radius (world px)
+    watchtowerVisionRadius: 180,   // Fog-of-War reveal radius when captured
+    watchtowerEnergyBonusPerSec: 1.4, // Extra Commander Energy/sec while held
+  },
+
+  // --------------------------------------------------------------------------
+  // 2. ECONOMY, HARVESTING & QUEUES
+  // --------------------------------------------------------------------------
+  economy: {
+    startingMinerals: 200,
+    startingGas: 0,
+    startingEnergy: 35,
+    maxEnergy: 100,
+    startingWorkers: 5,
+    energyRegenRegulation: 2.5,    // Commander Energy/sec during Regulation
+    energyRegenOvertime: 5.0,      // Commander Energy/sec during Overtime/Tiebreaker
+    mineralNodeAmount: 1500,
+    mineralYieldPerTrip: 8,
+    goldNodeAmount: 1800,
+    goldYieldPerTrip: 12,
+    gasNodeAmount: 2000,
+    gasYieldPerTrip: 8,
+    workerMiningTimeSec: 1.6,      // Seconds a normal worker takes to mine 1 trip
+    muleMiningTimeSec: 1.2,        // Seconds a M.U.L.E. takes to mine 1 trip
+    muleYieldMultiplier: 2.5,      // M.U.L.E. mineral yield multiplier per trip
+    muleHp: 90,
+    muleMoveSpeed: 92,
+    salvageRefundRatio: 0.75,      // Fraction of building cost refunded on Salvage
+    maxQueueLength: 5,             // Max items queued per production/research building
+    autoGasWorkersOnComplete: 2,   // Workers auto-assigned when a Refinery/Extractor finishes
+  },
+
+  // --------------------------------------------------------------------------
+  // 3. SHARED COMBAT & ABILITY MODIFIERS
+  // --------------------------------------------------------------------------
+  combat: {
+    splashDamageMultiplier: 0.6,           // Splash damage fraction on secondary targets
+    mutaliskBounceMultipliers: [0.6, 0.35],// 1st and 2nd Mutalisk glaive bounce multipliers
+    mutaliskBounceRange: 68,               // Max px distance between glaive bounces
+    stimpackSpeedMultiplier: 1.45,
+    stimpackFireRateMultiplier: 1.45,
+    swarmFrenzySpeedMultiplier: 1.35,
+    swarmFrenzyFireRateMultiplier: 1.35,
+    ultraliskFrenzySpeedMultiplier: 1.45,
+    ultraliskFrenzyArmorBonus: 2,
+    depotLowerRadius: 28,                  // Distance at which Supply Depots lower for allies
+    smartAttackMoveEnemyRadius: 95,        // World px (~4.75 tiles): Attack-Move within this radius of visible enemies attacks; farther acts as Move to disengage cleanly
+  },
+
+  // --------------------------------------------------------------------------
+  // 4. TERRAN VANGUARD
+  // --------------------------------------------------------------------------
+  vanguard: {
+    buildings: {
+      cc: {
+        mineralCost: 300, gasCost: 0, buildTime: 18,
+        hp: 1500, armor: 2, sightRange: 175, supplyProvided: 12,
+      },
+      depot: {
+        mineralCost: 75, gasCost: 0, buildTime: 7,
+        hp: 420, armor: 1, sightRange: 120, supplyProvided: 10,
+      },
+      refinery: {
+        mineralCost: 75, gasCost: 0, buildTime: 8,
+        hp: 500, armor: 1, sightRange: 115, supplyProvided: 0,
+      },
+      barracks: {
+        mineralCost: 125, gasCost: 0, buildTime: 10,
+        hp: 850, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      techlab: {
+        mineralCost: 100, gasCost: 25, buildTime: 9,
+        hp: 550, armor: 1, sightRange: 120, supplyProvided: 0,
+      },
+      factory: {
+        mineralCost: 150, gasCost: 75, buildTime: 12,
+        hp: 1000, armor: 2, sightRange: 140, supplyProvided: 0,
+      },
+      starport: {
+        mineralCost: 150, gasCost: 100, buildTime: 13,
+        hp: 1000, armor: 1, sightRange: 150, supplyProvided: 0,
+      },
+      turret: {
+        mineralCost: 100, gasCost: 0, buildTime: 8,
+        hp: 540, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 18, bonusVsArmored: 6, range: 155, cooldown: 0.75, splashRadius: 0 },
+      },
+    },
+    units: {
+      scv: {
+        mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5,
+        hp: 60, armor: 0, moveSpeed: 74, sightRange: 125,
+      },
+      marine: {
+        mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5.5,
+        hp: 65, armor: 0, moveSpeed: 78, sightRange: 145,
+        attack: { damage: 8, bonusVsArmored: 0, range: 115, cooldown: 0.62, splashRadius: 0 },
+        ability: { cooldown: 12, hpCost: 10, duration: 7 },
+      },
+      medic: {
+        mineralCost: 60, gasCost: 25, supplyCost: 1, buildTime: 6.5,
+        hp: 75, armor: 1, moveSpeed: 76, sightRange: 140,
+        heal: { rate: 20, range: 82 },
+      },
+      tank: {
+        mineralCost: 135, gasCost: 85, supplyCost: 3, buildTime: 10,
+        hp: 190, armor: 2, moveSpeed: 58, sightRange: 165,
+        attack: { damage: 22, bonusVsArmored: 10, range: 130, cooldown: 1.15, splashRadius: 0 },
+        siegeAttack: { damage: 42, bonusVsArmored: 18, range: 215, cooldown: 2.0, splashRadius: 38 },
+        ability: { cooldown: 1.5 },
+      },
+      wraith: {
+        mineralCost: 120, gasCost: 60, supplyCost: 2, buildTime: 9,
+        hp: 135, armor: 0, moveSpeed: 108, sightRange: 165,
+        attack: { damage: 14, bonusVsArmored: 4, range: 125, cooldown: 0.85, splashRadius: 0 },
+      },
+      battlecruiser: {
+        mineralCost: 240, gasCost: 160, supplyCost: 5, buildTime: 15,
+        hp: 420, armor: 3, moveSpeed: 56, sightRange: 185,
+        attack: { damage: 14, bonusVsArmored: 4, range: 145, cooldown: 0.42, splashRadius: 0 },
+        ability: { range: 210, cooldown: 16, damage: 220, splashRadius: 28 },
+      },
+    },
+    upgrades: {
+      gauss_weapons: { mineralCost: 100, gasCost: 50, researchTime: 14, damageBonus: 3 },
+      combat_shields: { mineralCost: 100, gasCost: 50, researchTime: 14, hpBonus: 25 },
+      siege_calibrators: { mineralCost: 125, gasCost: 75, researchTime: 16, rangeBonus: 25, damageBonus: 14 },
+    },
+    commandAbilities: {
+      scanner_sweep: { energyCost: 35, cooldown: 10, radius: 135, duration: 10 },
+      mule_drop: { energyCost: 45, cooldown: 16, radius: 45, duration: 25 },
+    },
+  },
+
+  // --------------------------------------------------------------------------
+  // 5. KRYLL SWARM
+  // --------------------------------------------------------------------------
+  swarm: {
+    creep: {
+      radius: 110,
+      speedMultiplier: 1.22,
+      regenPerSec: 4,
+    },
+    buildings: {
+      hatchery: {
+        mineralCost: 300, gasCost: 0, buildTime: 18,
+        hp: 1500, armor: 2, sightRange: 175, supplyProvided: 12,
+      },
+      biopod: {
+        mineralCost: 75, gasCost: 0, buildTime: 7,
+        hp: 400, armor: 0, sightRange: 135, supplyProvided: 10,
+      },
+      extractor: {
+        mineralCost: 75, gasCost: 0, buildTime: 8,
+        hp: 500, armor: 1, sightRange: 115, supplyProvided: 0,
+      },
+      pool: {
+        mineralCost: 125, gasCost: 0, buildTime: 10,
+        hp: 850, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      evo: {
+        mineralCost: 100, gasCost: 25, buildTime: 9,
+        hp: 550, armor: 1, sightRange: 120, supplyProvided: 0,
+      },
+      warren: {
+        mineralCost: 135, gasCost: 40, buildTime: 11,
+        hp: 900, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      hydraden: {
+        mineralCost: 140, gasCost: 75, buildTime: 12,
+        hp: 920, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      spire: {
+        mineralCost: 150, gasCost: 100, buildTime: 13,
+        hp: 950, armor: 1, sightRange: 150, supplyProvided: 0,
+      },
+      spore: {
+        mineralCost: 100, gasCost: 0, buildTime: 8,
+        hp: 540, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 17, bonusVsArmored: 5, range: 152, cooldown: 0.72, splashRadius: 0 },
+      },
+    },
+    units: {
+      drone: {
+        mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5,
+        hp: 60, armor: 0, moveSpeed: 76, sightRange: 125,
+      },
+      bugling: {
+        spawnCount: 2,
+        mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5,
+        hp: 46, armor: 0, moveSpeed: 104, sightRange: 135,
+        attack: { damage: 7, bonusVsArmored: 0, range: 22, cooldown: 0.52, splashRadius: 0 },
+      },
+      roach: {
+        mineralCost: 85, gasCost: 30, supplyCost: 2, buildTime: 7,
+        hp: 155, armor: 2, moveSpeed: 72, sightRange: 140,
+        attack: { damage: 16, bonusVsArmored: 4, range: 95, cooldown: 1.05, splashRadius: 0 },
+        ability: { cooldown: 14, duration: 3, healAmount: 85 },
+      },
+      hydralisk: {
+        mineralCost: 100, gasCost: 50, supplyCost: 2, buildTime: 8,
+        hp: 95, armor: 0, moveSpeed: 78, sightRange: 155,
+        attack: { damage: 13, bonusVsArmored: 3, range: 132, cooldown: 0.68, splashRadius: 0 },
+      },
+      mutalisk: {
+        mineralCost: 115, gasCost: 75, supplyCost: 2, buildTime: 9.5,
+        hp: 130, armor: 0, moveSpeed: 112, sightRange: 165,
+        attack: { damage: 13, bonusVsArmored: 0, range: 105, cooldown: 0.92, splashRadius: 0, bounceCount: 2 },
+      },
+      ultralisk: {
+        mineralCost: 230, gasCost: 150, supplyCost: 5, buildTime: 14.5,
+        hp: 440, armor: 3, moveSpeed: 78, sightRange: 165,
+        attack: { damage: 34, bonusVsArmored: 12, range: 30, cooldown: 0.95, splashRadius: 34 },
+        ability: { cooldown: 14, duration: 6 },
+      },
+    },
+    upgrades: {
+      razor_claws: { mineralCost: 100, gasCost: 50, researchTime: 14, damageBonus: 3 },
+      acid_spines: { mineralCost: 100, gasCost: 50, researchTime: 14, damageBonus: 3 },
+      carapace_armor: { mineralCost: 125, gasCost: 75, researchTime: 16, armorBonus: 2 },
+    },
+    commandAbilities: {
+      watcher_spore: { energyCost: 30, cooldown: 10, radius: 130, duration: 12 },
+      swarm_frenzy: { energyCost: 55, cooldown: 20, duration: 8 },
+    },
+  },
+
+  // --------------------------------------------------------------------------
+  // 6. AI COMMANDER TUNING
+  // --------------------------------------------------------------------------
+  ai: {
+    difficulties: {
+      recruit: {
+        decisionInterval: 1.35,
+        microInterval: 1.8,
+        workerCap: 7,
+        expansionTime: 150,
+        waveSize: 8,
+        maxDefenseStructures: 1,
+        scoutTime: 25,
+        useAbilities: false,
+      },
+      veteran: {
+        decisionInterval: 0.75,
+        microInterval: 0.85,
+        workerCap: 8,
+        expansionTime: 110,
+        waveSize: 6,
+        maxDefenseStructures: 2,
+        scoutTime: 22,
+        useAbilities: true,
+      },
+      commander: {
+        decisionInterval: 0.45,
+        microInterval: 0.45,
+        workerCap: 9,
+        expansionTime: 85,
+        waveSize: 6,
+        maxDefenseStructures: 2,
+        scoutTime: 20,
+        useAbilities: true,
+      },
+      grandmaster: {
+        decisionInterval: 0.25,
+        microInterval: 0.22,
+        workerCap: 10,
+        expansionTime: 65,
+        waveSize: 5,
+        maxDefenseStructures: 3,
+        scoutTime: 20,
+        useAbilities: true,
+      },
+    },
+    personalities: {
+      balanced: { waveDelta: 0, defenseDelta: 0, expansionOffset: 0 },
+      aggressive: { waveDelta: -2, defenseDelta: -1, expansionOffset: 20 },
+      tech: { waveDelta: 1, defenseDelta: 1, expansionOffset: -10 },
+      turtle: { waveDelta: 2, defenseDelta: 2, expansionOffset: -15 },
+    },
+  },
+};

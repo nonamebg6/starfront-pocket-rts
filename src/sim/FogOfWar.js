@@ -1,0 +1,169 @@
+import {
+  ENTITY_KINDS,
+  FOG_STATE,
+  GRID_COLS,
+  GRID_ROWS,
+  TILE_SIZE,
+} from '../data/constants.js';
+
+export class FogOfWar {
+  constructor(cols = GRID_COLS, rows = GRID_ROWS) {
+    this.cols = cols;
+    this.rows = rows;
+    this.tileCount = cols * rows;
+
+    // Terrain is known from the start; enemies are hidden under EXPLORED shroud.
+    this.grids = [
+      new Uint8Array(this.tileCount).fill(FOG_STATE.EXPLORED),
+      new Uint8Array(this.tileCount).fill(FOG_STATE.EXPLORED),
+    ];
+
+    // Map<entityId, { id, typeId, factionId, team, tileX, tileY, tileW, tileH, x, y }>
+    this.ghostBuildings = [new Map(), new Map()];
+  }
+
+  _revealCircle(grid, wx, wy, radius) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wy) || radius <= 0) return;
+
+    const minCol = Math.max(0, Math.floor((wx - radius) / TILE_SIZE));
+    const maxCol = Math.min(this.cols - 1, Math.floor((wx + radius) / TILE_SIZE));
+    const minRow = Math.max(0, Math.floor((wy - radius) / TILE_SIZE));
+    const maxRow = Math.min(this.rows - 1, Math.floor((wy + radius) / TILE_SIZE));
+    const rSq = radius * radius;
+
+    for (let row = minRow; row <= maxRow; row++) {
+      const y0 = row * TILE_SIZE;
+      const y1 = y0 + TILE_SIZE;
+      const dy = wy < y0 ? y0 - wy : wy > y1 ? wy - y1 : 0;
+      const dySq = dy * dy;
+      const rowOffset = row * this.cols;
+
+      for (let col = minCol; col <= maxCol; col++) {
+        const x0 = col * TILE_SIZE;
+        const x1 = x0 + TILE_SIZE;
+        const dx = wx < x0 ? x0 - wx : wx > x1 ? wx - x1 : 0;
+        if (dx * dx + dySq <= rSq) {
+          grid[rowOffset + col] = FOG_STATE.VISIBLE;
+        }
+      }
+    }
+  }
+
+  update(world) {
+    for (let team = 0; team < 2; team++) {
+      const grid = this.grids[team];
+      // Reset previously visible tiles back to EXPLORED.
+      for (let i = 0; i < this.tileCount; i++) {
+        if (grid[i] === FOG_STATE.VISIBLE) {
+          grid[i] = FOG_STATE.EXPLORED;
+        }
+      }
+
+      // Friendly units and structures reveal their sightRange.
+      for (const entity of world.entities) {
+        if (entity.isDead || entity.hp <= 0) continue;
+        if (entity.team !== team) continue;
+        const sight = entity.sightRange || 0;
+        if (sight > 0) {
+          this._revealCircle(grid, entity.x, entity.y, sight);
+        }
+      }
+
+      // Captured Watchtower grants vision to its owner.
+      if (world.watchtower && world.watchtower.ownerTeam === team) {
+        this._revealCircle(
+          grid,
+          world.watchtower.x,
+          world.watchtower.y,
+          world.watchtower.visionRadius || 180
+        );
+      }
+
+      // Active temporary vision zones (scanner_sweep / watcher_spore).
+      if (world.visionZones) {
+        for (const vz of world.visionZones) {
+          if (vz.team === team && vz.remaining > 0) {
+            this._revealCircle(grid, vz.x, vz.y, vz.radius);
+          }
+        }
+      }
+
+      // Update ghost buildings for this team.
+      this._updateGhostsForTeam(team, world);
+    }
+  }
+
+  _isBuildingSeen(team, b) {
+    if (this.isWorldVisibleToTeam(team, b.x, b.y)) return true;
+    const xEnd = b.tileX + b.tileW;
+    const yEnd = b.tileY + b.tileH;
+    for (let row = b.tileY; row < yEnd; row++) {
+      for (let col = b.tileX; col < xEnd; col++) {
+        if (this.isTileVisibleToTeam(team, col, row)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  _updateGhostsForTeam(team, world) {
+    const ghosts = this.ghostBuildings[team];
+    const aliveEnemyBuildings = new Map();
+
+    for (const entity of world.entities) {
+      if (
+        entity.kind === ENTITY_KINDS.BUILDING &&
+        !entity.isDead &&
+        entity.hp > 0 &&
+        entity.team !== team
+      ) {
+        aliveEnemyBuildings.set(entity.id, entity);
+        if (this._isBuildingSeen(team, entity)) {
+          ghosts.set(entity.id, {
+            id: entity.id,
+            typeId: entity.typeId,
+            factionId: entity.factionId,
+            team: entity.team,
+            tileX: entity.tileX,
+            tileY: entity.tileY,
+            tileW: entity.tileW,
+            tileH: entity.tileH,
+            x: entity.x,
+            y: entity.y,
+          });
+        }
+      }
+    }
+
+    // Clear ghosts once their center/footprint is VISIBLE and the building no longer exists.
+    for (const [id, ghost] of ghosts.entries()) {
+      if (!aliveEnemyBuildings.has(id) && this._isBuildingSeen(team, ghost)) {
+        ghosts.delete(id);
+      }
+    }
+  }
+
+  getGridForTeam(team) {
+    return this.grids[team === 1 ? 1 : 0];
+  }
+
+  isTileVisibleToTeam(team, col, row) {
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) {
+      return false;
+    }
+    const grid = this.grids[team === 1 ? 1 : 0];
+    return grid[row * this.cols + col] === FOG_STATE.VISIBLE;
+  }
+
+  isWorldVisibleToTeam(team, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const col = Math.floor(x / TILE_SIZE);
+    const row = Math.floor(y / TILE_SIZE);
+    return this.isTileVisibleToTeam(team, col, row);
+  }
+
+  getGhostBuildingsForTeam(team) {
+    return Array.from(this.ghostBuildings[team === 1 ? 1 : 0].values());
+  }
+}

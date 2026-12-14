@@ -1,0 +1,1894 @@
+import { BALANCE } from '../../balance.js';
+import {
+  ENTITY_KINDS,
+  GRID_COLS,
+  GRID_ROWS,
+  MATCH_PHASE,
+  MATCH_STATUS,
+  MATCH_TIMING,
+  ORDER_TYPES,
+  TILE_SIZE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../data/constants.js';
+import {
+  getBuildingDef,
+  getCommandAbilityDef,
+  getFaction,
+  getUnitDef,
+  getUpgradeDef,
+} from '../data/factions.js';
+import { getMap } from '../data/maps.js';
+import { CombatSystem } from './CombatSystem.js';
+import { FogOfWar } from './FogOfWar.js';
+import { Pathing } from './Pathing.js';
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+export class GameWorld {
+  constructor({
+    team0Faction = 'vanguard',
+    team1Faction = 'swarm',
+    playerFaction,
+    enemyFaction,
+    mapId = 'twin_bridges',
+    passiveEnemy = false,
+    tutorialMode = false,
+  } = {}) {
+    const f0 = playerFaction || team0Faction || 'vanguard';
+    const f1 = enemyFaction || team1Faction || 'swarm';
+
+    if (!getFaction(f0)) throw new Error(`Unknown faction for team 0: ${f0}`);
+    if (!getFaction(f1)) throw new Error(`Unknown faction for team 1: ${f1}`);
+
+    const map = getMap(mapId) || getMap('twin_bridges');
+    if (!map) throw new Error(`Unknown map: ${mapId}`);
+
+    this.map = map;
+    this.mapId = map.id;
+    this.teamFactions = [f0, f1];
+    this.passiveEnemy = Boolean(passiveEnemy);
+    this.tutorialMode = Boolean(tutorialMode);
+
+    this.time = 0;
+    this.tickCount = 0;
+    this.phase = MATCH_PHASE.REGULATION;
+    this.status = MATCH_STATUS.PLAYING;
+    this.winnerTeam = null;
+    this.winReason = null;
+
+    this.nextEntityId = 1;
+    this.nextProjectileId = 1;
+    this.nextEffectId = 1;
+    this.nextVisionZoneId = 1;
+
+    this.entities = [];
+    this.entitiesById = new Map();
+    this.resources = map.resources.map((r) => ({ ...r }));
+    this.resourcesById = new Map(this.resources.map((r) => [r.id, r]));
+
+    this.projectiles = [];
+    this.effects = [];
+    this.visionZones = [];
+
+    this.watchtower = {
+      ...map.watchtower,
+      ownerTeam: null,
+      captureTeam: null,
+      captureProgress: 0,
+    };
+
+    this.teams = [0, 1].map((team) => ({
+      team,
+      factionId: this.teamFactions[team],
+      minerals: team === 0 && this.tutorialMode ? Math.max(BALANCE.economy.startingMinerals, 350) : BALANCE.economy.startingMinerals,
+      gas: BALANCE.economy.startingGas,
+      energy: BALANCE.economy.startingEnergy,
+      maxEnergy: BALANCE.economy.maxEnergy,
+      supplyUsed: 0,
+      supplyCap: 0,
+      upgrades: [],
+      commandCooldowns: {},
+      buffs: {
+        swarmFrenzyTimer: 0,
+      },
+      stats: {
+        mineralsHarvested: 0,
+        gasHarvested: 0,
+        unitsTrained: 0,
+        unitsLost: 0,
+        buildingsBuilt: 0,
+        damageDealt: 0,
+        armyValue: 0,
+      },
+    }));
+
+    this.teamAudioQueues = [[], []];
+    this.teamAlertQueues = [[], []];
+    this.armyValueHistory = [];
+    this._nextHistorySampleTime = 0;
+
+    this.fog = new FogOfWar(GRID_COLS, GRID_ROWS);
+    this.pathing = new Pathing(this.map);
+    this.combat = new CombatSystem();
+
+    this._spawnStartingForces();
+    this._recomputeTeamSupplyAndStats();
+    this._sampleArmyHistory();
+    this.pathing.updateGrid(this);
+    this.fog.update(this);
+  }
+
+  _spawnStartingForces() {
+    for (let team = 0; team < 2; team++) {
+      const faction = getFaction(this.teamFactions[team]);
+      const hqSpot = this.map.startingHQs[team];
+      const hq = this._createBuildingEntity(
+        team,
+        faction.startingBuilding,
+        hqSpot.tileX,
+        hqSpot.tileY,
+        true
+      );
+      hq.rallyPoint = {
+        x: hq.x,
+        y: team === 0 ? hq.y - 50 : hq.y + 50,
+      };
+
+      const baseMinerals = this.resources.filter(
+        (r) =>
+          r.kind === 'mineral' &&
+          (r.teamHint === team || Math.hypot(r.x - hq.x, r.y - hq.y) < 220)
+      );
+
+      for (let i = 0; i < BALANCE.economy.startingWorkers; i++) {
+        const res = baseMinerals[i % Math.max(1, baseMinerals.length)];
+        const angle = ((i - 2) * 0.42) + (team === 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        const sx = clamp(hq.x + Math.cos(angle) * 42, 16, WORLD_WIDTH - 16);
+        const sy = clamp(hq.y + Math.sin(angle) * 42, 16, WORLD_HEIGHT - 16);
+        const worker = this._createUnitEntity(team, faction.workerUnit, sx, sy);
+        if (res) {
+          worker.order = ORDER_TYPES.HARVEST;
+          worker.targetResourceId = res.id;
+          worker.harvestState = 'to_resource';
+        }
+      }
+    }
+
+    if (this.passiveEnemy) {
+      const enemyFactionId = this.teamFactions[1];
+      const staging = this.map.stagingPoints?.[1] || { x: WORLD_WIDTH * 0.5, y: 355 };
+      const dummyTypes =
+        enemyFactionId === 'vanguard'
+          ? ['marine', 'marine', 'marine', 'tank']
+          : ['bugling', 'bugling', 'bugling', 'roach'];
+      for (let i = 0; i < dummyTypes.length; i++) {
+        const dx = clamp(staging.x + (i - 1.5) * 34, 24, WORLD_WIDTH - 24);
+        const dy = clamp(staging.y, 24, WORLD_HEIGHT - 24);
+        const dummy = this._createUnitEntity(1, dummyTypes[i], dx, dy);
+        dummy.order = ORDER_TYPES.HOLD;
+        dummy.wantsMove = false;
+      }
+    }
+  }
+
+  spawnTutorialPatrol() {
+    const enemyFactionId = this.teamFactions[1];
+    const staging = this.map.stagingPoints?.[1] || { x: WORLD_WIDTH * 0.5, y: 355 };
+    const patrolTypes =
+      enemyFactionId === 'vanguard'
+        ? ['marine', 'marine']
+        : ['bugling', 'bugling', 'bugling'];
+    const spawnedIds = [];
+    for (let i = 0; i < patrolTypes.length; i++) {
+      const dx = clamp(staging.x + (i - (patrolTypes.length - 1) / 2) * 32, 24, WORLD_WIDTH - 24);
+      const dy = clamp(staging.y, 24, WORLD_HEIGHT - 24);
+      const unit = this._createUnitEntity(1, patrolTypes[i], dx, dy);
+      unit.hp = Math.max(15, Math.round(unit.maxHp * 0.6));
+      unit.order = ORDER_TYPES.HOLD;
+      unit.wantsMove = false;
+      spawnedIds.push(unit.id);
+    }
+    this.pathing.updateGrid(this);
+    this.fog.update(this);
+    return spawnedIds;
+  }
+
+  _createBuildingEntity(team, buildingTypeId, tileX, tileY, constructed = false, resourceId = null) {
+    const factionId = this.teamFactions[team];
+    const def = getBuildingDef(factionId, buildingTypeId);
+    const id = `b_${this.nextEntityId++}`;
+    const x = (tileX + def.tileW / 2) * TILE_SIZE;
+    const y = (tileY + def.tileH / 2) * TILE_SIZE;
+    const building = {
+      id,
+      kind: ENTITY_KINDS.BUILDING,
+      typeId: def.id,
+      factionId,
+      team,
+      tileX,
+      tileY,
+      tileW: def.tileW,
+      tileH: def.tileH,
+      x,
+      y,
+      radius: Math.max(def.tileW, def.tileH) * TILE_SIZE * 0.45,
+      hp: constructed ? def.hp : Math.max(1, Math.round(def.hp * 0.25)),
+      maxHp: def.hp,
+      armor: def.armor || 0,
+      sightRange: def.sightRange || 120,
+      isMainBase: Boolean(def.isMainBase),
+      autoLowersForAllies: Boolean(def.autoLowersForAllies),
+      isGasExtractor: Boolean(def.isGasExtractor),
+      isStaticDefense: Boolean(def.isStaticDefense),
+      isArmored: true,
+      isFlying: false,
+      isConstructed: constructed,
+      buildProgress: constructed ? 1 : 0,
+      buildTime: def.buildTime,
+      isLowered: false,
+      resourceId,
+      queue: [],
+      attack: def.attack ? { ...def.attack } : null,
+      attackCooldown: 0,
+      abilityCooldown: 0,
+      rallyPoint: {
+        x,
+        y: clamp(team === 0 ? y - 48 : y + 48, 16, WORLD_HEIGHT - 16),
+      },
+      isDead: false,
+    };
+    this.entities.push(building);
+    this.entitiesById.set(id, building);
+    return building;
+  }
+
+  _createUnitEntity(team, unitTypeId, x, y) {
+    const factionId = this.teamFactions[team];
+    const def = getUnitDef(factionId, unitTypeId);
+    const id = `u_${this.nextEntityId++}`;
+    let maxHp = def.hp;
+    const combatShieldsBonus = BALANCE.vanguard.upgrades.combat_shields.hpBonus;
+    if (
+      factionId === 'vanguard' &&
+      (unitTypeId === 'marine' || unitTypeId === 'medic') &&
+      this.hasUpgrade(team, 'combat_shields')
+    ) {
+      maxHp += combatShieldsBonus;
+    }
+
+    const perUnitSupply = (def.supplyCost || 0) / (def.spawnCount || 1);
+    const unit = {
+      id,
+      kind: ENTITY_KINDS.UNIT,
+      typeId: def.id,
+      factionId,
+      team,
+      x: clamp(x, def.radius || 9, WORLD_WIDTH - (def.radius || 9)),
+      y: clamp(y, def.radius || 9, WORLD_HEIGHT - (def.radius || 9)),
+      vx: 0,
+      vy: 0,
+      radius: def.radius || 9,
+      hp: maxHp,
+      maxHp,
+      armor: def.armor || 0,
+      moveSpeed: def.moveSpeed || 70,
+      sightRange: def.sightRange || 135,
+      supplyCost: perUnitSupply,
+      mineralCost: Math.round((def.mineralCost || 0) / (def.spawnCount || 1)),
+      gasCost: Math.round((def.gasCost || 0) / (def.spawnCount || 1)),
+      isWorker: Boolean(def.isWorker),
+      isMule: false,
+      isBiological: Boolean(def.isBiological),
+      isArmored: Boolean(def.isArmored),
+      isFlying: Boolean(def.isFlying),
+      isHealer: Boolean(def.isHealer),
+      attack: def.attack ? { ...def.attack } : null,
+      heal: def.heal ? { ...def.heal } : null,
+      attackCooldown: 0,
+      abilityCooldown: 0,
+      stimTimer: 0,
+      frenzyTimer: 0,
+      burrowTimer: 0,
+      isSieged: false,
+      isBurrowed: false,
+      healTargetId: null,
+      pendingAbility: null,
+      order: ORDER_TYPES.IDLE,
+      targetX: null,
+      targetY: null,
+      targetEntityId: null,
+      targetResourceId: null,
+      harvestState: null,
+      cargoAmount: 0,
+      cargoKind: null,
+      miningTimer: 0,
+      moveTarget: null,
+      wantsMove: false,
+      path: [],
+      _pathGoal: null,
+      _repathTimer: 0,
+      squad: null,
+      lifeTimer: null,
+      isDead: false,
+    };
+    this.entities.push(unit);
+    this.entitiesById.set(id, unit);
+    return unit;
+  }
+
+  _createMuleEntity(team, x, y, duration = 25) {
+    const id = `u_${this.nextEntityId++}`;
+    const unit = {
+      id,
+      kind: ENTITY_KINDS.UNIT,
+      typeId: 'mule',
+      factionId: this.teamFactions[team],
+      team,
+      x: clamp(x, 12, WORLD_WIDTH - 12),
+      y: clamp(y, 12, WORLD_HEIGHT - 12),
+      vx: 0,
+      vy: 0,
+      radius: 9,
+      hp: BALANCE.economy.muleHp,
+      maxHp: BALANCE.economy.muleHp,
+      armor: 0,
+      moveSpeed: BALANCE.economy.muleMoveSpeed,
+      sightRange: 110,
+      supplyCost: 0,
+      mineralCost: 0,
+      gasCost: 0,
+      isWorker: true,
+      isMule: true,
+      isBiological: false,
+      isArmored: false,
+      isFlying: false,
+      isHealer: false,
+      attack: null,
+      heal: null,
+      attackCooldown: 0,
+      abilityCooldown: 0,
+      stimTimer: 0,
+      frenzyTimer: 0,
+      burrowTimer: 0,
+      isSieged: false,
+      isBurrowed: false,
+      healTargetId: null,
+      pendingAbility: null,
+      order: ORDER_TYPES.IDLE,
+      targetX: null,
+      targetY: null,
+      targetEntityId: null,
+      targetResourceId: null,
+      harvestState: null,
+      cargoAmount: 0,
+      cargoKind: null,
+      miningTimer: 0,
+      moveTarget: null,
+      wantsMove: false,
+      path: [],
+      _pathGoal: null,
+      _repathTimer: 0,
+      squad: null,
+      lifeTimer: duration,
+      isDead: false,
+    };
+    this.entities.push(unit);
+    this.entitiesById.set(id, unit);
+    return unit;
+  }
+
+  getEntityById(id) {
+    return this.entitiesById.get(id) || null;
+  }
+
+  getResourceById(id) {
+    return this.resourcesById.get(id) || null;
+  }
+
+  hasUpgrade(team, upgradeId) {
+    return this.teams[team]?.upgrades?.includes(upgradeId) || false;
+  }
+
+  isWorldVisibleToTeam(team, x, y) {
+    return this.fog.isWorldVisibleToTeam(team, x, y);
+  }
+
+  getGhostBuildingsForTeam(team) {
+    return this.fog.getGhostBuildingsForTeam(team);
+  }
+
+  canPlaceBuilding(team, buildingTypeId, tileX, tileY) {
+    return this.pathing.canPlaceBuilding(this, team, buildingTypeId, tileX, tileY);
+  }
+
+  getHarvestMultiplier() {
+    return this.phase === MATCH_PHASE.REGULATION
+      ? 1
+      : BALANCE.match.overtimeHarvestMultiplier;
+  }
+
+  addProjectile(proj) {
+    this.projectiles.push({
+      id: `p_${this.nextProjectileId++}`,
+      ...proj,
+    });
+  }
+
+  addEffect(eff) {
+    this.effects.push({
+      id: `e_${this.nextEffectId++}`,
+      ...eff,
+    });
+  }
+
+  pushAudioForTeam(team, kind, x = null, y = null, checkVisibility = false) {
+    const t = team === 1 ? 1 : 0;
+    if (checkVisibility && x != null && y != null && !this.fog.isWorldVisibleToTeam(t, x, y)) {
+      return;
+    }
+    if (this.teamAudioQueues[t].length < 24) {
+      this.teamAudioQueues[t].push({ kind, x, y, time: this.time });
+    }
+  }
+
+  pushAudioForAll(kind, x = null, y = null) {
+    this.pushAudioForTeam(0, kind, x, y, false);
+    this.pushAudioForTeam(1, kind, x, y, false);
+  }
+
+  pushAlertForTeam(team, kind, message, x = null, y = null) {
+    const t = team === 1 ? 1 : 0;
+    if (this.teamAlertQueues[t].length < 16) {
+      this.teamAlertQueues[t].push({ kind, message, x, y, time: this.time });
+    }
+  }
+
+  onEntityDied(entity, killerTeam) {
+    if (entity.kind === ENTITY_KINDS.UNIT && !entity.isMule) {
+      this.teams[entity.team].stats.unitsLost += 1;
+    }
+    this.addEffect({
+      team: entity.team,
+      kind: entity.kind === ENTITY_KINDS.BUILDING ? 'building_destroy' : 'unit_death',
+      x: entity.x,
+      y: entity.y,
+      radius: entity.kind === ENTITY_KINDS.BUILDING ? 36 : 16,
+      duration: 0.45,
+      remaining: 0.45,
+    });
+    this.pushAudioForTeam(entity.team, 'unit_lost', entity.x, entity.y, false);
+    if (killerTeam !== undefined && killerTeam !== entity.team) {
+      this.pushAudioForTeam(killerTeam, 'enemy_killed', entity.x, entity.y, true);
+    }
+  }
+
+  _hasTechRequirements(team, buildingDef) {
+    if (!buildingDef.requires || buildingDef.requires.length === 0) return true;
+    return buildingDef.requires.every((reqId) =>
+      this.entities.some(
+        (e) =>
+          e.kind === ENTITY_KINDS.BUILDING &&
+          !e.isDead &&
+          e.hp > 0 &&
+          e.team === team &&
+          e.typeId === reqId &&
+          e.isConstructed
+      )
+    );
+  }
+
+  _pushGroundUnitsOutOfRect(tileX, tileY, tileW, tileH) {
+    const rx = tileX * TILE_SIZE;
+    const ry = tileY * TILE_SIZE;
+    const rw = tileW * TILE_SIZE;
+    const rh = tileH * TILE_SIZE;
+    for (const u of this.entities) {
+      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.isFlying) continue;
+      const r = u.radius || 9;
+      if (u.x + r > rx && u.x - r < rx + rw && u.y + r > ry && u.y - r < ry + rh) {
+        const leftD = u.x - rx;
+        const rightD = rx + rw - u.x;
+        const topD = u.y - ry;
+        const botD = ry + rh - u.y;
+        const m = Math.min(leftD, rightD, topD, botD);
+        if (m === leftD) u.x = clamp(rx - r - 2, r, WORLD_WIDTH - r);
+        else if (m === rightD) u.x = clamp(rx + rw + r + 2, r, WORLD_WIDTH - r);
+        else if (m === topD) u.y = clamp(ry - r - 2, r, WORLD_HEIGHT - r);
+        else u.y = clamp(ry + rh + r + 2, r, WORLD_HEIGHT - r);
+      }
+    }
+  }
+
+  buildStructureOnTile(team, buildingTypeId, tileX, tileY) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    const factionId = this.teamFactions[t];
+    const def = getBuildingDef(factionId, buildingTypeId);
+    if (!def) {
+      return { ok: false, reason: 'Unknown building type' };
+    }
+
+    const place = this.canPlaceBuilding(t, buildingTypeId, tileX, tileY);
+    if (!place.ok) {
+      return { ok: false, reason: place.reason };
+    }
+
+    if (!this._hasTechRequirements(t, def)) {
+      return { ok: false, reason: 'Missing tech prerequisite' };
+    }
+
+    const teamState = this.teams[t];
+    if (teamState.minerals < def.mineralCost || teamState.gas < def.gasCost) {
+      return { ok: false, reason: 'Insufficient resources' };
+    }
+
+    teamState.minerals -= def.mineralCost;
+    teamState.gas -= def.gasCost;
+    teamState.stats.buildingsBuilt += 1;
+
+    const finalX = place.tileX ?? tileX;
+    const finalY = place.tileY ?? tileY;
+    const building = this._createBuildingEntity(
+      t,
+      buildingTypeId,
+      finalX,
+      finalY,
+      false,
+      place.geyser ? place.geyser.id : null
+    );
+
+    if (!def.autoLowersForAllies) {
+      this._pushGroundUnitsOutOfRect(finalX, finalY, def.tileW, def.tileH);
+    }
+
+    this.pathing.updateGrid(this);
+    this.fog.update(this);
+    this.pushAudioForTeam(t, 'build_start', building.x, building.y);
+
+    return { ok: true, buildingId: building.id, building };
+  }
+
+  buildGasExtractor(team, resourceId) {
+    const t = team === 1 ? 1 : 0;
+    const geyser = this.getResourceById(resourceId);
+    if (!geyser || geyser.kind !== 'gas') {
+      return { ok: false, reason: 'Invalid gas geyser' };
+    }
+    const faction = getFaction(this.teamFactions[t]);
+    return this.buildStructureOnTile(t, faction.gasBuilding, geyser.tileX, geyser.tileY);
+  }
+
+  _getPendingQueuedSupply(team) {
+    let pending = 0;
+    for (const b of this.entities) {
+      if (
+        b.kind !== ENTITY_KINDS.BUILDING ||
+        b.isDead ||
+        b.hp <= 0 ||
+        b.team !== team ||
+        !b.queue
+      ) {
+        continue;
+      }
+      for (const item of b.queue) {
+        if (item.kind === 'unit') {
+          const uDef = getUnitDef(b.factionId, item.typeId);
+          pending += uDef?.supplyCost || 0;
+        }
+      }
+    }
+    return pending;
+  }
+
+  trainUnit(team, buildingId, unitTypeId) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    const building = this.getEntityById(buildingId);
+    if (
+      !building ||
+      building.kind !== ENTITY_KINDS.BUILDING ||
+      building.isDead ||
+      building.hp <= 0 ||
+      building.team !== t
+    ) {
+      return { ok: false, reason: 'Invalid production building' };
+    }
+    if (!building.isConstructed) {
+      return { ok: false, reason: 'Building is still under construction' };
+    }
+
+    const bDef = getBuildingDef(building.factionId, building.typeId);
+    if (!bDef || !bDef.trains.includes(unitTypeId)) {
+      return { ok: false, reason: 'Building cannot train this unit' };
+    }
+    if (building.queue.length >= BALANCE.economy.maxQueueLength) {
+      return { ok: false, reason: 'Production queue is full' };
+    }
+
+    const uDef = getUnitDef(building.factionId, unitTypeId);
+    if (!uDef) {
+      return { ok: false, reason: 'Unknown unit type' };
+    }
+
+    this._recomputeTeamSupplyAndStats();
+    const teamState = this.teams[t];
+    const pendingSupply = this._getPendingQueuedSupply(t);
+    if (teamState.supplyUsed + pendingSupply + uDef.supplyCost > teamState.supplyCap) {
+      return { ok: false, reason: 'Supply cap reached' };
+    }
+    if (teamState.minerals < uDef.mineralCost || teamState.gas < uDef.gasCost) {
+      return { ok: false, reason: 'Insufficient resources' };
+    }
+
+    teamState.minerals -= uDef.mineralCost;
+    teamState.gas -= uDef.gasCost;
+
+    building.queue.push({
+      kind: 'unit',
+      typeId: unitTypeId,
+      totalTime: uDef.buildTime,
+      remaining: uDef.buildTime,
+      mineralCost: uDef.mineralCost,
+      gasCost: uDef.gasCost,
+    });
+
+    this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    return { ok: true };
+  }
+
+  researchUpgrade(team, buildingId, upgradeId) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    const building = this.getEntityById(buildingId);
+    if (
+      !building ||
+      building.kind !== ENTITY_KINDS.BUILDING ||
+      building.isDead ||
+      building.hp <= 0 ||
+      building.team !== t
+    ) {
+      return { ok: false, reason: 'Invalid research building' };
+    }
+    if (!building.isConstructed) {
+      return { ok: false, reason: 'Building is still under construction' };
+    }
+
+    const bDef = getBuildingDef(building.factionId, building.typeId);
+    if (!bDef || !bDef.researches.includes(upgradeId)) {
+      return { ok: false, reason: 'Building cannot research this upgrade' };
+    }
+    if (building.queue.length >= BALANCE.economy.maxQueueLength) {
+      return { ok: false, reason: 'Research queue is full' };
+    }
+
+    const teamState = this.teams[t];
+    if (teamState.upgrades.includes(upgradeId)) {
+      return { ok: false, reason: 'Upgrade already researched' };
+    }
+
+    const alreadyQueued = this.entities.some(
+      (e) =>
+        e.kind === ENTITY_KINDS.BUILDING &&
+        !e.isDead &&
+        e.team === t &&
+        e.queue?.some((q) => q.kind === 'upgrade' && q.typeId === upgradeId)
+    );
+    if (alreadyQueued) {
+      return { ok: false, reason: 'Upgrade already in progress' };
+    }
+
+    const upgDef = getUpgradeDef(building.factionId, upgradeId);
+    if (!upgDef) {
+      return { ok: false, reason: 'Unknown upgrade' };
+    }
+    if (teamState.minerals < upgDef.mineralCost || teamState.gas < upgDef.gasCost) {
+      return { ok: false, reason: 'Insufficient resources' };
+    }
+
+    teamState.minerals -= upgDef.mineralCost;
+    teamState.gas -= upgDef.gasCost;
+
+    building.queue.push({
+      kind: 'upgrade',
+      typeId: upgradeId,
+      totalTime: upgDef.researchTime,
+      remaining: upgDef.researchTime,
+      mineralCost: upgDef.mineralCost,
+      gasCost: upgDef.gasCost,
+    });
+
+    this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    return { ok: true };
+  }
+
+  cancelQueueItem(team, buildingId, idx) {
+    const t = team === 1 ? 1 : 0;
+    const building = this.getEntityById(buildingId);
+    if (
+      !building ||
+      building.kind !== ENTITY_KINDS.BUILDING ||
+      building.isDead ||
+      building.team !== t
+    ) {
+      return { ok: false, reason: 'Invalid building' };
+    }
+    if (!Number.isInteger(idx) || idx < 0 || idx >= building.queue.length) {
+      return { ok: false, reason: 'Invalid queue index' };
+    }
+
+    const [removed] = building.queue.splice(idx, 1);
+    this.teams[t].minerals += removed.mineralCost || 0;
+    this.teams[t].gas += removed.gasCost || 0;
+    this.pushAudioForTeam(t, 'ui_cancel', building.x, building.y);
+    return { ok: true };
+  }
+
+  salvageStructure(team, buildingId) {
+    const t = team === 1 ? 1 : 0;
+    const building = this.getEntityById(buildingId);
+    if (
+      !building ||
+      building.kind !== ENTITY_KINDS.BUILDING ||
+      building.isDead ||
+      building.hp <= 0 ||
+      building.team !== t
+    ) {
+      return { ok: false, reason: 'Invalid building' };
+    }
+
+    if (building.isMainBase) {
+      const mainBases = this.entities.filter(
+        (e) =>
+          e.kind === ENTITY_KINDS.BUILDING &&
+          !e.isDead &&
+          e.hp > 0 &&
+          e.team === t &&
+          e.isMainBase
+      );
+      if (mainBases.length <= 1) {
+        return { ok: false, reason: 'Cannot salvage your only main base' };
+      }
+    }
+
+    // Refund queued items 100%, and 75% of building cost
+    for (const item of building.queue) {
+      this.teams[t].minerals += item.mineralCost || 0;
+      this.teams[t].gas += item.gasCost || 0;
+    }
+    building.queue.length = 0;
+
+    const bDef = getBuildingDef(building.factionId, building.typeId);
+    if (bDef) {
+      const ratio = BALANCE.economy.salvageRefundRatio;
+      this.teams[t].minerals += Math.round((bDef.mineralCost || 0) * ratio);
+      this.teams[t].gas += Math.round((bDef.gasCost || 0) * ratio);
+    }
+
+    building.hp = 0;
+    building.isDead = true;
+    this.entities = this.entities.filter((e) => !e.isDead);
+    this.entitiesById.delete(building.id);
+
+    this._recomputeTeamSupplyAndStats();
+    this.pathing.updateGrid(this);
+    this.fog.update(this);
+    this.pushAudioForTeam(t, 'salvage', building.x, building.y);
+    return { ok: true };
+  }
+
+  setRallyPoint(team, buildingIds, x, y) {
+    const t = team === 1 ? 1 : 0;
+    const ids = Array.isArray(buildingIds) ? buildingIds : [buildingIds];
+    const rx = clamp(Number(x) || 0, 12, WORLD_WIDTH - 12);
+    const ry = clamp(Number(y) || 0, 12, WORLD_HEIGHT - 12);
+    let updated = 0;
+
+    for (const id of ids) {
+      const b = this.getEntityById(id);
+      if (b && b.kind === ENTITY_KINDS.BUILDING && !b.isDead && b.team === t) {
+        b.rallyPoint = { x: rx, y: ry };
+        updated += 1;
+      }
+    }
+    return { ok: updated > 0, updated };
+  }
+
+  assignSquad(team, unitIds, squadName) {
+    const t = team === 1 ? 1 : 0;
+    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+    const normalized = squadName === 'A' || squadName === 'B' ? squadName : null;
+    let updated = 0;
+
+    for (const id of ids) {
+      const u = this.getEntityById(id);
+      if (u && u.kind === ENTITY_KINDS.UNIT && !u.isDead && u.team === t) {
+        u.squad = normalized;
+        updated += 1;
+      }
+    }
+    return { ok: updated > 0, updated };
+  }
+
+  _findNearestResource(x, y, preferKind = null) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const r of this.resources) {
+      if (r.amount <= 0) continue;
+      if (preferKind === 'mineral' && r.kind !== 'mineral' && r.kind !== 'gold_mineral') continue;
+      if (preferKind === 'gas' && r.kind !== 'gas') continue;
+      const d = Math.hypot(r.x - x, r.y - y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  commandUnits(team, unitIds, order) {
+    const t = team === 1 ? 1 : 0;
+    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+    if (!order || !order.type) {
+      return { ok: false, reason: 'Invalid order' };
+    }
+
+    let count = 0;
+    for (const id of ids) {
+      const u = this.getEntityById(id);
+      if (!u || u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0 || u.team !== t) {
+        continue;
+      }
+
+      u.pendingAbility = null;
+      u.healTargetId = null;
+      u._pathGoal = null;
+      u._repathTimer = 0;
+
+      if (order.type === ORDER_TYPES.HARVEST && u.isWorker) {
+        let res = order.targetResourceId ? this.getResourceById(order.targetResourceId) : null;
+        if (!res && order.x != null && order.y != null) {
+          res = this._findNearestResource(order.x, order.y, null);
+        }
+        if (!res) {
+          res = this._findNearestResource(u.x, u.y, 'mineral');
+        }
+        if (res) {
+          u.order = ORDER_TYPES.HARVEST;
+          u.targetEntityId = null;
+          u.targetResourceId = res.id;
+          u.miningTimer = 0;
+          u.harvestState = u.cargoAmount > 0 ? 'returning' : 'to_resource';
+          u.moveTarget = u.harvestState === 'to_resource' ? { x: res.x, y: res.y } : null;
+          u.wantsMove = true;
+          u.path = [];
+          u._pathGoal = null;
+          u._repathTimer = 0;
+          count += 1;
+        }
+        continue;
+      }
+
+      // Clear harvest state for non-harvest orders
+      u.targetResourceId = null;
+      u.harvestState = null;
+
+      if (order.type === ORDER_TYPES.HOLD) {
+        u.order = ORDER_TYPES.HOLD;
+        u.targetX = u.x;
+        u.targetY = u.y;
+        u.moveTarget = null;
+        u.wantsMove = false;
+        u.targetEntityId = null;
+        u.path = [];
+        count += 1;
+        continue;
+      }
+
+      if (order.type === ORDER_TYPES.ATTACK_TARGET && order.targetId) {
+        const target = this.getEntityById(order.targetId);
+        u.order = ORDER_TYPES.ATTACK_TARGET;
+        u.targetEntityId = order.targetId;
+        u.targetX = clamp(target ? target.x : order.x ?? u.x, 10, WORLD_WIDTH - 10);
+        u.targetY = clamp(target ? target.y : order.y ?? u.y, 10, WORLD_HEIGHT - 10);
+        u.moveTarget = { x: u.targetX, y: u.targetY };
+        u.wantsMove = true;
+        u.path = [];
+        u._repathTimer = 0;
+        count += 1;
+        continue;
+      }
+
+      // MOVE, ATTACK_MOVE, RETREAT
+      const tx = clamp(Number(order.x ?? u.x), 10, WORLD_WIDTH - 10);
+      const ty = clamp(Number(order.y ?? u.y), 10, WORLD_HEIGHT - 10);
+      u.order = order.type;
+      u.targetEntityId = null;
+      u.targetX = tx;
+      u.targetY = ty;
+      u.moveTarget = { x: tx, y: ty };
+      u.wantsMove = true;
+      u.path = [];
+      u._repathTimer = 0;
+      count += 1;
+    }
+
+    return { ok: count > 0, count };
+  }
+
+  useUnitAbility(team, unitIds, abilityId, target = null) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+    let activated = 0;
+
+    for (const id of ids) {
+      const u = this.getEntityById(id);
+      if (!u || u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0 || u.team !== t) {
+        continue;
+      }
+      const def = getUnitDef(u.factionId, u.typeId);
+      if (!def?.ability || def.ability.id !== abilityId) continue;
+      if (u.abilityCooldown > 0) continue;
+
+      if (abilityId === 'stimpack') {
+        if (u.hp <= (def.ability.hpCost || 10)) continue;
+        u.hp -= def.ability.hpCost || 10;
+        u.stimTimer = def.ability.duration || 7;
+        u.abilityCooldown = def.ability.cooldown || 12;
+        activated += 1;
+        this.addEffect({
+          team: t,
+          kind: 'stimpack',
+          x: u.x,
+          y: u.y,
+          radius: 16,
+          duration: 0.35,
+          remaining: 0.35,
+        });
+        this.pushAudioForTeam(t, 'stimpack', u.x, u.y);
+      } else if (abilityId === 'siege_toggle') {
+        u.isSieged = !u.isSieged;
+        u.abilityCooldown = def.ability.cooldown || 1.5;
+        if (u.isSieged) {
+          u.wantsMove = false;
+          u.path = [];
+        }
+        activated += 1;
+        this.addEffect({
+          team: t,
+          kind: 'siege_toggle',
+          x: u.x,
+          y: u.y,
+          radius: 20,
+          duration: 0.3,
+          remaining: 0.3,
+        });
+        this.pushAudioForTeam(t, 'siege_toggle', u.x, u.y);
+      } else if (abilityId === 'yamato') {
+        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
+        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const range = def.ability.range || 210;
+        if (Math.hypot(tx - u.x, ty - u.y) <= range) {
+          u.abilityCooldown = def.ability.cooldown || 16;
+          this.combat.executeYamato(this, u, tx, ty);
+        } else {
+          u.pendingAbility = { id: 'yamato', x: tx, y: ty };
+          u.moveTarget = { x: tx, y: ty };
+          u.wantsMove = true;
+        }
+        activated += 1;
+      } else if (abilityId === 'tunnel_regen') {
+        u.burrowTimer = def.ability.duration || 3;
+        u.isBurrowed = true;
+        u.abilityCooldown = def.ability.cooldown || 14;
+        u.wantsMove = false;
+        u.path = [];
+        activated += 1;
+        this.addEffect({
+          team: t,
+          kind: 'burrow',
+          x: u.x,
+          y: u.y,
+          radius: 18,
+          duration: 0.4,
+          remaining: 0.4,
+        });
+        this.pushAudioForTeam(t, 'burrow', u.x, u.y);
+      } else if (abilityId === 'frenzy_roar') {
+        u.frenzyTimer = def.ability.duration || 6;
+        u.abilityCooldown = def.ability.cooldown || 14;
+        activated += 1;
+        this.addEffect({
+          team: t,
+          kind: 'frenzy_roar',
+          x: u.x,
+          y: u.y,
+          radius: 24,
+          duration: 0.45,
+          remaining: 0.45,
+        });
+        this.pushAudioForTeam(t, 'frenzy_roar', u.x, u.y);
+      }
+    }
+
+    return { ok: activated > 0, activated };
+  }
+
+  useCommandAbility(team, abilityId, target = null) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    const teamState = this.teams[t];
+    const def = getCommandAbilityDef(teamState.factionId, abilityId);
+    if (!def) {
+      return { ok: false, reason: 'Unknown command ability' };
+    }
+    if ((teamState.commandCooldowns[abilityId] || 0) > 0) {
+      return { ok: false, reason: 'Command ability on cooldown' };
+    }
+    if (teamState.energy < def.energyCost) {
+      return { ok: false, reason: 'Insufficient energy' };
+    }
+
+    teamState.energy -= def.energyCost;
+    teamState.commandCooldowns[abilityId] = def.cooldown;
+
+    const tx = clamp(Number(target?.x ?? WORLD_WIDTH / 2), 16, WORLD_WIDTH - 16);
+    const ty = clamp(Number(target?.y ?? WORLD_HEIGHT / 2), 16, WORLD_HEIGHT - 16);
+
+    if (abilityId === 'scanner_sweep' || abilityId === 'watcher_spore') {
+      this.visionZones.push({
+        id: `vz_${this.nextVisionZoneId++}`,
+        team: t,
+        kind: abilityId,
+        x: tx,
+        y: ty,
+        radius: def.radius || 130,
+        duration: def.duration || 10,
+        remaining: def.duration || 10,
+      });
+      this.addEffect({
+        team: t,
+        kind: abilityId,
+        x: tx,
+        y: ty,
+        radius: def.radius || 130,
+        duration: 0.7,
+        remaining: 0.7,
+      });
+      this.fog.update(this);
+      this.pushAudioForTeam(t, 'scan', tx, ty);
+    } else if (abilityId === 'mule_drop') {
+      const mule = this._createMuleEntity(t, tx, ty, def.duration || 25);
+      this.pathing._pushOutOfObstacles(this, mule);
+      const nearMineral = this._findNearestResource(mule.x, mule.y, 'mineral');
+      if (nearMineral) {
+        mule.order = ORDER_TYPES.HARVEST;
+        mule.targetResourceId = nearMineral.id;
+        mule.harvestState = 'to_resource';
+      }
+      this.addEffect({
+        team: t,
+        kind: 'mule_drop',
+        x: mule.x,
+        y: mule.y,
+        radius: 26,
+        duration: 0.6,
+        remaining: 0.6,
+      });
+      this.fog.update(this);
+      this.pushAudioForTeam(t, 'mule_drop', mule.x, mule.y);
+    } else if (abilityId === 'swarm_frenzy') {
+      teamState.buffs.swarmFrenzyTimer = def.duration || 8;
+      this.addEffect({
+        team: t,
+        kind: 'swarm_frenzy',
+        x: WORLD_WIDTH / 2,
+        y: WORLD_HEIGHT / 2,
+        radius: 60,
+        duration: 0.6,
+        remaining: 0.6,
+      });
+      this.pushAudioForTeam(t, 'swarm_frenzy');
+      this.pushAlertForTeam(t, 'buff', 'Swarm Frenzy Active!');
+    }
+
+    return { ok: true };
+  }
+
+  applyPlayerCommand(team, cmd) {
+    if (!cmd || typeof cmd !== 'object') {
+      return { ok: false, reason: 'Empty command' };
+    }
+    const t = team === 1 ? 1 : 0;
+
+    switch (cmd.type) {
+      case 'build':
+      case 'build_structure':
+        return this.buildStructureOnTile(t, cmd.buildingTypeId, cmd.tileX, cmd.tileY);
+
+      case 'build_gas':
+        return this.buildGasExtractor(t, cmd.resourceId);
+
+      case 'train':
+      case 'train_unit':
+        return this.trainUnit(t, cmd.buildingId, cmd.unitTypeId);
+
+      case 'research':
+      case 'research_upgrade':
+        return this.researchUpgrade(t, cmd.buildingId, cmd.upgradeId);
+
+      case 'cancel_queue':
+        return this.cancelQueueItem(t, cmd.buildingId, cmd.idx ?? cmd.index);
+
+      case 'salvage':
+        return this.salvageStructure(t, cmd.buildingId);
+
+      case 'rally':
+      case 'set_rally':
+        return this.setRallyPoint(
+          t,
+          cmd.buildingIds || (cmd.buildingId ? [cmd.buildingId] : []),
+          cmd.x,
+          cmd.y
+        );
+
+      case 'assign_squad':
+        return this.assignSquad(t, cmd.unitIds || [], cmd.squadName ?? cmd.squad ?? null);
+
+      case 'command_units':
+      case 'order': {
+        const order = cmd.order || {
+          type: cmd.orderType,
+          x: cmd.x,
+          y: cmd.y,
+          targetId: cmd.targetId,
+          targetResourceId: cmd.targetResourceId,
+        };
+        return this.commandUnits(t, cmd.unitIds || [], order);
+      }
+
+      case 'unit_ability':
+        return this.useUnitAbility(t, cmd.unitIds || [], cmd.abilityId, cmd.target || null);
+
+      case 'command_ability':
+        return this.useCommandAbility(t, cmd.abilityId, cmd.target || null);
+
+      default:
+        return { ok: false, reason: `Unknown command type: ${cmd.type}` };
+    }
+  }
+
+  _hasCompletedGasExtractorOn(team, resourceId) {
+    return this.entities.some(
+      (e) =>
+        e.kind === ENTITY_KINDS.BUILDING &&
+        !e.isDead &&
+        e.hp > 0 &&
+        e.team === team &&
+        e.isGasExtractor &&
+        e.isConstructed &&
+        e.resourceId === resourceId
+    );
+  }
+
+  _assignWorkersToCompletedExtractor(building) {
+    const geyser = this.getResourceById(building.resourceId);
+    if (!geyser || geyser.amount <= 0) return;
+
+    const candidates = this.entities
+      .filter(
+        (e) =>
+          e.kind === ENTITY_KINDS.UNIT &&
+          !e.isDead &&
+          e.hp > 0 &&
+          e.team === building.team &&
+          e.isWorker &&
+          !e.isMule &&
+          e.order === ORDER_TYPES.HARVEST &&
+          this.getResourceById(e.targetResourceId)?.kind !== 'gas'
+      )
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - building.x, a.y - building.y) -
+          Math.hypot(b.x - building.x, b.y - building.y)
+      );
+
+    const limit = Math.min(BALANCE.economy.autoGasWorkersOnComplete, candidates.length);
+    for (let i = 0; i < limit; i++) {
+      const worker = candidates[i];
+      worker.targetResourceId = geyser.id;
+      worker.harvestState = 'to_resource';
+      worker.cargoAmount = 0;
+      worker.cargoKind = null;
+      worker.path = [];
+    }
+  }
+
+  _updateWorkers(dt) {
+    const harvestMult = this.getHarvestMultiplier();
+
+    for (const u of this.entities) {
+      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0) continue;
+
+      if (u.lifeTimer !== null) {
+        u.lifeTimer -= dt;
+        if (u.lifeTimer <= 0) {
+          u.hp = 0;
+          u.isDead = true;
+          continue;
+        }
+      }
+
+      if (!u.isWorker || u.order !== ORDER_TYPES.HARVEST) continue;
+
+      let res = u.targetResourceId ? this.getResourceById(u.targetResourceId) : null;
+      if (!res || res.amount <= 0) {
+        const wantGas = res?.kind === 'gas';
+        res = this._findNearestResource(u.x, u.y, wantGas ? 'gas' : 'mineral');
+        if (wantGas && (!res || !this._hasCompletedGasExtractorOn(u.team, res.id))) {
+          res = this._findNearestResource(u.x, u.y, 'mineral');
+        }
+        if (!res) {
+          u.order = ORDER_TYPES.IDLE;
+          u.wantsMove = false;
+          continue;
+        }
+        u.targetResourceId = res.id;
+        u.harvestState = 'to_resource';
+      }
+
+      if (res.kind === 'gas' && !this._hasCompletedGasExtractorOn(u.team, res.id)) {
+        const fallbackMineral = this._findNearestResource(u.x, u.y, 'mineral');
+        if (fallbackMineral) {
+          u.targetResourceId = fallbackMineral.id;
+          u.harvestState = 'to_resource';
+          res = fallbackMineral;
+        } else {
+          u.wantsMove = false;
+          continue;
+        }
+      }
+
+      if (u.harvestState === 'returning') {
+        let nearestBase = null;
+        let baseDist = Infinity;
+        for (const b of this.entities) {
+          if (
+            b.kind === ENTITY_KINDS.BUILDING &&
+            !b.isDead &&
+            b.hp > 0 &&
+            b.team === u.team &&
+            b.isMainBase &&
+            b.isConstructed
+          ) {
+            const d = Math.hypot(b.x - u.x, b.y - u.y);
+            if (d < baseDist) {
+              baseDist = d;
+              nearestBase = b;
+            }
+          }
+        }
+        if (!nearestBase) {
+          u.wantsMove = false;
+          continue;
+        }
+
+        if (baseDist <= 44) {
+          const teamState = this.teams[u.team];
+          if (u.cargoKind === 'gas') {
+            teamState.gas += u.cargoAmount;
+            teamState.stats.gasHarvested += u.cargoAmount;
+          } else {
+            teamState.minerals += u.cargoAmount;
+            teamState.stats.mineralsHarvested += u.cargoAmount;
+          }
+          u.cargoAmount = 0;
+          u.cargoKind = null;
+          u.harvestState = 'to_resource';
+          u.moveTarget = { x: res.x, y: res.y };
+          u.wantsMove = true;
+        } else {
+          u.moveTarget = { x: nearestBase.x, y: nearestBase.y };
+          u.wantsMove = true;
+        }
+      } else if (u.harvestState === 'mining') {
+        u.wantsMove = false;
+        u.miningTimer -= dt;
+        if (u.miningTimer <= 0) {
+          const baseYield = res.yieldPerTrip || 8;
+          const deducted = Math.min(res.amount, baseYield);
+          res.amount -= deducted;
+          const muleBonus = u.isMule ? BALANCE.economy.muleYieldMultiplier : 1;
+          u.cargoAmount = Math.round(deducted * harvestMult * muleBonus);
+          u.cargoKind = res.kind === 'gas' ? 'gas' : 'mineral';
+          u.harvestState = 'returning';
+        }
+      } else {
+        // to_resource
+        const d = Math.hypot(res.x - u.x, res.y - u.y);
+        const reach = res.kind === 'gas' ? 34 : 28;
+        if (d <= reach) {
+          u.wantsMove = false;
+          u.harvestState = 'mining';
+          u.miningTimer = u.isMule
+            ? BALANCE.economy.muleMiningTimeSec
+            : BALANCE.economy.workerMiningTimeSec;
+        } else {
+          u.moveTarget = { x: res.x, y: res.y };
+          u.wantsMove = true;
+        }
+      }
+    }
+  }
+
+  _updateBuildings(dt) {
+    for (const b of this.entities) {
+      if (b.kind !== ENTITY_KINDS.BUILDING || b.isDead || b.hp <= 0) continue;
+      const tutRate = this.tutorialMode && b.team === 0 ? 1.75 : 1;
+
+      if (!b.isConstructed) {
+        const dur = Math.max(0.1, b.buildTime || 1);
+        b.buildProgress = Math.min(1, b.buildProgress + (dt * tutRate) / dur);
+        b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.75 * dt * tutRate) / dur);
+        if (b.buildProgress >= 1) {
+          b.buildProgress = 1;
+          b.isConstructed = true;
+          this.pushAudioForTeam(b.team, 'building_complete', b.x, b.y);
+          if (b.isGasExtractor) {
+            this._assignWorkersToCompletedExtractor(b);
+          }
+        }
+        continue;
+      }
+
+      // Auto-lowering Supply Depots
+      if (b.autoLowersForAllies) {
+        const lowerRadius = BALANCE.combat.depotLowerRadius;
+        const allyNear = this.entities.some(
+          (u) =>
+            u.kind === ENTITY_KINDS.UNIT &&
+            !u.isDead &&
+            u.hp > 0 &&
+            u.team === b.team &&
+            !u.isFlying &&
+            Math.hypot(u.x - b.x, u.y - b.y) <= lowerRadius
+        );
+        b.isLowered = allyNear;
+      }
+
+      // Production & research queue
+      if (b.queue.length > 0) {
+        const item = b.queue[0];
+        item.remaining -= dt * tutRate;
+        if (item.remaining <= 0) {
+          b.queue.shift();
+          if (item.kind === 'unit') {
+            const def = getUnitDef(b.factionId, item.typeId);
+            const count = def?.spawnCount || 1;
+            const dx = (b.rallyPoint?.x ?? b.x) - b.x;
+            const dy = (b.rallyPoint?.y ?? b.y) - b.y;
+            const baseAngle =
+              dx === 0 && dy === 0 ? (b.team === 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(dy, dx);
+            const spawnDist = Math.max(b.tileW, b.tileH) * TILE_SIZE * 0.5 + 14;
+
+            for (let i = 0; i < count; i++) {
+              const offsetAngle = baseAngle + (i - (count - 1) / 2) * 0.35;
+              const sx = b.x + Math.cos(offsetAngle) * spawnDist;
+              const sy = b.y + Math.sin(offsetAngle) * spawnDist;
+              const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);
+              this.pathing._pushOutOfObstacles(this, unit);
+              this.teams[b.team].stats.unitsTrained += 1;
+
+              if (unit.isWorker) {
+                const mineral = this._findNearestResource(unit.x, unit.y, 'mineral');
+                if (mineral) {
+                  unit.order = ORDER_TYPES.HARVEST;
+                  unit.targetResourceId = mineral.id;
+                  unit.harvestState = 'to_resource';
+                }
+              } else if (b.rallyPoint) {
+                this.commandUnits(b.team, [unit.id], {
+                  type: ORDER_TYPES.ATTACK_MOVE,
+                  x: b.rallyPoint.x,
+                  y: b.rallyPoint.y,
+                });
+              }
+            }
+            this.pushAudioForTeam(b.team, 'unit_ready', b.x, b.y);
+          } else if (item.kind === 'upgrade') {
+            const teamState = this.teams[b.team];
+            if (!teamState.upgrades.includes(item.typeId)) {
+              teamState.upgrades.push(item.typeId);
+            }
+            if (item.typeId === 'combat_shields') {
+              const shieldHp = BALANCE.vanguard.upgrades.combat_shields.hpBonus;
+              for (const u of this.entities) {
+                if (
+                  u.kind === ENTITY_KINDS.UNIT &&
+                  !u.isDead &&
+                  u.hp > 0 &&
+                  u.team === b.team &&
+                  u.factionId === 'vanguard' &&
+                  (u.typeId === 'marine' || u.typeId === 'medic')
+                ) {
+                  u.maxHp += shieldHp;
+                  u.hp += shieldHp;
+                }
+              }
+            }
+            const upgDef = getUpgradeDef(b.factionId, item.typeId);
+            this.pushAudioForTeam(b.team, 'upgrade_complete', b.x, b.y);
+            this.pushAlertForTeam(
+              b.team,
+              'upgrade',
+              `${upgDef?.name || item.typeId} Complete!`
+            );
+          }
+        }
+      }
+    }
+  }
+
+  _updateWatchtower(dt) {
+    const wt = this.watchtower;
+    if (!wt) return;
+    const rSq = (wt.radius || 40) ** 2;
+    let c0 = 0;
+    let c1 = 0;
+
+    for (const u of this.entities) {
+      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0) continue;
+      const dx = u.x - wt.x;
+      const dy = u.y - wt.y;
+      if (dx * dx + dy * dy <= rSq) {
+        if (u.team === 0) c0++;
+        else if (u.team === 1) c1++;
+      }
+    }
+
+    const capSec = Math.max(0.1, BALANCE.match.watchtowerCaptureSec);
+    if (c0 > 0 && c1 === 0 && wt.ownerTeam !== 0) {
+      if (wt.captureTeam !== 0) {
+        wt.captureTeam = 0;
+        wt.captureProgress = 0;
+      }
+      wt.captureProgress += dt / capSec;
+      if (wt.captureProgress >= 1) {
+        wt.ownerTeam = 0;
+        wt.captureProgress = 1;
+        this.pushAudioForTeam(0, 'watchtower_captured', wt.x, wt.y);
+        this.pushAlertForTeam(0, 'watchtower', 'Watchtower Captured!');
+      }
+    } else if (c1 > 0 && c0 === 0 && wt.ownerTeam !== 1) {
+      if (wt.captureTeam !== 1) {
+        wt.captureTeam = 1;
+        wt.captureProgress = 0;
+      }
+      wt.captureProgress += dt / capSec;
+      if (wt.captureProgress >= 1) {
+        wt.ownerTeam = 1;
+        wt.captureProgress = 1;
+        this.pushAudioForTeam(1, 'watchtower_captured', wt.x, wt.y);
+        this.pushAlertForTeam(1, 'watchtower', 'Watchtower Captured!');
+      }
+    }
+
+    if (wt.ownerTeam === 0 || wt.ownerTeam === 1) {
+      const owner = this.teams[wt.ownerTeam];
+      owner.energy = Math.min(owner.maxEnergy, owner.energy + (wt.energyBonusPerSec || 1.4) * dt);
+    }
+  }
+
+  _recomputeTeamSupplyAndStats() {
+    for (let t = 0; t < 2; t++) {
+      this.teams[t].supplyUsed = 0;
+      this.teams[t].supplyCap = 0;
+      this.teams[t].stats.armyValue = 0;
+    }
+
+    for (const e of this.entities) {
+      if (e.isDead || e.hp <= 0) continue;
+      const teamState = this.teams[e.team];
+      if (!teamState) continue;
+
+      if (e.kind === ENTITY_KINDS.BUILDING && e.isConstructed) {
+        const def = getBuildingDef(e.factionId, e.typeId);
+        teamState.supplyCap += def?.supplyProvided || 0;
+      } else if (e.kind === ENTITY_KINDS.UNIT) {
+        teamState.supplyUsed += e.supplyCost || 0;
+        if (!e.isWorker) {
+          teamState.stats.armyValue += (e.mineralCost || 0) + (e.gasCost || 0) * 1.5;
+        }
+      }
+    }
+
+    for (let t = 0; t < 2; t++) {
+      this.teams[t].supplyUsed = Math.round(this.teams[t].supplyUsed * 10) / 10;
+      this.teams[t].stats.armyValue = Math.round(this.teams[t].stats.armyValue);
+    }
+  }
+
+  _sampleArmyHistory() {
+    this.armyValueHistory.push({
+      t: Math.round(this.time),
+      team0: this.teams[0].stats.armyValue,
+      team1: this.teams[1].stats.armyValue,
+    });
+    this._nextHistorySampleTime = this.time + 5;
+  }
+
+  _checkWinConditions() {
+    const mainBases = [0, 0];
+    const mainBaseHp = [0, 0];
+    const totalValue = [0, 0];
+
+    for (const e of this.entities) {
+      if (e.isDead || e.hp <= 0) continue;
+      totalValue[e.team] += e.hp;
+      if (e.kind === ENTITY_KINDS.BUILDING && e.isMainBase) {
+        mainBases[e.team] += 1;
+        mainBaseHp[e.team] += e.hp;
+      }
+    }
+
+    const reasonFromPhase = () =>
+      this.phase === MATCH_PHASE.REGULATION
+        ? 'elimination'
+        : this.phase === MATCH_PHASE.OVERTIME
+          ? 'sudden_death'
+          : 'tiebreaker';
+
+    if (mainBases[0] === 0 && mainBases[1] > 0) {
+      this._endMatch(1, reasonFromPhase());
+      return;
+    }
+    if (mainBases[1] === 0 && mainBases[0] > 0) {
+      this._endMatch(0, reasonFromPhase());
+      return;
+    }
+    if (mainBases[0] === 0 && mainBases[1] === 0) {
+      const winner =
+        totalValue[0] + this.teams[0].minerals >= totalValue[1] + this.teams[1].minerals ? 0 : 1;
+      this._endMatch(winner, reasonFromPhase());
+      return;
+    }
+
+    if (!this.passiveEnemy && !this.tutorialMode && this.time >= MATCH_TIMING.TIEBREAKER_MAX_SEC) {
+      let winner = 0;
+      if (Math.abs(mainBaseHp[0] - mainBaseHp[1]) > 0.01) {
+        winner = mainBaseHp[0] > mainBaseHp[1] ? 0 : 1;
+      } else {
+        winner =
+          totalValue[0] + this.teams[0].minerals >= totalValue[1] + this.teams[1].minerals
+            ? 0
+            : 1;
+      }
+      this._endMatch(winner, 'tiebreaker');
+    }
+  }
+
+  _endMatch(winnerTeam, winReason) {
+    if (this.status === MATCH_STATUS.ENDED) return;
+    this.status = MATCH_STATUS.ENDED;
+    this.winnerTeam = winnerTeam;
+    this.winReason = winReason;
+    this._sampleArmyHistory();
+    this.pushAudioForTeam(winnerTeam, 'victory');
+    this.pushAudioForTeam(1 - winnerTeam, 'defeat');
+  }
+
+  update(dt) {
+    if (this.status !== MATCH_STATUS.PLAYING || !Number.isFinite(dt) || dt <= 0) {
+      return;
+    }
+
+    this.time += dt;
+    this.tickCount += 1;
+
+    // Phase transitions (stay in Regulation with no timer limit in passive Testing or Tutorial mode)
+    const prevPhase = this.phase;
+    if (this.passiveEnemy || this.tutorialMode) {
+      this.phase = MATCH_PHASE.REGULATION;
+    } else if (this.time >= MATCH_TIMING.OVERTIME_END_SEC) {
+      this.phase = MATCH_PHASE.TIEBREAKER;
+    } else if (this.time >= MATCH_TIMING.REGULATION_SEC) {
+      this.phase = MATCH_PHASE.OVERTIME;
+    } else {
+      this.phase = MATCH_PHASE.REGULATION;
+    }
+
+    if (this.phase !== prevPhase) {
+      if (this.phase === MATCH_PHASE.OVERTIME) {
+        this.pushAudioForAll('overtime_start');
+        this.pushAlertForTeam(0, 'overtime', '2X OVERTIME! Sudden Death!');
+        this.pushAlertForTeam(1, 'overtime', '2X OVERTIME! Sudden Death!');
+      } else if (this.phase === MATCH_PHASE.TIEBREAKER) {
+        this.pushAudioForAll('tiebreaker_start');
+        this.pushAlertForTeam(0, 'tiebreaker', 'TIEBREAKER! Bases Taking Damage!');
+        this.pushAlertForTeam(1, 'tiebreaker', 'TIEBREAKER! Bases Taking Damage!');
+      }
+    }
+
+    // Energy regen & cooldowns
+    const energyRegen =
+      this.phase === MATCH_PHASE.REGULATION
+        ? BALANCE.economy.energyRegenRegulation
+        : BALANCE.economy.energyRegenOvertime;
+    for (let t = 0; t < 2; t++) {
+      const ts = this.teams[t];
+      ts.energy = Math.min(ts.maxEnergy, ts.energy + energyRegen * dt);
+      if (ts.buffs.swarmFrenzyTimer > 0) {
+        ts.buffs.swarmFrenzyTimer = Math.max(0, ts.buffs.swarmFrenzyTimer - dt);
+      }
+      for (const abId of Object.keys(ts.commandCooldowns)) {
+        if (ts.commandCooldowns[abId] > 0) {
+          ts.commandCooldowns[abId] = Math.max(0, ts.commandCooldowns[abId] - dt);
+        }
+      }
+    }
+
+    // Vision zones
+    for (let i = this.visionZones.length - 1; i >= 0; i--) {
+      this.visionZones[i].remaining -= dt;
+      if (this.visionZones[i].remaining <= 0) {
+        this.visionZones.splice(i, 1);
+      }
+    }
+
+    // Projectiles & effects
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.remaining -= dt;
+      if (p.remaining <= 0) {
+        this.projectiles.splice(i, 1);
+      } else {
+        const progress = 1 - p.remaining / Math.max(0.001, p.duration);
+        p.x = p.startX + (p.targetX - p.startX) * progress;
+        p.y = p.startY + (p.targetY - p.startY) * progress;
+      }
+    }
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      this.effects[i].remaining -= dt;
+      if (this.effects[i].remaining <= 0) {
+        this.effects.splice(i, 1);
+      }
+    }
+
+    this._updateBuildings(dt);
+    this._updateWorkers(dt);
+    this._updateWatchtower(dt);
+
+    // Update grid & fog before combat
+    this.pathing.updateGrid(this);
+    this.fog.update(this);
+
+    this.combat.update(this, dt);
+    this.pathing.stepMovement(this, dt, (w, u) => this.combat.getEffectiveMoveSpeed(w, u));
+
+    // Transition finished MOVE/RETREAT orders to IDLE
+    for (const e of this.entities) {
+      if (
+        e.kind === ENTITY_KINDS.UNIT &&
+        !e.isDead &&
+        !e.wantsMove &&
+        (e.order === ORDER_TYPES.MOVE || e.order === ORDER_TYPES.RETREAT)
+      ) {
+        e.order = ORDER_TYPES.IDLE;
+      }
+    }
+
+    // Tiebreaker main base HP drain
+    if (!this.passiveEnemy && !this.tutorialMode && this.phase === MATCH_PHASE.TIEBREAKER) {
+      const drainRate = BALANCE.match.tiebreakerDrainHpPerSec;
+      for (const e of this.entities) {
+        if (e.kind === ENTITY_KINDS.BUILDING && !e.isDead && e.hp > 0 && e.isMainBase) {
+          e.hp -= drainRate * dt;
+          if (e.hp <= 0) {
+            e.hp = 0;
+            e.isDead = true;
+            this.onEntityDied(e, 1 - e.team);
+          }
+        }
+      }
+    }
+
+    // Prune dead entities
+    let removedAny = false;
+    for (let i = this.entities.length - 1; i >= 0; i--) {
+      if (this.entities[i].isDead || this.entities[i].hp <= 0) {
+        this.entitiesById.delete(this.entities[i].id);
+        this.entities.splice(i, 1);
+        removedAny = true;
+      }
+    }
+    if (removedAny) {
+      this.pathing.updateGrid(this);
+    }
+
+    // Update fog after movement & deaths
+    this.fog.update(this);
+    this._recomputeTeamSupplyAndStats();
+
+    if (this.time >= this._nextHistorySampleTime) {
+      this._sampleArmyHistory();
+    }
+
+    this._checkWinConditions();
+  }
+
+  _serializeEntity(e, isFriendly) {
+    if (e.kind === ENTITY_KINDS.BUILDING) {
+      return {
+        id: e.id,
+        kind: e.kind,
+        typeId: e.typeId,
+        factionId: e.factionId,
+        team: e.team,
+        tileX: e.tileX,
+        tileY: e.tileY,
+        tileW: e.tileW,
+        tileH: e.tileH,
+        x: e.x,
+        y: e.y,
+        radius: e.radius,
+        hp: e.hp,
+        maxHp: e.maxHp,
+        armor: e.armor,
+        sightRange: e.sightRange,
+        isMainBase: e.isMainBase,
+        autoLowersForAllies: e.autoLowersForAllies,
+        isGasExtractor: e.isGasExtractor,
+        isStaticDefense: e.isStaticDefense,
+        isConstructed: e.isConstructed,
+        buildProgress: e.buildProgress,
+        isLowered: e.isLowered,
+        rallyPoint: isFriendly ? { ...e.rallyPoint } : null,
+        queue: isFriendly ? e.queue.map((q) => ({ ...q })) : [],
+      };
+    }
+
+    return {
+      id: e.id,
+      kind: e.kind,
+      typeId: e.typeId,
+      factionId: e.factionId,
+      team: e.team,
+      x: e.x,
+      y: e.y,
+      vx: e.vx,
+      vy: e.vy,
+      radius: e.radius,
+      hp: e.hp,
+      maxHp: e.maxHp,
+      armor: this.combat.getEffectiveArmor(this, e),
+      sightRange: e.sightRange,
+      isWorker: e.isWorker,
+      isMule: e.isMule,
+      isBiological: e.isBiological,
+      isArmored: e.isArmored,
+      isFlying: e.isFlying,
+      isHealer: e.isHealer,
+      isSieged: e.isSieged,
+      isBurrowed: e.isBurrowed,
+      stimTimer: e.stimTimer,
+      frenzyTimer: e.frenzyTimer,
+      abilityCooldown: e.abilityCooldown,
+      healTargetId: e.healTargetId,
+      cargoAmount: e.cargoAmount,
+      cargoKind: e.cargoKind,
+      order: isFriendly ? e.order : null,
+      targetX: isFriendly ? e.targetX : null,
+      targetY: isFriendly ? e.targetY : null,
+      squad: isFriendly ? e.squad : null,
+    };
+  }
+
+  serializeForTeam(viewerTeam = 0) {
+    const team = viewerTeam === 1 ? 1 : 0;
+    const enemyTeam = 1 - team;
+
+    const entities = [];
+    const visibleIds = new Set();
+
+    for (const e of this.entities) {
+      if (e.isDead || e.hp <= 0) continue;
+      if (e.team === team) {
+        entities.push(this._serializeEntity(e, true));
+        visibleIds.add(e.id);
+      } else if (this.fog.isWorldVisibleToTeam(team, e.x, e.y)) {
+        entities.push(this._serializeEntity(e, false));
+        visibleIds.add(e.id);
+      }
+    }
+
+    const ghostBuildings = this.fog
+      .getGhostBuildingsForTeam(team)
+      .filter((g) => !visibleIds.has(g.id));
+
+    const projectiles = this.projectiles
+      .filter(
+        (p) =>
+          p.team === team ||
+          this.fog.isWorldVisibleToTeam(team, p.x, p.y) ||
+          this.fog.isWorldVisibleToTeam(team, p.targetX, p.targetY)
+      )
+      .map((p) => ({ ...p }));
+
+    const effects = this.effects
+      .filter((ef) => ef.team === team || this.fog.isWorldVisibleToTeam(team, ef.x, ef.y))
+      .map((ef) => ({ ...ef }));
+
+    const visionZones = this.visionZones
+      .filter((vz) => vz.team === team || this.fog.isWorldVisibleToTeam(team, vz.x, vz.y))
+      .map((vz) => ({ ...vz }));
+
+    const ts = this.teams[team];
+    const teamState = {
+      team: ts.team,
+      factionId: ts.factionId,
+      minerals: ts.minerals,
+      gas: ts.gas,
+      energy: ts.energy,
+      maxEnergy: ts.maxEnergy,
+      supplyUsed: ts.supplyUsed,
+      supplyCap: ts.supplyCap,
+      upgrades: [...ts.upgrades],
+      commandCooldowns: { ...ts.commandCooldowns },
+      buffs: { ...ts.buffs },
+      stats: { ...ts.stats },
+    };
+
+    const audioEvents = this.teamAudioQueues[team].splice(0);
+    const alerts = this.teamAlertQueues[team].splice(0);
+
+    return {
+      viewerTeam: team,
+      mapId: this.mapId,
+      factionId: this.teamFactions[team],
+      enemyFactionId: this.teamFactions[enemyTeam],
+      time: this.time,
+      tickCount: this.tickCount,
+      phase: this.phase,
+      status: this.status,
+      winnerTeam: this.winnerTeam,
+      winReason: this.winReason,
+      entities,
+      ghostBuildings,
+      fogGrid: Array.from(this.fog.getGridForTeam(team)),
+      teamState,
+      resources: this.resources.map((r) => ({ ...r })),
+      projectiles,
+      effects,
+      visionZones,
+      watchtower: { ...this.watchtower },
+      audioEvents,
+      alerts,
+      endStats:
+        this.status === MATCH_STATUS.ENDED
+          ? {
+              winnerTeam: this.winnerTeam,
+              winReason: this.winReason,
+              duration: this.time,
+              teams: [
+                { ...this.teams[0].stats, factionId: this.teamFactions[0] },
+                { ...this.teams[1].stats, factionId: this.teamFactions[1] },
+              ],
+              armyValueHistory: this.armyValueHistory.map((p) => ({ ...p })),
+            }
+          : null,
+    };
+  }
+}

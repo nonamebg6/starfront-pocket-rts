@@ -1,0 +1,19 @@
+{
+  "name": "Starfront Pocket",
+  "short_name": "Starfront",
+  "description": "2000s Cartoon Pocket Mobile RTS — Terran Vanguard vs Kryll Swarm",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14111f",
+  "theme_color": "#38bdf8",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

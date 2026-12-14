@@ -1,0 +1,393 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createAppServer } from '../server.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, '..');
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+function httpGet(port, reqPath) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: reqPath,
+        method: 'GET',
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+function encodeMaskedClientTextFrame(str) {
+  const payload = Buffer.from(str, 'utf8');
+  const len = payload.length;
+  const maskKey = crypto.randomBytes(4);
+  let header;
+
+  if (len < 126) {
+    header = Buffer.allocUnsafe(2);
+    header[0] = 0x81; // FIN + TEXT
+    header[1] = 0x80 | len; // MASK=1
+  } else if (len <= 0xffff) {
+    header = Buffer.allocUnsafe(4);
+    header[0] = 0x81;
+    header[1] = 0x80 | 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.allocUnsafe(10);
+    header[0] = 0x81;
+    header[1] = 0x80 | 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+
+  const masked = Buffer.allocUnsafe(len);
+  for (let i = 0; i < len; i++) {
+    masked[i] = payload[i] ^ maskKey[i & 3];
+  }
+
+  return Buffer.concat([header, maskKey, masked]);
+}
+
+function encodeMaskedCloseFrame() {
+  const maskKey = crypto.randomBytes(4);
+  const header = Buffer.from([0x88, 0x80 | 2]);
+  const payload = Buffer.from([0x03 ^ maskKey[0], 0xe8 ^ maskKey[1]]);
+  return Buffer.concat([header, maskKey, payload]);
+}
+
+function connectRawWsClient(port, reqPath = '/ws') {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port });
+    const key = crypto.randomBytes(16).toString('base64');
+    const expectedAccept = crypto
+      .createHash('sha1')
+      .update(key + WS_GUID, 'utf8')
+      .digest('base64');
+
+    let upgraded = false;
+    let buffer = Buffer.alloc(0);
+    const messageQueue = [];
+    const waiters = [];
+
+    const dispatchMessage = (msg) => {
+      for (let i = 0; i < waiters.length; i++) {
+        const w = waiters[i];
+        if (!w.predicate || w.predicate(msg)) {
+          waiters.splice(i, 1);
+          clearTimeout(w.timer);
+          w.resolve(msg);
+          return;
+        }
+      }
+      messageQueue.push(msg);
+    };
+
+    const parseFrames = () => {
+      while (buffer.length >= 2) {
+        const b0 = buffer[0];
+        const b1 = buffer[1];
+        const opcode = b0 & 0x0f;
+        const masked = (b1 & 0x80) !== 0;
+        let len = b1 & 0x7f;
+        let offset = 2;
+
+        if (len === 126) {
+          if (buffer.length < offset + 2) return;
+          len = buffer.readUInt16BE(offset);
+          offset += 2;
+        } else if (len === 127) {
+          if (buffer.length < offset + 8) return;
+          len = Number(buffer.readBigUInt64BE(offset));
+          offset += 8;
+        }
+
+        const maskLen = masked ? 4 : 0;
+        if (buffer.length < offset + maskLen + len) return;
+
+        let payload = buffer.subarray(offset + maskLen, offset + maskLen + len);
+        if (masked) {
+          const maskKey = buffer.subarray(offset, offset + 4);
+          const unmasked = Buffer.allocUnsafe(len);
+          for (let i = 0; i < len; i++) {
+            unmasked[i] = payload[i] ^ maskKey[i & 3];
+          }
+          payload = unmasked;
+        }
+
+        buffer = buffer.subarray(offset + maskLen + len);
+
+        if (opcode === 0x1) {
+          const parsed = JSON.parse(payload.toString('utf8'));
+          dispatchMessage(parsed);
+        } else if (opcode === 0x9) {
+          // Pong reply
+          const pLen = payload.length;
+          const mk = crypto.randomBytes(4);
+          const hdr = Buffer.from([0x8a, 0x80 | pLen]);
+          const mp = Buffer.allocUnsafe(pLen);
+          for (let i = 0; i < pLen; i++) mp[i] = payload[i] ^ mk[i & 3];
+          if (socket.writable) socket.write(Buffer.concat([hdr, mk, mp]));
+        } else if (opcode === 0x8) {
+          socket.end();
+        }
+      }
+    };
+
+    socket.on('connect', () => {
+      const req = [
+        `GET ${reqPath} HTTP/1.1`,
+        `Host: 127.0.0.1:${port}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Key: ${key}`,
+        'Sec-WebSocket-Version: 13',
+        '',
+        '',
+      ].join('\r\n');
+      socket.write(req);
+    });
+
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      if (!upgraded) {
+        const headerEnd = buffer.indexOf('\r\n\r\n');
+        if (headerEnd === -1) return;
+        const rawHeaders = buffer.subarray(0, headerEnd).toString('utf8');
+        buffer = buffer.subarray(headerEnd + 4);
+
+        if (!rawHeaders.startsWith('HTTP/1.1 101')) {
+          reject(new Error(`WebSocket upgrade failed:\n${rawHeaders}`));
+          socket.destroy();
+          return;
+        }
+        if (!rawHeaders.includes(`Sec-WebSocket-Accept: ${expectedAccept}`)) {
+          reject(new Error('Invalid Sec-WebSocket-Accept header'));
+          socket.destroy();
+          return;
+        }
+        upgraded = true;
+        resolve({
+          socket,
+          sendJson(obj) {
+            socket.write(encodeMaskedClientTextFrame(JSON.stringify(obj)));
+          },
+          waitForMessage(predicate = null, timeoutMs = 4000) {
+            for (let i = 0; i < messageQueue.length; i++) {
+              if (!predicate || predicate(messageQueue[i])) {
+                return Promise.resolve(messageQueue.splice(i, 1)[0]);
+              }
+            }
+            return new Promise((resMsg, rejMsg) => {
+              const timer = setTimeout(() => {
+                const idx = waiters.findIndex((w) => w.resolve === resMsg);
+                if (idx !== -1) waiters.splice(idx, 1);
+                rejMsg(new Error(`Timed out after ${timeoutMs}ms waiting for WS message`));
+              }, timeoutMs);
+              waiters.push({ predicate, resolve: resMsg, reject: rejMsg, timer });
+            });
+          },
+          close() {
+            if (!socket.destroyed) {
+              try {
+                socket.write(encodeMaskedCloseFrame());
+              } catch {
+                // ignore
+              }
+              socket.destroy();
+            }
+          },
+        });
+      }
+      if (upgraded && buffer.length > 0) {
+        parseFrames();
+      }
+    });
+
+    socket.on('error', (err) => {
+      if (!upgraded) reject(err);
+    });
+  });
+}
+
+test('HTTP static server serves expected assets with proper Content-Types and blocks path traversal', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  t.after(async () => {
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const checks = [
+    ['/', 'text/html'],
+    ['/index.html', 'text/html'],
+    ['/styles/main.css', 'text/css'],
+    ['/src/main.js', 'javascript'],
+    ['/manifest.webmanifest', 'manifest+json'],
+    ['/sw.js', 'javascript'],
+    ['/assets/icon.svg', 'image/svg+xml'],
+  ];
+
+  for (const [reqPath, expectedMime] of checks) {
+    const res = await httpGet(port, reqPath);
+    assert.equal(res.status, 200, `Expected 200 for ${reqPath}, got ${res.status}`);
+    assert.ok(
+      String(res.headers['content-type'] || '').includes(expectedMime),
+      `Expected Content-Type containing "${expectedMime}" for ${reqPath}, got "${res.headers['content-type']}"`
+    );
+    assert.ok(res.body.length > 0, `Expected non-empty body for ${reqPath}`);
+  }
+
+  // Cloud health check endpoint (/health)
+  const healthRes = await httpGet(port, '/health');
+  assert.equal(healthRes.status, 200, `Expected 200 for /health, got ${healthRes.status}`);
+  assert.ok(
+    String(healthRes.headers['content-type'] || '').includes('application/json'),
+    `Expected JSON Content-Type for /health, got "${healthRes.headers['content-type']}"`
+  );
+  const healthJson = JSON.parse(healthRes.body);
+  assert.equal(healthJson.ok, true);
+  assert.equal(typeof healthJson.rooms, 'number');
+  assert.equal(typeof healthJson.clients, 'number');
+
+  // Path traversal & disallowed paths must be rejected (404)
+  for (const badPath of [
+    '/../package.json',
+    '/src/../../package.json',
+    '/%2e%2e/package.json',
+    '/server.mjs',
+    '/package.json',
+  ]) {
+    const res = await httpGet(port, badPath);
+    assert.equal(res.status, 404, `Expected 404 for ${badPath}, got ${res.status}`);
+  }
+});
+
+test('WebSocket RFC-6455 multiplayer room lifecycle, dual-team commands, and strict Fog-of-War snapshot isolation', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  let ws0 = null;
+  let ws1 = null;
+
+  t.after(async () => {
+    ws0?.close();
+    ws1?.close();
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  ws0 = await connectRawWsClient(port, '/ws');
+  ws1 = await connectRawWsClient(port, '/ws');
+
+  // 1. Team 0 creates room
+  ws0.sendJson({ type: 'create_room', faction: 'vanguard', mapId: 'twin_bridges' });
+  const created = await ws0.waitForMessage((m) => m.type === 'room_created');
+  assert.match(created.code, /^[A-Z]{4}$/, `Expected 4-letter uppercase room code, got ${created.code}`);
+  assert.equal(created.team, 0);
+  assert.equal(created.faction, 'vanguard');
+  assert.equal(created.mapId, 'twin_bridges');
+
+  // 2. Team 1 joins with 4-letter code
+  ws1.sendJson({ type: 'join_room', code: created.code, faction: 'swarm' });
+  const joined = await ws1.waitForMessage((m) => m.type === 'room_joined');
+  assert.equal(joined.code, created.code);
+  assert.equal(joined.team, 1);
+  assert.equal(joined.faction, 'swarm');
+
+  const [start0, start1] = await Promise.all([
+    ws0.waitForMessage((m) => m.type === 'match_start'),
+    ws1.waitForMessage((m) => m.type === 'match_start'),
+  ]);
+  assert.equal(start0.team, 0);
+  assert.equal(start1.team, 1);
+  assert.equal(start0.team0Faction, 'vanguard');
+  assert.equal(start0.team1Faction, 'swarm');
+
+  // 3. Initial state snapshots + strict Fog-of-War security
+  const [initSnap0, initSnap1] = await Promise.all([
+    ws0.waitForMessage((m) => m.type === 'state'),
+    ws1.waitForMessage((m) => m.type === 'state'),
+  ]);
+
+  assert.equal(initSnap0.snapshot.viewerTeam, 0);
+  assert.equal(initSnap1.snapshot.viewerTeam, 1);
+
+  // Team 0 must see own CC & SCVs, and ZERO Team 1 entities
+  assert.ok(
+    initSnap0.snapshot.entities.some((e) => e.team === 0 && e.typeId === 'cc'),
+    'Team 0 snapshot must include Team 0 CC'
+  );
+  assert.equal(
+    initSnap0.snapshot.entities.some((e) => e.team === 1),
+    false,
+    'FOG SECURITY VIOLATION: Team 0 snapshot leaked unscouted Team 1 HQ or units'
+  );
+
+  // Team 1 must see own Hatchery & Drones, and ZERO Team 0 entities
+  assert.ok(
+    initSnap1.snapshot.entities.some((e) => e.team === 1 && e.typeId === 'hatchery'),
+    'Team 1 snapshot must include Team 1 Hatchery'
+  );
+  assert.equal(
+    initSnap1.snapshot.entities.some((e) => e.team === 0),
+    false,
+    'FOG SECURITY VIOLATION: Team 1 snapshot leaked unscouted Team 0 HQ or units'
+  );
+
+  // 4. Send valid commands from both Team 0 and Team 1
+  ws0.sendJson({
+    type: 'cmd',
+    cmd: { type: 'build', buildingTypeId: 'depot', tileX: 12, tileY: 34 },
+  });
+  const ack0 = await ws0.waitForMessage((m) => m.type === 'cmd_ack');
+  assert.equal(ack0.ok, true, `Team 0 build cmd rejected: ${ack0.reason}`);
+
+  ws1.sendJson({
+    type: 'cmd',
+    cmd: { type: 'build', buildingTypeId: 'biopod', tileX: 12, tileY: 11 },
+  });
+  const ack1 = await ws1.waitForMessage((m) => m.type === 'cmd_ack');
+  assert.equal(ack1.ok, true, `Team 1 build cmd rejected: ${ack1.reason}`);
+
+  // Wait for subsequent state ticks and verify commands applied while Fog-of-War stays intact
+  const nextSnap0 = await ws0.waitForMessage(
+    (m) => m.type === 'state' && m.snapshot.entities.some((e) => e.team === 0 && e.typeId === 'depot')
+  );
+  const nextSnap1 = await ws1.waitForMessage(
+    (m) => m.type === 'state' && m.snapshot.entities.some((e) => e.team === 1 && e.typeId === 'biopod')
+  );
+
+  assert.equal(
+    nextSnap0.snapshot.entities.some((e) => e.team === 1),
+    false,
+    'Team 0 must still not see Team 1 buildings/units after build commands'
+  );
+  assert.equal(
+    nextSnap1.snapshot.entities.some((e) => e.team === 0),
+    false,
+    'Team 1 must still not see Team 0 buildings/units after build commands'
+  );
+});

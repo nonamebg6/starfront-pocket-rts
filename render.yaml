@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: starfront-pocket-rts
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
