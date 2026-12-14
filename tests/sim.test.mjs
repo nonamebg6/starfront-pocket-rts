@@ -22,6 +22,7 @@ import {
 } from '../src/data/factions.js';
 import { MAP_LIST, MAPS, getMap } from '../src/data/maps.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
+import { InputController } from '../src/input/InputController.js';
 import {
   computeSyncedArmySelection,
   getAllArmyTargetTypes,
@@ -767,10 +768,14 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   });
   setupTutorialWorld(w1, 'part1_building');
   const tut1 = new TutorialController(w1, 'vanguard', 'part1_building');
-  assert.equal(tut1.getState().stepId, 'inspect_resources');
+  const s1Ui = { activeTab: 'base', baseSubMode: 'construct', buildFilter: 'all' };
+  assert.equal(tut1.getState(s1Ui).stepId, 'inspect_resources');
+  assert.equal(tut1.getState(s1Ui).uiTarget?.selector, '[data-hud-info="minerals"]');
 
   tut1.onHudInfoOpened('minerals');
-  assert.equal(tut1.update(w1).state.stepId, 'build_supply');
+  const s2State = tut1.update(w1, s1Ui).state;
+  assert.equal(s2State.stepId, 'build_supply');
+  assert.equal(s2State.uiTarget?.selector, '[data-build-type="depot"]');
 
   assert.equal(w1.buildStructureOnTile(0, 'depot', 16, 39).ok, true);
   assert.equal(tut1.update(w1).state.stepId, 'build_gas');
@@ -793,7 +798,13 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   };
   assert.equal(w1.applyPlayerCommand(0, harvestCmd).ok, true);
   tut1.onPlayerCommand(harvestCmd);
-  assert.equal(tut1.update(w1).state.stepId, 'build_barracks');
+  const s5State = tut1.update(w1, { activeTab: 'base', baseSubMode: 'construct', buildFilter: 'all' }).state;
+  assert.equal(s5State.stepId, 'build_barracks');
+  assert.equal(s5State.uiTarget?.selector, '[data-build-filter="military"]');
+  assert.equal(
+    tut1.getState({ activeTab: 'base', baseSubMode: 'construct', buildFilter: 'military' }).uiTarget?.selector,
+    '[data-build-type="barracks"]'
+  );
 
   assert.equal(w1.buildStructureOnTile(0, 'barracks', 12, 34).ok, true);
   const p1End = tut1.update(w1);
@@ -901,7 +912,9 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   w3.update(0.1);
   assert.equal(w3.status, MATCH_STATUS.ENDED);
   assert.equal(w3.winnerTeam, 0);
-  assert.equal(tut3.update(w3).finished, true);
+  const p3End = tut3.update(w3);
+  assert.equal(p3End.finished, true);
+  assert.equal(p3End.nextPartId, 'part4_factions');
 
   // ---- PART 4: Kryll Swarm Faction ----
   const w4 = new GameWorld({
@@ -1056,4 +1069,86 @@ test('Army Selection & ALL ARMY: dynamically tracks new workers, new unit types,
     assert.equal(ent.order, ORDER_TYPES.ATTACK_MOVE);
     assert.equal(ent.wantsMove, true);
   }
+});
+
+test('Refinery / Gas Extractor worker re-assignment: serialized snapshot includes resourceId and tapping Refinery with workers resumes gas mining', () => {
+  const gw = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const homeGas = gw.resources.find((r) => r.kind === 'gas' && r.y > WORLD_HEIGHT * 0.6);
+  assert.ok(homeGas);
+
+  const refRes = gw.buildStructureOnTile(0, 'refinery', homeGas.tileX, homeGas.tileY);
+  assert.equal(refRes.ok, true, refRes.reason);
+  completeAllBuildings(gw);
+  gw.update(0.1);
+
+  const worker = gw.entities.find((e) => e.team === 0 && e.isWorker && !e.isDead);
+  assert.ok(worker);
+
+  // Pull worker away from the Refinery onto open ground (simulating player moving workers away)
+  gw.commandUnits(0, [worker.id], { type: ORDER_TYPES.MOVE, x: worker.x, y: worker.y - 45 });
+  stepSeconds(gw, 1.5, 0.1);
+  assert.notEqual(worker.order, ORDER_TYPES.HARVEST);
+
+  const snap = gw.serializeForTeam(0);
+  const snapRefinery = snap.entities.find((e) => e.id === refRes.building.id);
+  assert.ok(snapRefinery, 'Serialized snapshot must contain Refinery');
+  assert.equal(snapRefinery.resourceId, homeGas.id, 'Serialized Refinery must include resourceId');
+
+  // Tap directly on the Refinery in ARMY tab with worker selected
+  let selectedBuilding = null;
+  let armyTapArgs = null;
+  const input = new InputController(
+    {},
+    { screenToWorld: (cx, cy) => ({ wx: cx, wy: cy }) },
+    {
+      getViewerTeam: () => 0,
+      getUiState: () => ({
+        activeTab: 'army',
+        hasSelectedArmy: true,
+        selectedUnitIds: new Set([worker.id]),
+      }),
+      getSnapshot: () => snap,
+      onSelectBuilding: (bid) => {
+        selectedBuilding = bid;
+      },
+      onArmyMapTap: (wx, wy, hitEnemyId, hitResource) => {
+        armyTapArgs = { wx, wy, hitEnemyId, hitResource };
+      },
+    }
+  );
+
+  input._handlePointerDown({ pointerId: 1, pointerType: 'touch', clientX: refRes.building.x, clientY: refRes.building.y });
+  input._handlePointerUp({ pointerId: 1, pointerType: 'touch', clientX: refRes.building.x, clientY: refRes.building.y });
+
+  assert.equal(selectedBuilding, null, 'Tapping Refinery with selected worker must not select building menu');
+  assert.ok(armyTapArgs?.hitResource, 'Tap must resolve gas resource on Refinery');
+  assert.equal(armyTapArgs.hitResource.kind, 'gas');
+  assert.equal(armyTapArgs.hitResource.resourceId, homeGas.id);
+  assert.equal(armyTapArgs.hitResource.hasFriendlyExtractor, true);
+
+  // Also test fallback when snapshot entity lacks resourceId (e.g. older server snapshot)
+  const legacySnap = {
+    ...snap,
+    entities: snap.entities.map((e) => (e.id === refRes.building.id ? { ...e, resourceId: undefined } : e)),
+  };
+  const fallbackRes = input._resolveExtractorResourceId(
+    legacySnap.entities.find((e) => e.id === refRes.building.id),
+    legacySnap
+  );
+  assert.equal(fallbackRes, homeGas.id, 'Fallback must resolve gas geyser resourceId by position');
+
+  // Execute HARVEST command and confirm gas actually increases
+  const gasBefore = gw.teams[0].gas;
+  const harvestRes = gw.commandUnits(0, [worker.id], {
+    type: ORDER_TYPES.HARVEST,
+    targetResourceId: armyTapArgs.hitResource.resourceId,
+    x: refRes.building.x,
+    y: refRes.building.y,
+  });
+  assert.equal(harvestRes.ok, true);
+  assert.equal(worker.order, ORDER_TYPES.HARVEST);
+  assert.equal(worker.targetResourceId, homeGas.id);
+
+  stepSeconds(gw, 8.0, 0.1);
+  assert.ok(gw.teams[0].gas > gasBefore, 'Gas must increase after re-assigning worker to Refinery');
 });

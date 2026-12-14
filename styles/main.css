@@ -2037,3 +2037,94 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* Floating UI Tutorial Click Indicator (never intercepts taps) */
+.tutorial-pointer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 95;
+}
+
+.tut-ptr-ring {
+  position: fixed;
+  border: 3px solid #facc15;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--ink), 0 0 14px rgba(250, 204, 21, 0.85);
+  pointer-events: none;
+  animation: tutRingPulse 0.9s ease-in-out infinite;
+}
+
+.tut-ptr-tag {
+  position: fixed;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-family: var(--font-main);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.tut-ptr-tag.above {
+  animation: tutTagBobUp 0.8s ease-in-out infinite;
+}
+
+.tut-ptr-tag.below {
+  animation: tutTagBobDown 0.8s ease-in-out infinite;
+}
+
+.tut-ptr-arrow {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+}
+
+.tut-ptr-tag.above .tut-ptr-arrow {
+  border-top: 6px solid var(--ink);
+}
+
+.tut-ptr-tag.below .tut-ptr-arrow {
+  border-bottom: 6px solid var(--ink);
+}
+
+@keyframes tutRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.88;
+  }
+}
+
+@keyframes tutTagBobUp {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes tutTagBobDown {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}

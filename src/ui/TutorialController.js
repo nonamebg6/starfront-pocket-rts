@@ -17,17 +17,17 @@ export const TUTORIAL_PARTS = Object.freeze([
     faction: 'vanguard',
     enemyFaction: 'swarm',
     icon: 'cat_base',
-    summary: 'Minerals, Gold, Gas, Supply & Barracks',
+    summary: 'Minerals, Gold, Gas, Capacity & Barracks',
   }),
   Object.freeze({
     id: 'part2_army',
     number: 2,
     shortTitle: 'Army & Upgrades',
-    title: 'Part 2: Army, Supply & Upgrades',
+    title: 'Part 2: Army, Capacity & Upgrades',
     faction: 'vanguard',
     enemyFaction: 'swarm',
     icon: 'cat_science',
-    summary: 'Troop Roles, Supply 30+, Tech Lab & Tanks',
+    summary: 'Troop Roles, Capacity 30+, Tech Lab & Tanks',
   }),
   Object.freeze({
     id: 'part3_battling',
@@ -118,6 +118,11 @@ function countTeamUnits(world, team, predicate = null) {
       e.hp > 0 &&
       (!predicate || predicate(e))
   ).length;
+}
+
+function countQueuedUnits(building, unitTypeId) {
+  if (!building?.queue?.length) return 0;
+  return building.queue.filter((item) => item.kind === 'unit' && item.typeId === unitTypeId).length;
 }
 
 function findOpenTileNearHq(world, team, typeId, offsets = []) {
@@ -274,6 +279,7 @@ export class TutorialController {
     this._usedSwarmFrenzy = false;
     this._usedUnitAbility = false;
     this._patrolIds = [];
+    this._lastUiState = null;
 
     this.steps = this._buildStepsForPart(this.part.id);
     if (typeof this.steps[0]?.onEnter === 'function') {
@@ -300,6 +306,71 @@ export class TutorialController {
     };
   }
 
+  _guideBuild(uiState, buildingTypeId, requiredFilter = null) {
+    if (uiState?.placementMode?.buildingTypeId === buildingTypeId) {
+      return null;
+    }
+    if (uiState?.activeTab !== 'base' || uiState?.baseSubMode !== 'construct') {
+      return { selector: '#tab-base', label: 'OPEN BUILD' };
+    }
+    if (requiredFilter && uiState?.buildFilter !== requiredFilter) {
+      return {
+        selector: `[data-build-filter="${requiredFilter}"]`,
+        label: `TAP ${requiredFilter.toUpperCase()}`,
+      };
+    }
+    return { selector: `[data-build-type="${buildingTypeId}"]`, label: 'TAP / DRAG' };
+  }
+
+  _guideBuildingTrain(w, uiState, buildingTypeId, unitTypeId, trainLabel, requiredFilter = 'military') {
+    const b = findTeamBuilding(w, 0, buildingTypeId);
+    if (!b) return this._guideBuild(uiState, buildingTypeId, requiredFilter);
+    if (!b.isConstructed) return null;
+    if (
+      uiState?.activeTab === 'base' &&
+      uiState?.baseSubMode === 'building' &&
+      uiState?.selectedBuildingId === b.id
+    ) {
+      if (!unitTypeId) return null;
+      return { selector: `[data-train-unit="${unitTypeId}"]`, label: trainLabel || 'TRAIN UNIT' };
+    }
+    return null;
+  }
+
+  _guideBuildingResearch(w, uiState, buildingTypeId) {
+    const b = findTeamBuilding(w, 0, buildingTypeId);
+    if (!b) return this._guideBuild(uiState, buildingTypeId, 'science');
+    if (!b.isConstructed) return null;
+    if (
+      uiState?.activeTab === 'base' &&
+      uiState?.baseSubMode === 'building' &&
+      uiState?.selectedBuildingId === b.id
+    ) {
+      if ((b.queue || []).some((item) => item.kind === 'upgrade')) return null;
+      return { selector: '.train-card[data-research-id]:not([disabled])', label: 'TAP UPGRADE' };
+    }
+    return null;
+  }
+
+  _guideArmyTab(uiState) {
+    if (uiState?.activeTab !== 'army') {
+      return { selector: '#tab-army', label: 'OPEN ARMY' };
+    }
+    if (!uiState?.hasSelectedArmy) {
+      return { selector: '[data-troop-type="__all__"]', label: 'ALL ARMY' };
+    }
+    return null;
+  }
+
+  _hasSelectedWorker(w, uiState) {
+    const sel = uiState?.selectedUnitIds;
+    if (!sel || (typeof sel.size === 'number' && sel.size === 0)) return false;
+    const selSet = sel instanceof Set ? sel : new Set(Array.isArray(sel) ? sel : []);
+    return (w?.entities || []).some(
+      (e) => e.team === 0 && !e.isDead && e.hp > 0 && e.isWorker && selSet.has(e.id)
+    );
+  }
+
   _buildStepsForPart(partId) {
     if (partId === 'part2_army') {
       return this._buildPart2Steps();
@@ -319,7 +390,8 @@ export class TutorialController {
         id: 'inspect_resources',
         title: 'Inspect Resources',
         instruction:
-          'Tap Minerals, Gas, Supply, or Energy in the top bar to see what each does. Blue Crystals give +8 Minerals per SCV trip!',
+          'Tap Minerals, Gas, Capacity, or Energy in the top bar to see what each does. Blue Crystals give +8 Minerals per SCV trip!',
+        getUiTarget: () => ({ selector: '[data-hud-info="minerals"]', label: 'TAP HERE' }),
         getBeacon: (w) => {
           const hq = getTeamHq(w, 0);
           const min = getNearestResource(w, 'mineral', hq?.x ?? 270, hq?.y ?? 840);
@@ -329,10 +401,11 @@ export class TutorialController {
       },
       {
         id: 'build_supply',
-        title: 'Build Supply Depot',
+        title: 'Build Capacity Depot',
         instruction:
-          'Tap or drag Supply Depot onto open grass near your HQ to raise Troop Capacity and keep training units.',
-        getBeacon: (w) => this._beaconNearHq(w, 'depot', 86, -54, 'Build Supply Depot'),
+          'Tap or drag Capacity Depot onto open grass near your HQ to raise Troop Capacity and keep training units.',
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'depot'),
+        getBeacon: (w) => this._beaconNearHq(w, 'depot', 86, -54, 'Build Capacity Depot'),
         isDone: (w) => Boolean(findTeamBuilding(w, 0, 'depot')),
       },
       {
@@ -340,6 +413,7 @@ export class TutorialController {
         title: 'Build Refinery on Gas',
         instruction:
           'Advanced gear costs green Gas! Tap or drag Refinery onto the glowing Gas Geyser (auto-assigns 2 SCVs).',
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'refinery'),
         getBeacon: (w) => {
           const hq = getTeamHq(w, 0);
           const gas = getNearestResource(w, 'gas', hq?.x ?? 270, hq?.y ?? 840);
@@ -362,6 +436,13 @@ export class TutorialController {
         onEnter: () => {
           this._harvestOrdered = false;
         },
+        getUiTarget: (w, ui) => {
+          if (this._hasSelectedWorker(w, ui)) return null;
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OPEN ARMY' };
+          }
+          return { selector: '[data-troop-type="scv"]', label: 'SELECT SCV' };
+        },
         getBeacon: (w) => {
           const hq = getTeamHq(w, 0);
           const gold =
@@ -381,6 +462,7 @@ export class TutorialController {
             w.teams[0].minerals = Math.max(w.teams[0].minerals, 175);
           }
         },
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'barracks', 'military'),
         getBeacon: (w) => this._beaconNearHq(w, 'barracks', -86, -62, 'Build Barracks'),
         isDone: (w) => Boolean(findTeamBuilding(w, 0, 'barracks')),
       },
@@ -393,7 +475,21 @@ export class TutorialController {
         id: 'train_squad',
         title: 'Train Marines & Medic',
         instruction:
-          'Tap your Barracks, then train 2 Marines (1 Supply, air + ground) and 1 Medic (2 Supply, heals biological allies).',
+          'Tap your Barracks, then train 2 Marines (1 Capacity, air + ground) and 1 Medic (2 Capacity, heals biological allies).',
+        getUiTarget: (w, ui) => {
+          const rax = findTeamBuilding(w, 0, 'barracks');
+          const marinesTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'marine') + countQueuedUnits(rax, 'marine');
+          const medicsTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'medic') + countQueuedUnits(rax, 'medic');
+          if (marinesTotal < 2) {
+            return this._guideBuildingTrain(w, ui, 'barracks', 'marine', 'TRAIN MARINE', 'military');
+          }
+          if (medicsTotal < 1) {
+            return this._guideBuildingTrain(w, ui, 'barracks', 'medic', 'TRAIN MEDIC', 'military');
+          }
+          return null;
+        },
         getBeacon: (w) => {
           const rax = findTeamBuilding(w, 0, 'barracks');
           return rax ? { x: rax.x, y: rax.y, label: 'Tap Barracks' } : null;
@@ -404,15 +500,16 @@ export class TutorialController {
       },
       {
         id: 'expand_supply',
-        title: 'Expand Supply to 30+',
+        title: 'Expand Capacity to 30+',
         instruction:
-          'Heavy units need high Troop Capacity! Build another Supply Depot so your Supply cap reaches at least 30.',
+          'Heavy units need high Troop Capacity! Build another Capacity Depot so your Capacity reaches at least 30.',
         onEnter: (w) => {
           if (w?.teams?.[0]) {
             w.teams[0].minerals = Math.max(w.teams[0].minerals, 120);
           }
         },
-        getBeacon: (w) => this._beaconNearHq(w, 'depot', 90, -70, 'Reach 30+ Supply'),
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'depot'),
+        getBeacon: (w) => this._beaconNearHq(w, 'depot', 90, -70, 'Reach 30+ Capacity'),
         isDone: (w) => (w?.teams?.[0]?.supplyCap || 0) >= 30,
       },
       {
@@ -426,6 +523,7 @@ export class TutorialController {
             w.teams[0].gas = Math.max(w.teams[0].gas, 100);
           }
         },
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'techlab', 'science'),
         getBeacon: (w) => this._beaconNearHq(w, 'techlab', 60, -80, 'Build Tech Lab'),
         isDone: (w) => Boolean(findTeamBuilding(w, 0, 'techlab')),
       },
@@ -440,6 +538,7 @@ export class TutorialController {
             w.teams[0].gas = Math.max(w.teams[0].gas, 150);
           }
         },
+        getUiTarget: (w, ui) => this._guideBuildingResearch(w, ui, 'techlab'),
         getBeacon: (w) => {
           const lab = findTeamBuilding(w, 0, 'techlab');
           return lab
@@ -452,12 +551,20 @@ export class TutorialController {
         id: 'build_factory_tank',
         title: 'Build Factory & Siege Tank',
         instruction:
-          'Open Military filter -> build a Factory -> tap it to train a heavy Siege Tank (4 Supply, massive ground splash)!',
+          'Open Military filter -> build a Factory -> tap it to train a heavy Siege Tank (4 Capacity, massive ground splash)!',
         onEnter: (w) => {
           if (w?.teams?.[0]) {
             w.teams[0].minerals = Math.max(w.teams[0].minerals, 360);
             w.teams[0].gas = Math.max(w.teams[0].gas, 220);
           }
+        },
+        getUiTarget: (w, ui) => {
+          const fac = findTeamBuilding(w, 0, 'factory');
+          const tanksTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'tank') + countQueuedUnits(fac, 'tank');
+          return tanksTotal < 1
+            ? this._guideBuildingTrain(w, ui, 'factory', 'tank', 'TRAIN TANK', 'military')
+            : null;
         },
         getBeacon: (w) => {
           const fac = findTeamBuilding(w, 0, 'factory');
@@ -478,6 +585,7 @@ export class TutorialController {
         title: 'Capture Central Watchtower',
         instruction:
           'Open ARMY below! Use All, Half, or Scout to split forces, then march onto the Watchtower ring to clear Fog & gain Energy.',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) =>
           w.watchtower ? { x: w.watchtower.x, y: w.watchtower.y, label: 'Capture Ring' } : null,
         isDone: (w) => w?.watchtower?.ownerTeam === 0,
@@ -497,6 +605,8 @@ export class TutorialController {
             }
           }
         },
+        getUiTarget: (_w, ui) =>
+          !ui?.targetingAbility ? { selector: '#btn-power-0', label: 'TAP POWER' } : null,
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
           return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Scan or M.U.L.E.' } : null;
@@ -516,6 +626,15 @@ export class TutorialController {
             spawnUnitsNearHq(w, 0, 'tank', 1);
           }
         },
+        getUiTarget: (_w, ui) => {
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OPEN ARMY' };
+          }
+          if (!ui?.hasSelectedArmy) {
+            return { selector: '[data-troop-type="__all__"]', label: 'ALL ARMY' };
+          }
+          return { selector: '#btn-unit-ability:not(.hidden)', label: 'TAP SKILL' };
+        },
         getBeacon: (w) => {
           const army = (w?.entities || []).filter(
             (e) => e.team === 0 && e.kind === ENTITY_KINDS.UNIT && !e.isDead && !e.isWorker
@@ -532,7 +651,7 @@ export class TutorialController {
               e.team === 0 &&
               e.kind === ENTITY_KINDS.UNIT &&
               !e.isDead &&
-              (Boolean(e.siegeMode) || (e.stimTimer || 0) > 0)
+              (Boolean(e.isSieged) || (e.stimTimer || 0) > 0)
           ),
       },
       {
@@ -543,6 +662,7 @@ export class TutorialController {
         onEnter: (w) => {
           this._patrolIds = typeof w.spawnTutorialPatrol === 'function' ? w.spawnTutorialPatrol() : [];
         },
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
           const alive = (w.entities || []).filter(
             (e) => this._patrolIds.includes(e.id) && !e.isDead && e.hp > 0
@@ -565,6 +685,7 @@ export class TutorialController {
         title: 'Destroy Enemy HQ to Win!',
         instruction:
           'Destroy Enemy HQ for instant Victory! Standard matches add 2X Overtime at 3:30 and decide ties at 4:30 by total Structure HP.',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
           return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Destroy Enemy HQ' } : null;
@@ -581,6 +702,7 @@ export class TutorialController {
         title: 'Spread Purple Bio-Creep',
         instruction:
           'Swarm buildings project purple Bio-Creep (110px): granting Swarm units +22% speed and +4 HP/s regen! Build a Bio-Pod.',
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'biopod'),
         getBeacon: (w) => this._beaconNearHq(w, 'biopod', 86, -54, 'Build Bio-Pod'),
         isDone: (w) => Boolean(findTeamBuilding(w, 0, 'biopod')),
       },
@@ -593,6 +715,15 @@ export class TutorialController {
           if (w?.teams?.[0]) {
             w.teams[0].minerals = Math.max(w.teams[0].minerals, 300);
           }
+        },
+        getUiTarget: (w, ui) => {
+          const pool = findTeamBuilding(w, 0, 'pool');
+          const buglingsTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'bugling') +
+            countQueuedUnits(pool, 'bugling') * 2;
+          return buglingsTotal < 4
+            ? this._guideBuildingTrain(w, ui, 'pool', 'bugling', 'HATCH x2', 'military')
+            : null;
         },
         getBeacon: (w) => {
           const pool = findTeamBuilding(w, 0, 'pool');
@@ -614,6 +745,14 @@ export class TutorialController {
             w.teams[0].gas = Math.max(w.teams[0].gas, 120);
           }
         },
+        getUiTarget: (w, ui) => {
+          const warren = findTeamBuilding(w, 0, 'warren');
+          const roachesTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'roach') + countQueuedUnits(warren, 'roach');
+          return roachesTotal < 1
+            ? this._guideBuildingTrain(w, ui, 'warren', 'roach', 'BREED ROACH', 'military')
+            : null;
+        },
         getBeacon: (w) => {
           const warren = findTeamBuilding(w, 0, 'warren');
           if (warren) {
@@ -634,6 +773,7 @@ export class TutorialController {
             w.teams[0].gas = Math.max(w.teams[0].gas, 160);
           }
         },
+        getUiTarget: (w, ui) => this._guideBuildingResearch(w, ui, 'evo'),
         getBeacon: (w) => {
           const evo = findTeamBuilding(w, 0, 'evo');
           if (evo) {
@@ -659,6 +799,7 @@ export class TutorialController {
             }
           }
         },
+        getUiTarget: () => ({ selector: '#btn-power-1', label: 'TAP FRENZY' }),
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
           return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Cast Swarm Power' } : null;
@@ -681,6 +822,7 @@ export class TutorialController {
           }
           this._patrolIds = typeof w.spawnTutorialPatrol === 'function' ? w.spawnTutorialPatrol() : [];
         },
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
           const alive = (w.entities || []).filter(
             (e) => this._patrolIds.includes(e.id) && !e.isDead && e.hp > 0
@@ -729,7 +871,10 @@ export class TutorialController {
     }
   }
 
-  getState() {
+  getState(uiState = this._lastUiState) {
+    if (uiState !== undefined && uiState !== null) {
+      this._lastUiState = uiState;
+    }
     const step = this.currentStep;
     const total = this.steps.length;
     const nextPartId = getNextTutorialPartId(this.partId);
@@ -749,14 +894,21 @@ export class TutorialController {
       title: this.finished ? `Part ${this.part.number} Mastered!` : step?.title || 'Tutorial',
       instruction: this.finished
         ? nextPartId
-          ? `Great work! Ready for ${getTutorialPart(nextPartId).title}?`
+          ? `Great work! Starting ${getTutorialPart(nextPartId).title} automatically...`
           : 'You completed the entire Starfront Academy! Launch an AI or Online match!'
         : step?.instruction || '',
       beacon: !this.finished && active && step?.getBeacon ? step.getBeacon(this.world) : null,
+      uiTarget:
+        !this.finished && active && step?.getUiTarget
+          ? step.getUiTarget(this.world, this._lastUiState)
+          : null,
     };
   }
 
-  _advanceToNextStep(world) {
+  _advanceToNextStep(world, uiState = this._lastUiState) {
+    if (uiState !== undefined && uiState !== null) {
+      this._lastUiState = uiState;
+    }
     const completedStep = this.currentStep;
     this.stepIndex += 1;
     if (this.stepIndex >= this.steps.length) {
@@ -768,7 +920,7 @@ export class TutorialController {
         partId: this.partId,
         nextPartId: getNextTutorialPartId(this.partId),
         completedTitle: completedStep?.title || this.part.shortTitle,
-        state: this.getState(),
+        state: this.getState(this._lastUiState),
       };
     }
 
@@ -784,13 +936,21 @@ export class TutorialController {
       partId: this.partId,
       nextPartId: getNextTutorialPartId(this.partId),
       completedTitle: completedStep?.title || 'Step',
-      state: this.getState(),
+      state: this.getState(this._lastUiState),
     };
   }
 
-  update(world = this.world) {
+  update(world = this.world, uiState = this._lastUiState) {
+    if (uiState !== undefined && uiState !== null) {
+      this._lastUiState = uiState;
+    }
     if (!world || this.finished) {
-      return { advanced: false, finished: this.finished, partCompleted: false, state: this.getState() };
+      return {
+        advanced: false,
+        finished: this.finished,
+        partCompleted: false,
+        state: this.getState(this._lastUiState),
+      };
     }
 
     const step = this.currentStep;
@@ -802,22 +962,35 @@ export class TutorialController {
         partCompleted: true,
         partId: this.partId,
         nextPartId: getNextTutorialPartId(this.partId),
-        state: this.getState(),
+        state: this.getState(this._lastUiState),
       };
     }
 
     if (step.isDone(world)) {
-      return this._advanceToNextStep(world);
+      return this._advanceToNextStep(world, this._lastUiState);
     }
 
-    return { advanced: false, finished: false, partCompleted: false, state: this.getState() };
+    return {
+      advanced: false,
+      finished: false,
+      partCompleted: false,
+      state: this.getState(this._lastUiState),
+    };
   }
 
-  skipStep(world = this.world) {
-    if (this.finished || this.dismissed) {
-      return { advanced: false, finished: this.finished, partCompleted: false, state: this.getState() };
+  skipStep(world = this.world, uiState = this._lastUiState) {
+    if (uiState !== undefined && uiState !== null) {
+      this._lastUiState = uiState;
     }
-    return this._advanceToNextStep(world);
+    if (this.finished || this.dismissed) {
+      return {
+        advanced: false,
+        finished: this.finished,
+        partCompleted: false,
+        state: this.getState(this._lastUiState),
+      };
+    }
+    return this._advanceToNextStep(world, this._lastUiState);
   }
 
   dismiss() {

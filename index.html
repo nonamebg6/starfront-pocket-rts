@@ -113,7 +113,7 @@
                     <span id="tut-done-part1_building" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>Resources &amp; Building</span></div>
-                  <div class="tut-part-desc">Minerals, Gold, Gas, Supply &amp; Barracks</div>
+                  <div class="tut-part-desc">Minerals, Gold, Gas, Capacity &amp; Barracks</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part2_army">
                   <div class="tut-part-top">
@@ -121,7 +121,7 @@
                     <span id="tut-done-part2_army" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="cat_science" data-ico-class="ico-sm"></span><span>Army &amp; Upgrades</span></div>
-                  <div class="tut-part-desc">Troop Roles, Supply 30+, Tech Lab &amp; Tanks</div>
+                  <div class="tut-part-desc">Troop Roles, Capacity 30+, Tech Lab &amp; Tanks</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part3_battling">
                   <div class="tut-part-top">
@@ -187,7 +187,7 @@
             <span class="res-ico" data-ico="gas" data-ico-class="ico-sm"></span>
             <span id="hud-gas" class="res-val">0</span>
           </button>
-          <button id="hud-supply-pill" class="res-pill" type="button" data-hud-info="supply" title="Supply Used / Cap">
+          <button id="hud-supply-pill" class="res-pill" type="button" data-hud-info="supply" title="Capacity Used / Max">
             <span class="res-ico" data-ico="supply" data-ico-class="ico-sm"></span>
             <span id="hud-supply" class="res-val">5/12</span>
           </button>
@@ -229,12 +229,12 @@
         <div class="tut-main">
           <div class="tut-top">
             <span id="tutorial-step-badge" class="tut-badge">STEP 1/9</span>
-            <span id="tutorial-title" class="tut-title">Build Supply</span>
+            <span id="tutorial-title" class="tut-title">Build Capacity</span>
             <div class="tut-progress-track">
               <div id="tutorial-progress-fill" class="tut-progress-fill" style="width:11%"></div>
             </div>
           </div>
-          <div id="tutorial-text" class="tut-text">Tap or drag a Supply building onto open grass near your base.</div>
+          <div id="tutorial-text" class="tut-text">Tap or drag a Capacity building onto open grass near your base.</div>
         </div>
         <div class="tut-actions">
           <button id="btn-tutorial-next" class="tut-btn tut-next hidden" type="button" title="Continue to Next Part"><span>Next Part</span><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span></button>
@@ -368,6 +368,15 @@
           <button id="btn-rematch" class="chunky-btn btn-yellow" type="button"><span class="ico-slot" data-ico="rematch" data-ico-class="ico-sm"></span><span>REMATCH</span></button>
           <button id="btn-back-lobby" class="chunky-btn btn-cyan" type="button"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>LOBBY</span></button>
         </div>
+      </div>
+    </div>
+
+    <!-- Floating UI Tutorial Click Indicator -->
+    <div id="tutorial-pointer" class="tutorial-pointer hidden" aria-hidden="true">
+      <div id="tutorial-pointer-ring" class="tut-ptr-ring"></div>
+      <div id="tutorial-pointer-tag" class="tut-ptr-tag above">
+        <span class="tut-ptr-arrow"></span>
+        <span id="tutorial-pointer-label" class="tut-ptr-label">TAP HERE</span>
       </div>
     </div>
   </div>

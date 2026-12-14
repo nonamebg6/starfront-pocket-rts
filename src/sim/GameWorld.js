@@ -331,7 +331,7 @@ export class GameWorld {
       y: clamp(y, 12, WORLD_HEIGHT - 12),
       vx: 0,
       vy: 0,
-      radius: 9,
+      radius: 10.5,
       hp: BALANCE.economy.muleHp,
       maxHp: BALANCE.economy.muleHp,
       armor: 0,
@@ -621,7 +621,7 @@ export class GameWorld {
     const teamState = this.teams[t];
     const pendingSupply = this._getPendingQueuedSupply(t);
     if (teamState.supplyUsed + pendingSupply + uDef.supplyCost > teamState.supplyCap) {
-      return { ok: false, reason: 'Supply cap reached' };
+      return { ok: false, reason: 'Capacity limit reached' };
     }
     if (teamState.minerals < uDef.mineralCost || teamState.gas < uDef.gasCost) {
       return { ok: false, reason: 'Insufficient resources' };
@@ -1319,7 +1319,7 @@ export class GameWorld {
       } else {
         // to_resource
         const d = Math.hypot(res.x - u.x, res.y - u.y);
-        const reach = res.kind === 'gas' ? 34 : 28;
+        const reach = res.kind === 'gas' ? 40 : 28;
         if (d <= reach) {
           u.wantsMove = false;
           u.harvestState = 'mining';
@@ -1755,6 +1755,7 @@ export class GameWorld {
         isConstructed: e.isConstructed,
         buildProgress: e.buildProgress,
         isLowered: e.isLowered,
+        resourceId: e.resourceId ?? null,
         rallyPoint: isFriendly ? { ...e.rallyPoint } : null,
         queue: isFriendly ? e.queue.map((q) => ({ ...q })) : [],
       };

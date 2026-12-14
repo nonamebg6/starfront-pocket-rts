@@ -10,6 +10,7 @@ import { ArenaRenderer } from './render/ArenaRenderer.js';
 import { InputController } from './input/InputController.js';
 import { HUDController } from './ui/HUDController.js';
 import {
+  getNextTutorialPartId,
   getTutorialPart,
   setupTutorialWorld,
   TutorialController,
@@ -94,6 +95,7 @@ class StarfrontApp {
     this._rafId = null;
     this._lastFrameMs = 0;
     this._lastLobbyConfig = null;
+    this._tutAutoNextTimer = null;
 
     this.hud = new HUDController({
       onUiSound: (kind) => {
@@ -125,9 +127,16 @@ class StarfrontApp {
       onTutorialSkip: () => {
         if (!this.tutorial || !this.world) return;
         this.sound.playUi('click');
-        const res = this.tutorial.skipStep(this.world);
+        const res = this.tutorial.skipStep(this.world, this.hud.uiState);
         if (res.partCompleted && res.partId) {
           this.hud.markTutorialPartDone(res.partId);
+          if (res.nextPartId) {
+            this.hud.showToast(
+              `Part ${res.state?.partNumber || 1} Complete! Starting Part ${(res.state?.partNumber || 1) + 1}...`,
+              2000
+            );
+            this._scheduleTutorialAutoAdvance(res.nextPartId);
+          }
         }
         this.hud.updateTutorialBanner(res.state);
         if (!res.state.active) {
@@ -135,23 +144,18 @@ class StarfrontApp {
         }
       },
       onTutorialNextPart: () => {
-        const nextPartId = this.tutorial?.getState()?.nextPartId;
+        const nextPartId = this.tutorial?.getState(this.hud.uiState)?.nextPartId;
         if (nextPartId) {
-          this.sound.playUi('launch');
-          this.hud.lobbyConfig.tutorialPartId = nextPartId;
-          this.hud._syncLobbyUI?.();
-          this.startAiMatch({
-            ...this.hud.lobbyConfig,
-            mode: 'tutorial',
-            tutorialPartId: nextPartId,
-          });
+          this._launchTutorialPart(nextPartId);
         } else {
+          this._clearTutorialAutoAdvance();
           this.sound.playUi('confirm');
           this.returnToLobby();
         }
       },
       onTutorialClose: () => {
         if (!this.tutorial) return;
+        this._clearTutorialAutoAdvance();
         this.sound.playUi('cancel');
         this.hud.updateTutorialBanner(this.tutorial.dismiss());
         this.renderer.resize();
@@ -518,7 +522,38 @@ class StarfrontApp {
     this.hud.setMpRoomState({ visible: false });
   }
 
+  _clearTutorialAutoAdvance() {
+    if (this._tutAutoNextTimer != null) {
+      clearTimeout(this._tutAutoNextTimer);
+      this._tutAutoNextTimer = null;
+    }
+  }
+
+  _launchTutorialPart(partId) {
+    if (!partId) return;
+    this._clearTutorialAutoAdvance();
+    this.sound.playUi('launch');
+    this.hud.lobbyConfig.tutorialPartId = partId;
+    this.hud._syncLobbyUI?.();
+    this.startAiMatch({
+      ...this.hud.lobbyConfig,
+      mode: 'tutorial',
+      tutorialPartId: partId,
+    });
+  }
+
+  _scheduleTutorialAutoAdvance(nextPartId, delayMs = 2000) {
+    this._clearTutorialAutoAdvance();
+    if (!nextPartId) return;
+    this._tutAutoNextTimer = setTimeout(() => {
+      this._tutAutoNextTimer = null;
+      if (!this.tutorial || this.mode !== 'ai') return;
+      this._launchTutorialPart(nextPartId);
+    }, delayMs);
+  }
+
   startAiMatch(cfg) {
+    this._clearTutorialAutoAdvance();
     this._stopLoop();
     const isTesting = cfg.mode === 'test';
     const isTutorial = cfg.mode === 'tutorial';
@@ -561,8 +596,11 @@ class StarfrontApp {
     this.hud.cancelTransientModes();
     this.hud.openConstructMenu();
     this.hud.showGameScreen();
+    this.hud.uiState.tutorialSuppressPostMatch = Boolean(
+      isTutorial && tutPart && getNextTutorialPartId(tutPart.id)
+    );
     if (this.tutorial && tutPart) {
-      this.hud.updateTutorialBanner(this.tutorial.getState());
+      this.hud.updateTutorialBanner(this.tutorial.getState(this.hud.uiState));
       this.hud.showToast(`${tutPart.title} — Follow the gold beacon!`, 2500);
     } else if (isTesting) {
       this.hud.showToast('Testing Mode — Enemy will not attack!', 2600);
@@ -638,6 +676,7 @@ class StarfrontApp {
   }
 
   returnToLobby() {
+    this._clearTutorialAutoAdvance();
     this._stopLoop();
     this.input.detach();
     if (this.mode === 'mp') {
@@ -673,7 +712,15 @@ class StarfrontApp {
             this.sound.playUi('confirm');
             if (tutRes.partCompleted && tutRes.partId) {
               this.hud.markTutorialPartDone(tutRes.partId);
-              this.hud.showToast(`Part ${tutRes.state?.partNumber || 1} Mastered!`, 2400);
+              if (tutRes.nextPartId) {
+                this.hud.showToast(
+                  `Part ${tutRes.state?.partNumber || 1} Complete! Starting Part ${(tutRes.state?.partNumber || 1) + 1}...`,
+                  2000
+                );
+                this._scheduleTutorialAutoAdvance(tutRes.nextPartId);
+              } else {
+                this.hud.showToast('Academy Complete! All 4 Parts Mastered!', 2600);
+              }
             } else {
               this.hud.showToast(`${tutRes.completedTitle} Complete!`, 2000);
             }
@@ -705,6 +752,7 @@ class StarfrontApp {
   }
 
   _stopLoop() {
+    this._clearTutorialAutoAdvance();
     if (this._rafId != null) {
       cancelAnimationFrame(this._rafId);
       this._rafId = null;

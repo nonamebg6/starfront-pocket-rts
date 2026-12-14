@@ -200,6 +200,17 @@ export class InputController {
     return bestId;
   }
 
+  _resolveExtractorResourceId(ent, snapshot) {
+    if (!ent || !ent.isGasExtractor) return null;
+    if (ent.resourceId != null) return ent.resourceId;
+    for (const r of snapshot?.resources || []) {
+      if (r.kind === 'gas' && Math.hypot(r.x - ent.x, r.y - ent.y) <= 28) {
+        return r.id;
+      }
+    }
+    return null;
+  }
+
   _findResourceAt(wx, wy) {
     const snapshot = this._getSnapshot();
     if (!snapshot) return null;
@@ -210,14 +221,15 @@ export class InputController {
     for (const ent of entities) {
       if (ent.team !== viewerTeam) continue;
       if (ent.kind !== ENTITY_KINDS.BUILDING && ent.tileW == null) continue;
-      if (!ent.isGasExtractor || ent.resourceId == null) continue;
+      const resolvedResId = this._resolveExtractorResourceId(ent, snapshot);
+      if (resolvedResId == null) continue;
       const w = (ent.tileW || 2) * TILE_SIZE;
       const h = (ent.tileH || 2) * TILE_SIZE;
       const x0 = ent.tileX != null ? ent.tileX * TILE_SIZE : ent.x - w / 2;
       const y0 = ent.tileY != null ? ent.tileY * TILE_SIZE : ent.y - h / 2;
       if (wx >= x0 - 8 && wx <= x0 + w + 8 && wy >= y0 - 8 && wy <= y0 + h + 8) {
         return {
-          resourceId: ent.resourceId,
+          resourceId: resolvedResId,
           kind: 'gas',
           hasFriendlyExtractor: Boolean(ent.isConstructed),
         };
@@ -246,7 +258,7 @@ export class InputController {
           (ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) &&
           ent.isGasExtractor &&
           ent.isConstructed &&
-          ent.resourceId === bestRes.id
+          this._resolveExtractorResourceId(ent, snapshot) === bestRes.id
       );
     }
 
@@ -261,7 +273,12 @@ export class InputController {
     const snapshot = this._getSnapshot();
     const entities = this._extractEntities(snapshot);
     const building = entities.find((ent) => ent.id === buildingId);
-    if (!building || !building.isGasExtractor || !building.isConstructed || building.resourceId == null) {
+    if (
+      !building ||
+      !building.isGasExtractor ||
+      !building.isConstructed ||
+      this._resolveExtractorResourceId(building, snapshot) == null
+    ) {
       return false;
     }
 

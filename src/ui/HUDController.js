@@ -133,6 +133,7 @@ export class HUDController {
       settingRally: false,
       lassoRect: null,
       tutorialBeacon: null,
+      tutorialSuppressPostMatch: false,
 
       // Base construct filter state
       buildFilter: 'all', // 'all' | 'base' | 'military' | 'science' | 'defense'
@@ -173,6 +174,8 @@ export class HUDController {
     this._armyCardRefs = new Map();
     this._armyAllTargetTypes = [];
     this._lastAbilitySig = '';
+    this._lastTutPointerSel = null;
+    this._lastTutUiTarget = null;
 
     this._el = {};
     this._bindElements();
@@ -285,6 +288,12 @@ export class HUDController {
       postmatchMpNote: id('postmatch-mp-note'),
       btnRematch: id('btn-rematch'),
       btnBackLobby: id('btn-back-lobby'),
+
+      // Tutorial UI Pointer
+      tutorialPointer: id('tutorial-pointer'),
+      tutorialPointerRing: id('tutorial-pointer-ring'),
+      tutorialPointerTag: id('tutorial-pointer-tag'),
+      tutorialPointerLabel: id('tutorial-pointer-label'),
     };
     hydrateStaticIcons(document);
   }
@@ -789,6 +798,8 @@ export class HUDController {
       el.tutorialBanner?.classList.add('hidden');
       el.tutorialBanner?.classList.remove('completed');
       this.uiState.tutorialBeacon = null;
+      this._lastTutUiTarget = null;
+      this._updateTutorialPointer(null);
       return;
     }
 
@@ -797,34 +808,118 @@ export class HUDController {
     el.tutorialBanner?.classList.toggle('completed', isCompleted);
 
     if (el.tutorialStepBadge) {
-      el.tutorialStepBadge.textContent = isCompleted
+      const badgeTxt = isCompleted
         ? `PART ${tutState.partNumber || 1} DONE`
         : `P${tutState.partNumber || 1} · ${tutState.stepIndex + 1}/${tutState.totalSteps}`;
+      if (el.tutorialStepBadge.textContent !== badgeTxt) {
+        el.tutorialStepBadge.textContent = badgeTxt;
+      }
     }
     if (el.tutorialTitle) {
-      el.tutorialTitle.textContent = tutState.title || 'Tutorial';
+      const nextTitle = tutState.title || 'Tutorial';
+      if (el.tutorialTitle.textContent !== nextTitle) {
+        el.tutorialTitle.textContent = nextTitle;
+      }
     }
     if (el.tutorialText) {
-      el.tutorialText.textContent = tutState.instruction || '';
+      const nextInst = tutState.instruction || '';
+      if (el.tutorialText.textContent !== nextInst) {
+        el.tutorialText.textContent = nextInst;
+      }
     }
     if (el.tutorialProgressFill) {
       const pct = isCompleted
         ? 100
         : Math.round(((tutState.stepIndex + 1) / Math.max(1, tutState.totalSteps)) * 100);
-      el.tutorialProgressFill.style.width = `${pct}%`;
+      const nextW = `${pct}%`;
+      if (el.tutorialProgressFill.style.width !== nextW) {
+        el.tutorialProgressFill.style.width = nextW;
+      }
     }
 
     el.btnTutorialSkip?.classList.toggle('hidden', isCompleted);
     if (el.btnTutorialNext) {
       el.btnTutorialNext.classList.toggle('hidden', !isCompleted);
       if (isCompleted) {
-        el.btnTutorialNext.innerHTML = tutState.nextPartId
-          ? `${renderIcon('play', 'ico-sm')}<span>Next Part</span>`
-          : `${renderIcon('trophy', 'ico-sm')}<span>Lobby</span>`;
+        const nextKey = tutState.nextPartId ? 'next' : 'lobby';
+        if (el.btnTutorialNext.dataset.nextKey !== nextKey) {
+          el.btnTutorialNext.dataset.nextKey = nextKey;
+          el.btnTutorialNext.innerHTML = tutState.nextPartId
+            ? `${renderIcon('play', 'ico-sm')}<span>Next Part</span>`
+            : `${renderIcon('trophy', 'ico-sm')}<span>Lobby</span>`;
+        }
       }
     }
 
     this.uiState.tutorialBeacon = isCompleted ? null : tutState.beacon || null;
+    this._lastTutUiTarget = isCompleted ? null : tutState.uiTarget || null;
+    this._updateTutorialPointer(this._lastTutUiTarget);
+  }
+
+  _updateTutorialPointer(uiTarget) {
+    const el = this._el;
+    if (!el.tutorialPointer || !el.tutorialPointerRing || !el.tutorialPointerTag) return;
+
+    const modalOpen =
+      (el.guideModal && !el.guideModal.classList.contains('hidden')) ||
+      (el.postmatchModal && !el.postmatchModal.classList.contains('hidden'));
+
+    if (!uiTarget?.selector || this.uiState.screen !== 'game' || modalOpen) {
+      el.tutorialPointer.classList.add('hidden');
+      this._lastTutPointerSel = null;
+      return;
+    }
+
+    const targetEl = document.querySelector(uiTarget.selector);
+    if (!targetEl) {
+      el.tutorialPointer.classList.add('hidden');
+      return;
+    }
+
+    if (uiTarget.selector !== this._lastTutPointerSel) {
+      this._lastTutPointerSel = uiTarget.selector;
+      try {
+        targetEl.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      } catch {
+        // Ignore older browsers without ScrollIntoViewOptions
+      }
+    }
+
+    const rect = targetEl.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      el.tutorialPointer.classList.add('hidden');
+      return;
+    }
+
+    el.tutorialPointer.classList.remove('hidden');
+
+    const ring = el.tutorialPointerRing;
+    ring.style.left = `${Math.round(rect.left - 3)}px`;
+    ring.style.top = `${Math.round(rect.top - 3)}px`;
+    ring.style.width = `${Math.round(rect.width + 6)}px`;
+    ring.style.height = `${Math.round(rect.height + 6)}px`;
+
+    const tag = el.tutorialPointerTag;
+    const nextLbl = uiTarget.label || 'TAP HERE';
+    if (el.tutorialPointerLabel && el.tutorialPointerLabel.textContent !== nextLbl) {
+      el.tutorialPointerLabel.textContent = nextLbl;
+    }
+
+    const placeBelow = rect.top < window.innerHeight * 0.45;
+    tag.classList.toggle('below', placeBelow);
+    tag.classList.toggle('above', !placeBelow);
+
+    const tagRect = tag.getBoundingClientRect();
+    const tagW = tagRect.width || 84;
+    const tagH = tagRect.height || 22;
+    const rawLeft = rect.left + rect.width * 0.5 - tagW * 0.5;
+    const clampedLeft = Math.max(8, Math.min(window.innerWidth - tagW - 8, rawLeft));
+    const topPos = placeBelow
+      ? Math.min(window.innerHeight - tagH - 6, rect.bottom + 8)
+      : Math.max(6, rect.top - tagH - 8);
+
+    tag.style.left = `${Math.round(clampedLeft)}px`;
+    tag.style.top = `${Math.round(topPos)}px`;
   }
 
   setMuteUI(muted) {
@@ -863,6 +958,8 @@ export class HUDController {
     this._armyCardRefs.clear();
     this._armyAllTargetTypes = [];
     this._lastAbilitySig = '';
+    this._lastTutPointerSel = null;
+    this._lastTutUiTarget = null;
 
     this.uiState.activeTab = 'base';
     this.uiState.baseSubMode = 'construct';
@@ -876,6 +973,7 @@ export class HUDController {
     this.uiState.orderMode = ORDER_TYPES.ATTACK_MOVE;
     this.uiState.selectedUnitIds.clear();
     this.uiState.hasSelectedArmy = false;
+    this.uiState.tutorialSuppressPostMatch = false;
     this._userDeselectedArmy = false;
     this.hideHudInfo();
     this.updateTutorialBanner(null);
@@ -1042,10 +1140,10 @@ export class HUDController {
         };
       case 'supply':
         return {
-          title: `${renderIcon('supply', 'ico-sm')}<span>Supply (Used / Cap)</span>`,
+          title: `${renderIcon('supply', 'ico-sm')}<span>Capacity (Used / Max)</span>`,
           body: isSwarm
-            ? 'Current army size vs max Supply cap. Build Bio-Pods (+10 cap + Bio-Creep) or Hatcheries (+12) to train more units.'
-            : 'Current army size vs max Supply cap. Build Supply Depots (+10 cap, auto-lower for allies) or Command Centers (+12) to train more units.',
+            ? 'Current army size vs max Capacity. Build Bio-Pods (+10 capacity + Bio-Creep) or Hatcheries (+12) to train more units.'
+            : 'Current army size vs max Capacity. Build Capacity Depots (+10 capacity, auto-lower for allies) or Command Centers (+12) to train more units.',
         };
       case 'energy':
         return {
@@ -1244,7 +1342,15 @@ export class HUDController {
 
     this._updateOverlayBars();
 
-    if (snapshot.status === MATCH_STATUS.ENDED && !this._endShown) {
+    if (this._lastTutUiTarget) {
+      this._updateTutorialPointer(this._lastTutUiTarget);
+    }
+
+    if (
+      snapshot.status === MATCH_STATUS.ENDED &&
+      !this._endShown &&
+      !this.uiState.tutorialSuppressPostMatch
+    ) {
       this._endShown = true;
       this.cancelTransientModes();
       this.showPostMatch(snapshot);
@@ -1474,6 +1580,7 @@ export class HUDController {
         card.type = 'button';
         card.className = 'build-card';
         card.dataset.cat = def.category || 'base';
+        card.dataset.buildType = typeId;
         card.title = `${def.name} — ${def.role || ''} (Tap or Drag onto map)`;
 
         card.innerHTML = `
@@ -1706,6 +1813,7 @@ export class HUDController {
           const card = document.createElement('button');
           card.type = 'button';
           card.className = 'train-card';
+          card.dataset.trainUnit = unitId;
           const twinTag = uDef.spawnCount > 1 ? ` ×${uDef.spawnCount}` : '';
           card.innerHTML = `
             <div class="bc-top">
@@ -1724,7 +1832,7 @@ export class HUDController {
             }
             if (card.dataset.hasSupply !== '1') {
               this.callbacks.onUiSound?.('error');
-              this.showToast('Supply Blocked! Build Supply structure!');
+              this.showToast('Capacity Full! Build a Capacity structure!');
               return;
             }
             this.callbacks.onUiSound?.('click');
@@ -1744,6 +1852,7 @@ export class HUDController {
           const card = document.createElement('button');
           card.type = 'button';
           card.className = 'train-card';
+          card.dataset.researchId = upgId;
           card.innerHTML = `
             <div class="bc-top">
               <span class="bc-ico">${renderIcon(upgDef.icon)}</span>
@@ -1950,6 +2059,7 @@ export class HUDController {
       const allCard = document.createElement('button');
       allCard.type = 'button';
       allCard.className = 'troop-card all-card';
+      allCard.dataset.troopType = '__all__';
       allCard.innerHTML = `
         <div class="tc-head">
           <span class="tc-ico">${renderIcon('tab_army')}</span>
@@ -2007,6 +2117,7 @@ export class HUDController {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'troop-card';
+        card.dataset.troopType = typeId;
         card.innerHTML = `
           <div class="tc-head">
             <span class="tc-ico">${renderIcon(uDef?.icon || typeId)}</span>
@@ -2333,7 +2444,7 @@ export class HUDController {
           <ul>
             <li><b>[BASE &amp; BUILD]:</b> Tap or drag buildings straight from cards onto the map! Tap a building on the map to inspect &amp; train units.</li>
             <li><b>[ARMY]:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, choose <b>All / 1 Scout / 50% Split / Squad A/B</b>, then tap the map to command!</li>
-            <li><b>Auto-Gate Depots:</b> Vanguard Supply Depots automatically lower for friendly ground troops and block enemy ground troops!</li>
+            <li><b>Auto-Gate Depots:</b> Vanguard Capacity Depots automatically lower for friendly ground troops and block enemy ground troops!</li>
           </ul>
         </div>
       `;

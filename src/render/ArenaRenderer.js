@@ -1786,6 +1786,9 @@ export class ArenaRenderer {
   _spriteSCV(ctx, u, teamAccent, angle, now, isMule) {
     ctx.save();
     ctx.rotate(angle);
+    if (isMule) {
+      ctx.scale(1.18, 1.18);
+    }
 
     // Claw arms
     ctx.strokeStyle = INK;
@@ -1800,19 +1803,25 @@ export class ArenaRenderer {
     ctx.lineTo(11, 2);
     ctx.stroke();
 
-    // Chunky yellow/gold body
-    ctx.fillStyle = isMule ? '#fde047' : '#facc15';
+    // Chunky yellow SCV vs vibrant orange M.U.L.E. body
+    ctx.fillStyle = isMule ? '#fb923c' : '#facc15';
     drawRoundedRectPath(ctx, -9, -8, 16, 16, 5);
     ctx.fill();
     ctx.stroke();
 
     // Cockpit visor
-    ctx.fillStyle = teamAccent;
+    ctx.fillStyle = isMule ? '#38bdf8' : teamAccent;
     ctx.beginPath();
     ctx.arc(1, 0, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 1.8;
     ctx.stroke();
+    if (isMule) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(2.5, -1.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Oversized glowing crystal/gas if carrying resource
     const carry = u.cargoAmount ?? u.carryAmount ?? u.carryingAmount ?? (u.carryingResource ? 8 : 0);
@@ -1830,9 +1839,9 @@ export class ArenaRenderer {
     }
 
     if (isMule && Math.sin(now * 16) > 0) {
-      ctx.fillStyle = '#f97316';
+      ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(-11, 0, 3, 0, Math.PI * 2);
+      ctx.arc(-11, 0, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
 

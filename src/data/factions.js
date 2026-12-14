@@ -119,9 +119,9 @@ const vanguard = Object.freeze({
     depot: makeBuilding(
       {
         id: 'depot',
-        name: 'Supply Depot',
+        name: 'Capacity Depot',
         icon: 'depot',
-        role: 'Supply & Ally Gate',
+        role: 'Capacity & Ally Gate',
         tileW: 2,
         tileH: 2,
         autoLowersForAllies: true,
@@ -439,7 +439,7 @@ const swarm = Object.freeze({
         id: 'biopod',
         name: 'Bio-Pod',
         icon: 'biopod',
-        role: 'Supply & Creep Node',
+        role: 'Capacity & Creep Node',
         tileW: 2,
         tileH: 2,
       },

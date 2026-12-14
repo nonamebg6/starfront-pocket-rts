@@ -81,7 +81,7 @@ export const ICONS = Object.freeze({
 
   // Commander Powers, Unit Abilities & Tech Upgrades
   scanner_sweep: `<circle cx="12" cy="12" r="8" fill="none" stroke="#38bdf8" stroke-width="2.2"/><circle cx="12" cy="12" r="4" fill="none" stroke="${S}" stroke-width="1.8"/><line x1="12" y1="12" x2="18" y2="6" stroke="#facc15" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="${S}"/>`,
-  mule_drop: `<rect x="6" y="6" width="12" height="12" rx="3" fill="#facc15" stroke="${S}" stroke-width="2"/><circle cx="9.5" cy="11" r="1.5" fill="#0284c7"/><circle cx="14.5" cy="11" r="1.5" fill="#0284c7"/><line x1="9" y1="14.5" x2="15" y2="14.5" stroke="${S}" stroke-width="1.8" stroke-linecap="round"/>`,
+  mule_drop: `<rect x="6" y="6" width="12" height="12" rx="3" fill="#fb923c" stroke="${S}" stroke-width="2"/><circle cx="9.5" cy="11" r="1.5" fill="#bae6fd"/><circle cx="14.5" cy="11" r="1.5" fill="#bae6fd"/><line x1="9" y1="14.5" x2="15" y2="14.5" stroke="${S}" stroke-width="1.8" stroke-linecap="round"/>`,
   watcher_spore: `<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z" fill="#e9d5ff" stroke="${S}" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#84cc16" stroke="${S}" stroke-width="1.8"/><circle cx="12" cy="12" r="1.3" fill="${S}"/>`,
   swarm_frenzy: `<path d="M13 2L6 13h5l-1 9 8-11h-5l0-9z" fill="#c084fc" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
   stimpack: `<line x1="6" y1="18" x2="18" y2="6" stroke="${S}" stroke-width="3" stroke-linecap="round"/><rect x="9" y="8" width="7" height="5" transform="rotate(-45 12 12)" fill="#fb7185" stroke="${S}" stroke-width="1.8"/>`,
