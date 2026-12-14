@@ -14,6 +14,8 @@ import {
   getUpgradeDef,
 } from '../data/factions.js';
 import { MAP_LIST } from '../data/maps.js';
+import { hydrateStaticIcons, renderCostHtml, renderIcon } from './Icons.js';
+import { getTutorialPart, TUTORIAL_PARTS } from './TutorialController.js';
 
 function formatClock(sec) {
   const s = Math.max(0, Math.ceil(sec));
@@ -30,16 +32,95 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+export function getAllArmyTargetTypes(units, faction) {
+  const presentTypes = [];
+  const workerSet = new Set();
+  for (const u of units || []) {
+    if (!presentTypes.includes(u.typeId)) presentTypes.push(u.typeId);
+    if (u.isWorker) workerSet.add(u.typeId);
+  }
+  const unitOrder = faction ? Object.keys(faction.units || {}) : presentTypes;
+  const orderedTypes = unitOrder.filter((t) => presentTypes.includes(t));
+  for (const t of presentTypes) {
+    if (!orderedTypes.includes(t)) orderedTypes.push(t);
+  }
+  const combatTypes = orderedTypes.filter(
+    (t) => !faction?.units?.[t]?.isWorker && !workerSet.has(t)
+  );
+  return combatTypes.length > 0 ? combatTypes : orderedTypes;
+}
+
+export function computeSyncedArmySelection(units, faction, uiState) {
+  const unitList = units || [];
+  const ownedIds = new Set(unitList.map((u) => u.id));
+  const ownedTypes = new Set(unitList.map((u) => u.typeId));
+  const allTargets = getAllArmyTargetTypes(unitList, faction);
+  const subset = uiState.subsetMode || 'all';
+
+  let lassoUnitIds = uiState.lassoUnitIds ? new Set(uiState.lassoUnitIds) : null;
+  if (lassoUnitIds) {
+    for (const id of Array.from(lassoUnitIds)) {
+      if (!ownedIds.has(id)) lassoUnitIds.delete(id);
+    }
+    if (lassoUnitIds.size === 0) {
+      lassoUnitIds = null;
+    }
+  }
+
+  let selectedUnitTypes = new Set(uiState.selectedUnitTypes || []);
+  for (const t of Array.from(selectedUnitTypes)) {
+    if (!ownedTypes.has(t)) selectedUnitTypes.delete(t);
+  }
+
+  if (
+    uiState.allArmyMode &&
+    !lassoUnitIds &&
+    subset !== 'squadA' &&
+    subset !== 'squadB'
+  ) {
+    selectedUnitTypes = new Set(allTargets);
+  }
+
+  let pool;
+  if (subset === 'squadA') {
+    pool = unitList.filter((u) => u.squad === 'A');
+  } else if (subset === 'squadB') {
+    pool = unitList.filter((u) => u.squad === 'B');
+  } else if (lassoUnitIds) {
+    pool = unitList.filter((u) => lassoUnitIds.has(u.id));
+  } else if (selectedUnitTypes.size > 0) {
+    pool = unitList.filter((u) => selectedUnitTypes.has(u.typeId));
+  } else {
+    pool = [];
+  }
+
+  if (pool.length > 0 && subset === 'scout') {
+    pool = [pool[0]];
+  } else if (pool.length > 0 && subset === 'half') {
+    const halfCount = Math.max(1, Math.ceil(pool.length / 2));
+    pool = pool.slice(0, halfCount);
+  }
+
+  return {
+    allTargets,
+    lassoUnitIds,
+    selectedUnitTypes,
+    selectedUnitIds: new Set(pool.map((u) => u.id)),
+    hasSelectedArmy: pool.length > 0,
+  };
+}
+
 export class HUDController {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
 
     this.lobbyConfig = {
-      mode: 'ai', // 'ai' | 'mp'
+      mode: 'ai', // 'ai' | 'mp' | 'tutorial' | 'test'
       playerFaction: 'vanguard',
       aiFaction: 'swarm',
       difficulty: 'veteran',
       mapId: 'twin_bridges',
+      tutorialPartId: 'part1_building',
     };
 
     this.uiState = {
@@ -57,6 +138,7 @@ export class HUDController {
       buildFilter: 'all', // 'all' | 'base' | 'military' | 'science' | 'defense'
 
       // Army tab state
+      allArmyMode: false,
       selectedUnitTypes: new Set(),
       lassoUnitIds: null, // Set<string> | null
       subsetMode: 'all', // 'all' | 'scout' | 'half' | 'squadA' | 'squadB'
@@ -73,6 +155,11 @@ export class HUDController {
     this._endShown = false;
     this._mpWaiting = false;
     this._userDeselectedArmy = false;
+    this._activeHudInfoKey = null;
+    this._hudInfoTimer = null;
+    this._completedTutParts = this._loadCompletedTutParts();
+    this._cardDrag = null;
+    this._suppressCardClickUntil = 0;
     this._guideTab = 'howto';
     this._isInMatchGuide = false;
 
@@ -116,16 +203,19 @@ export class HUDController {
       mpErrorText: id('mp-error-text'),
       playerFactionCards: id('player-faction-cards'),
       aiOptionsWrap: id('ai-options-wrap'),
+      aiOpponentRow: id('ai-opponent-row'),
       aiFactionPills: id('ai-faction-pills'),
       aiDiffRow: id('ai-diff-row'),
       aiDiffPills: id('ai-diff-pills'),
       testModeNote: id('test-mode-note'),
       tutorialModeNote: id('tutorial-mode-note'),
+      tutorialPartList: id('tutorial-part-list'),
       arenaCards: id('arena-cards'),
       btnOpenGuide: id('btn-open-guide'),
       btnLaunchBattle: id('btn-launch-battle'),
 
       // Top HUD
+      topHud: id('top-hud'),
       hudMinerals: id('hud-minerals'),
       hudGas: id('hud-gas'),
       hudSupply: id('hud-supply'),
@@ -136,6 +226,10 @@ export class HUDController {
       hudClock: id('hud-clock'),
       btnHudMute: id('btn-hud-mute'),
       btnHudPause: id('btn-hud-pause'),
+      hudInfoPopover: id('hud-info-popover'),
+      hudInfoTitle: id('hud-info-title'),
+      hudInfoBody: id('hud-info-body'),
+      btnHudInfoClose: id('btn-hud-info-close'),
 
       // Interactive Tutorial Banner
       tutorialBanner: id('tutorial-banner'),
@@ -143,6 +237,7 @@ export class HUDController {
       tutorialTitle: id('tutorial-title'),
       tutorialText: id('tutorial-text'),
       tutorialProgressFill: id('tutorial-progress-fill'),
+      btnTutorialNext: id('btn-tutorial-next'),
       btnTutorialSkip: id('btn-tutorial-skip'),
       btnTutorialClose: id('btn-tutorial-close'),
 
@@ -191,6 +286,7 @@ export class HUDController {
       btnRematch: id('btn-rematch'),
       btnBackLobby: id('btn-back-lobby'),
     };
+    hydrateStaticIcons(document);
   }
 
   _bindEvents() {
@@ -312,6 +408,18 @@ export class HUDController {
         this.callbacks.onMpQuickMatch?.({ ...this.lobbyConfig });
       }
     });
+    el.tutorialPartList?.querySelectorAll('[data-tut-part]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        const partId = btn.dataset.tutPart;
+        if (partId) {
+          this.lobbyConfig.tutorialPartId = partId;
+          this._syncLobbyUI();
+        }
+      });
+    });
+
+    el.btnTutorialNext?.addEventListener('click', () => this.callbacks.onTutorialNextPart?.());
     el.btnTutorialSkip?.addEventListener('click', () => this.callbacks.onTutorialSkip?.());
     el.btnTutorialClose?.addEventListener('click', () => this.callbacks.onTutorialClose?.());
     el.btnOpenGuide?.addEventListener('click', () => {
@@ -320,6 +428,18 @@ export class HUDController {
     });
 
     // In-match Top HUD
+    el.topHud?.querySelectorAll('[data-hud-info]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        this.toggleHudInfo(btn.dataset.hudInfo);
+      });
+    });
+    el.btnHudInfoClose?.addEventListener('click', () => this.hideHudInfo());
+    document.getElementById('battle-canvas')?.addEventListener(
+      'pointerdown',
+      () => this.hideHudInfo(),
+      { passive: true }
+    );
     el.btnPower0?.addEventListener('click', () => this._onCommanderPowerClick(0));
     el.btnPower1?.addEventListener('click', () => this._onCommanderPowerClick(1));
     el.btnHudPause?.addEventListener('click', () => {
@@ -385,6 +505,76 @@ export class HUDController {
       { passive: false }
     );
 
+    // Drag-and-drop building placement from Construct cards onto battlefield
+    const onCardDragMove = (e) => {
+      const d = this._cardDrag;
+      if (!d || (e.pointerId ?? 1) !== d.pointerId) return;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      const deckRect = document.getElementById('command-deck')?.getBoundingClientRect?.();
+
+      if (!d.dragging) {
+        if (
+          Math.abs(dx) > 12 &&
+          Math.abs(dx) > Math.abs(dy) * 1.15 &&
+          (!deckRect || e.clientY >= deckRect.top)
+        ) {
+          this._cardDrag = null;
+          return;
+        }
+        const pulledUp = dy < -12 && Math.abs(dy) >= Math.abs(dx) * 0.85;
+        const leftDeck = Boolean(deckRect && e.clientY < deckRect.top);
+        if (!pulledUp && !leftDeck) return;
+
+        if (d.card.dataset.canAfford !== '1') {
+          this.callbacks.onUiSound?.('error');
+          this.showToastHtml(
+            `Need ${renderCostHtml(d.def.mineralCost, d.def.gasCost || 0)}`
+          );
+          this._cardDrag = null;
+          return;
+        }
+        d.dragging = true;
+        d.card.classList.add('dragging');
+        this.callbacks.onUiSound?.('click');
+        this.armPlacement(d.typeId);
+      }
+
+      if (d.dragging) {
+        e.preventDefault?.();
+        this.callbacks.onDragPlaceMove?.(e.clientX, e.clientY, d.pointerType);
+      }
+    };
+
+    const onCardDragEnd = (e, isCancel = false) => {
+      const d = this._cardDrag;
+      if (!d || (e.pointerId ?? 1) !== d.pointerId) return;
+      d.card?.classList.remove('dragging');
+      if (d.dragging) {
+        this._suppressCardClickUntil =
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 260;
+        const canvasRect = document.getElementById('battle-canvas')?.getBoundingClientRect?.();
+        const overCanvas =
+          !isCancel &&
+          canvasRect &&
+          e.clientX >= canvasRect.left &&
+          e.clientX <= canvasRect.right &&
+          e.clientY >= canvasRect.top &&
+          e.clientY <= canvasRect.bottom;
+        if (overCanvas) {
+          this.callbacks.onDragPlaceDrop?.(e.clientX, e.clientY, d.pointerType);
+        } else {
+          if (!isCancel) this.callbacks.onUiSound?.('cancel');
+          this.cancelTransientModes();
+        }
+      }
+      this._cardDrag = null;
+    };
+
+    window.addEventListener('pointermove', onCardDragMove, { passive: false });
+    window.addEventListener('pointerup', (e) => onCardDragEnd(e, false));
+    window.addEventListener('pointercancel', (e) => onCardDragEnd(e, true));
+
     // Army Row 1: Subsets, Orders, Bind, Unit Ability & Big Deselect
     el.btnArmyDeselect?.addEventListener('click', () => this.deselectArmy());
 
@@ -392,13 +582,34 @@ export class HUDController {
       btn.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
         this._userDeselectedArmy = false;
+        const prevSubset = this.uiState.subsetMode;
         const nextSubset = btn.dataset.subset;
-        this.uiState.subsetMode = nextSubset;
-        if (nextSubset === 'squadA' || nextSubset === 'squadB') {
+        if (nextSubset === 'all') {
+          const hadLassoOrSquad =
+            Boolean(this.uiState.lassoUnitIds) ||
+            prevSubset === 'squadA' ||
+            prevSubset === 'squadB';
+          this.uiState.subsetMode = 'all';
           this.uiState.lassoUnitIds = null;
+          if (this.uiState.selectedUnitTypes.size === 0 || hadLassoOrSquad) {
+            this._selectDefaultArmyTypes();
+          }
+        } else if (nextSubset === 'scout' || nextSubset === 'half') {
+          if (this.uiState.selectedUnitTypes.size === 0 && !this.uiState.lassoUnitIds) {
+            this._selectDefaultArmyTypes();
+          }
+          this.uiState.subsetMode = nextSubset;
+        } else {
+          this.uiState.subsetMode = nextSubset;
+          this.uiState.lassoUnitIds = null;
+          this.uiState.allArmyMode = false;
         }
         this._syncArmySelectionState();
         this._syncArmyRow1Buttons();
+        this._lastArmyCardsSig = '';
+        if (this._latestSnapshot) {
+          this._updateArmyPanel(this._latestSnapshot);
+        }
         this._updateOverlayBars();
       });
     });
@@ -489,9 +700,12 @@ export class HUDController {
     el.btnModeTest?.classList.toggle('active', isTest);
     el.mpPanel?.classList.toggle('hidden', !isMp);
     el.aiOptionsWrap?.classList.toggle('hidden', isMp);
+    el.aiOpponentRow?.classList.toggle('hidden', isTut);
     el.aiDiffRow?.classList.toggle('hidden', isTest || isTut);
     el.testModeNote?.classList.toggle('hidden', !isTest);
     el.tutorialModeNote?.classList.toggle('hidden', !isTut);
+
+    this._syncTutorialPartCards();
 
     el.playerFactionCards?.querySelectorAll('[data-faction]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.faction === this.lobbyConfig.playerFaction);
@@ -508,35 +722,84 @@ export class HUDController {
 
     if (el.btnLaunchBattle) {
       if (isTut) {
+        const activePart = getTutorialPart(this.lobbyConfig.tutorialPartId);
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.textContent = '🎓 START TUTORIAL!';
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_tutorial', 'ico-md')}<span>START PART ${activePart.number}!</span>`;
       } else if (isTest) {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.textContent = '🧪 LAUNCH TESTING!';
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_test', 'ico-md')}<span>LAUNCH TESTING!</span>`;
       } else if (!isMp) {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.textContent = '🚀 LAUNCH BATTLE!';
+        el.btnLaunchBattle.innerHTML = `${renderIcon('play', 'ico-md')}<span>LAUNCH BATTLE!</span>`;
       } else if (this._mpWaiting) {
         el.btnLaunchBattle.disabled = true;
-        el.btnLaunchBattle.textContent = '⏳ WAITING FOR OPPONENT...';
+        el.btnLaunchBattle.innerHTML = `${renderIcon('hourglass', 'ico-md')}<span>WAITING FOR OPPONENT...</span>`;
       } else {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.textContent = '⚡ QUICK MATCH!';
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_mp', 'ico-md')}<span>QUICK MATCH!</span>`;
+      }
+    }
+  }
+
+  _loadCompletedTutParts() {
+    try {
+      const raw = window.localStorage?.getItem('starfront_tutorial_done_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  _saveCompletedTutParts() {
+    try {
+      window.localStorage?.setItem(
+        'starfront_tutorial_done_v1',
+        JSON.stringify(Array.from(this._completedTutParts))
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  markTutorialPartDone(partId) {
+    if (!partId) return;
+    this._completedTutParts.add(partId);
+    this._saveCompletedTutParts();
+    this._syncTutorialPartCards();
+  }
+
+  _syncTutorialPartCards() {
+    const el = this._el;
+    el.tutorialPartList?.querySelectorAll('[data-tut-part]').forEach((btn) => {
+      const id = btn.dataset.tutPart;
+      btn.classList.toggle('active', id === this.lobbyConfig.tutorialPartId);
+    });
+    for (const part of TUTORIAL_PARTS) {
+      const badge = document.getElementById(`tut-done-${part.id}`);
+      if (badge) {
+        badge.classList.toggle('hidden', !this._completedTutParts.has(part.id));
       }
     }
   }
 
   updateTutorialBanner(tutState) {
     const el = this._el;
-    if (!tutState || !tutState.active || tutState.dismissed || tutState.finished) {
+    if (!tutState || !tutState.active || tutState.dismissed) {
       el.tutorialBanner?.classList.add('hidden');
+      el.tutorialBanner?.classList.remove('completed');
       this.uiState.tutorialBeacon = null;
       return;
     }
 
     el.tutorialBanner?.classList.remove('hidden');
+    const isCompleted = Boolean(tutState.finished);
+    el.tutorialBanner?.classList.toggle('completed', isCompleted);
+
     if (el.tutorialStepBadge) {
-      el.tutorialStepBadge.textContent = `STEP ${tutState.stepIndex + 1}/${tutState.totalSteps}`;
+      el.tutorialStepBadge.textContent = isCompleted
+        ? `PART ${tutState.partNumber || 1} DONE`
+        : `P${tutState.partNumber || 1} · ${tutState.stepIndex + 1}/${tutState.totalSteps}`;
     }
     if (el.tutorialTitle) {
       el.tutorialTitle.textContent = tutState.title || 'Tutorial';
@@ -545,22 +808,38 @@ export class HUDController {
       el.tutorialText.textContent = tutState.instruction || '';
     }
     if (el.tutorialProgressFill) {
-      const pct = Math.round(((tutState.stepIndex + 1) / Math.max(1, tutState.totalSteps)) * 100);
+      const pct = isCompleted
+        ? 100
+        : Math.round(((tutState.stepIndex + 1) / Math.max(1, tutState.totalSteps)) * 100);
       el.tutorialProgressFill.style.width = `${pct}%`;
     }
-    this.uiState.tutorialBeacon = tutState.beacon || null;
+
+    el.btnTutorialSkip?.classList.toggle('hidden', isCompleted);
+    if (el.btnTutorialNext) {
+      el.btnTutorialNext.classList.toggle('hidden', !isCompleted);
+      if (isCompleted) {
+        el.btnTutorialNext.innerHTML = tutState.nextPartId
+          ? `${renderIcon('play', 'ico-sm')}<span>Next Part</span>`
+          : `${renderIcon('trophy', 'ico-sm')}<span>Lobby</span>`;
+      }
+    }
+
+    this.uiState.tutorialBeacon = isCompleted ? null : tutState.beacon || null;
   }
 
   setMuteUI(muted) {
-    const icon = muted ? '🔇' : '🔊';
-    if (this._el.btnLobbySound) this._el.btnLobbySound.textContent = icon;
-    if (this._el.btnHudMute) this._el.btnHudMute.textContent = icon;
-    if (this._el.btnPauseMute) this._el.btnPauseMute.textContent = `${icon} Sound`;
+    const iconHtml = renderIcon(muted ? 'sound_off' : 'sound_on');
+    if (this._el.btnLobbySound) this._el.btnLobbySound.innerHTML = iconHtml;
+    if (this._el.btnHudMute) this._el.btnHudMute.innerHTML = iconHtml;
+    if (this._el.btnPauseMute) {
+      this._el.btnPauseMute.innerHTML = `${renderIcon(muted ? 'sound_off' : 'sound_on', 'ico-sm')}<span>Sound</span>`;
+    }
   }
 
   showLobbyScreen() {
     this.uiState.screen = 'lobby';
     this._endShown = false;
+    this.hideHudInfo();
     this.updateTutorialBanner(null);
     this.cancelTransientModes();
     this.hidePostMatch();
@@ -590,6 +869,7 @@ export class HUDController {
     this.uiState.buildFilter = 'all';
     this._syncBuildFilterButtons();
     this.uiState.selectedBuildingId = null;
+    this.uiState.allArmyMode = false;
     this.uiState.selectedUnitTypes.clear();
     this.uiState.lassoUnitIds = null;
     this.uiState.subsetMode = 'all';
@@ -597,6 +877,7 @@ export class HUDController {
     this.uiState.selectedUnitIds.clear();
     this.uiState.hasSelectedArmy = false;
     this._userDeselectedArmy = false;
+    this.hideHudInfo();
     this.updateTutorialBanner(null);
     this.cancelTransientModes();
     this.hidePostMatch();
@@ -699,6 +980,7 @@ export class HUDController {
     }
     this.callbacks.onUiSound?.('cancel');
     this._userDeselectedArmy = true;
+    this.uiState.allArmyMode = false;
     this.uiState.selectedUnitTypes.clear();
     this.uiState.lassoUnitIds = null;
     this.uiState.selectedUnitIds = new Set();
@@ -724,15 +1006,12 @@ export class HUDController {
     if (!snap) return;
     const viewerTeam = snap.viewerTeam === 1 ? 1 : 0;
     const units = this._getFriendlyUnits(snap, viewerTeam);
-    const combatTypes = new Set();
-    for (const u of units) {
-      if (!u.isWorker) combatTypes.add(u.typeId);
-    }
-    if (combatTypes.size > 0) {
-      this.uiState.selectedUnitTypes = combatTypes;
-    } else if (units.length > 0) {
-      this.uiState.selectedUnitTypes = new Set(units.map((u) => u.typeId));
-    }
+    const faction = getFaction(snap.factionId || 'vanguard');
+    const targets = getAllArmyTargetTypes(units, faction);
+    this.uiState.allArmyMode = true;
+    this.uiState.subsetMode = 'all';
+    this.uiState.lassoUnitIds = null;
+    this.uiState.selectedUnitTypes = new Set(targets);
   }
 
   cancelTransientModes() {
@@ -740,8 +1019,94 @@ export class HUDController {
     this.uiState.targetingAbility = null;
     this.uiState.settingRally = false;
     this.uiState.lassoRect = null;
+    this.hideHudInfo();
     this._lastBaseSig = '';
     this._updateOverlayBars();
+  }
+
+  _getHudInfoContent(key) {
+    const factionId = this._latestSnapshot?.factionId || this.lobbyConfig.playerFaction || 'vanguard';
+    const isSwarm = factionId === 'swarm';
+    switch (key) {
+      case 'minerals':
+        return {
+          title: `${renderIcon('minerals', 'ico-sm')}<span>Minerals (Crystals)</span>`,
+          body: 'Primary resource mined by Workers from blue crystals (and rich Gold crystals on the map flanks). Spent on buildings, units, and upgrades.',
+        };
+      case 'gas':
+        return {
+          title: `${renderIcon('gas', 'ico-sm')}<span>Gas</span>`,
+          body: isSwarm
+            ? 'Advanced tech resource harvested by building an Extractor on a green Gas Geyser (auto-assigns 2 Drones).'
+            : 'Advanced tech resource harvested by building a Refinery on a green Gas Geyser (auto-assigns 2 SCVs).',
+        };
+      case 'supply':
+        return {
+          title: `${renderIcon('supply', 'ico-sm')}<span>Supply (Used / Cap)</span>`,
+          body: isSwarm
+            ? 'Current army size vs max Supply cap. Build Bio-Pods (+10 cap + Bio-Creep) or Hatcheries (+12) to train more units.'
+            : 'Current army size vs max Supply cap. Build Supply Depots (+10 cap, auto-lower for allies) or Command Centers (+12) to train more units.',
+        };
+      case 'energy':
+        return {
+          title: `${renderIcon('energy', 'ico-sm')}<span>Commander Energy</span>`,
+          body: 'Regenerates automatically (+2.5/s, +5/s in Overtime, plus bonus Energy while holding the central Watchtower). Spent on Commander Powers.',
+        };
+      case 'clock':
+        return {
+          title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock</span>`,
+          body: '3:30 Regulation → 1:00 Overtime (2× mining & energy, Sudden Death) → 4:30 Tiebreaker (main bases drain HP). Tutorial & Testing modes have no timer limit.',
+        };
+      default:
+        return null;
+    }
+  }
+
+  _syncHudInfoHighlight() {
+    const el = this._el;
+    el.topHud?.querySelectorAll('[data-hud-info]').forEach((btn) => {
+      btn.classList.toggle('hud-info-active', btn.dataset.hudInfo === this._activeHudInfoKey);
+    });
+    el.btnPower0?.classList.toggle('hud-info-active', this._activeHudInfoKey === 'power_0');
+    el.btnPower1?.classList.toggle('hud-info-active', this._activeHudInfoKey === 'power_1');
+  }
+
+  toggleHudInfo(key) {
+    if (!key) return;
+    if (this._activeHudInfoKey === key && !this._el.hudInfoPopover?.classList.contains('hidden')) {
+      this.hideHudInfo();
+      return;
+    }
+    const info = this._getHudInfoContent(key);
+    if (info) {
+      this.showHudInfo(key, info.title, info.body);
+    }
+  }
+
+  showHudInfo(key, titleHtml, body, durationMs = 6000) {
+    const el = this._el;
+    if (!el.hudInfoPopover) return;
+    this._activeHudInfoKey = key;
+    this.callbacks.onHudInfoOpened?.(key);
+    if (el.hudInfoTitle) el.hudInfoTitle.innerHTML = titleHtml;
+    if (el.hudInfoBody) el.hudInfoBody.textContent = body;
+    el.hudInfoPopover.classList.remove('hidden');
+    this._syncHudInfoHighlight();
+
+    if (this._hudInfoTimer) clearTimeout(this._hudInfoTimer);
+    if (durationMs > 0) {
+      this._hudInfoTimer = setTimeout(() => this.hideHudInfo(), durationMs);
+    }
+  }
+
+  hideHudInfo() {
+    if (this._hudInfoTimer) {
+      clearTimeout(this._hudInfoTimer);
+      this._hudInfoTimer = null;
+    }
+    this._activeHudInfoKey = null;
+    this._el.hudInfoPopover?.classList.add('hidden');
+    this._syncHudInfoHighlight();
   }
 
   setOrderMode(order) {
@@ -813,11 +1178,10 @@ export class HUDController {
       return;
     }
     this._userDeselectedArmy = false;
+    this.uiState.allArmyMode = false;
     this.uiState.lassoUnitIds = new Set(unitIds);
     this.uiState.selectedUnitTypes.clear();
-    if (this.uiState.subsetMode === 'squadA' || this.uiState.subsetMode === 'squadB') {
-      this.uiState.subsetMode = 'all';
-    }
+    this.uiState.subsetMode = 'all';
     this.setActiveTab('army', true);
     this._syncArmySelectionState();
     this._syncArmyRow1Buttons();
@@ -831,6 +1195,17 @@ export class HUDController {
     const toast = this._el.arenaAlertToast;
     if (!toast) return;
     toast.textContent = msg;
+    toast.classList.remove('hidden');
+    if (this._toastTimer) clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, durationMs);
+  }
+
+  showToastHtml(html, durationMs = 2000) {
+    const toast = this._el.arenaAlertToast;
+    if (!toast) return;
+    toast.innerHTML = html;
     toast.classList.remove('hidden');
     if (this._toastTimer) clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => {
@@ -861,6 +1236,7 @@ export class HUDController {
     }
 
     if (this.uiState.activeTab === 'base') {
+      this._syncArmySelectionState();
       this._updateBasePanel(snapshot);
     } else {
       this._updateArmyPanel(snapshot);
@@ -923,13 +1299,15 @@ export class HUDController {
       const isTargeting =
         this.uiState.targetingAbility?.kind === 'command' &&
         this.uiState.targetingAbility?.abilityId === ab.id;
+      const notReady = cd > 0 || energy < ab.energyCost;
       btn.classList.toggle('targeting', isTargeting);
-      btn.disabled = cd > 0 || energy < ab.energyCost || snapshot.status !== MATCH_STATUS.PLAYING;
-      btn.title = `${ab.name} (${ab.energyCost}⚡): ${ab.description}`;
+      btn.classList.toggle('not-ready', notReady);
+      btn.disabled = snapshot.status !== MATCH_STATUS.PLAYING;
+      btn.title = `${ab.name} (${ab.energyCost}E): ${ab.description}`;
       const icoEl = btn.querySelector('.pwr-ico');
       const costEl = btn.querySelector('.pwr-cost');
-      if (icoEl) icoEl.textContent = ab.icon;
-      if (costEl) costEl.textContent = cd > 0 ? `${cd}s` : `${ab.energyCost}⚡`;
+      if (icoEl) icoEl.innerHTML = renderIcon(ab.icon);
+      if (costEl) costEl.textContent = cd > 0 ? `${cd}s` : `${ab.energyCost}E`;
     });
   }
 
@@ -940,7 +1318,28 @@ export class HUDController {
     const ab = faction ? Object.values(faction.commandAbilities || {})[idx] : null;
     if (!ab) return;
 
+    const ts = snap.teamState || {};
+    const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
+    const energy = Math.floor(ts.energy ?? 0);
+    const key = `power_${idx}`;
+    const powerTitle = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)} (${ab.energyCost} Energy)</span>`;
+
+    if (cd > 0 || energy < ab.energyCost) {
+      if (this._activeHudInfoKey === key && !this._el.hudInfoPopover?.classList.contains('hidden')) {
+        this.hideHudInfo();
+        return;
+      }
+      const statusNote =
+        cd > 0
+          ? `On cooldown (${cd}s left).`
+          : `Need ${Math.max(1, ab.energyCost - energy)} more Energy.`;
+      this.callbacks.onUiSound?.('click');
+      this.showHudInfo(key, powerTitle, `${statusNote} ${ab.description}`);
+      return;
+    }
+
     if (ab.targetType === 'instant') {
+      this.hideHudInfo();
       this.callbacks.onUiSound?.('click');
       this.callbacks.onSendCommand?.({
         type: 'command_ability',
@@ -955,6 +1354,7 @@ export class HUDController {
     ) {
       this.callbacks.onUiSound?.('cancel');
       this.uiState.targetingAbility = null;
+      this.hideHudInfo();
       this._updateOverlayBars();
       return;
     }
@@ -970,6 +1370,7 @@ export class HUDController {
       x: null,
       y: null,
     };
+    this.showHudInfo(key, powerTitle, `${ab.description} Tap the map to cast!`);
     this._updateOverlayBars();
   }
 
@@ -1073,31 +1474,47 @@ export class HUDController {
         card.type = 'button';
         card.className = 'build-card';
         card.dataset.cat = def.category || 'base';
-        card.title = `${def.name} — ${def.role || ''}`;
+        card.title = `${def.name} — ${def.role || ''} (Tap or Drag onto map)`;
 
-        const gasStr = def.gasCost > 0 ? ` 🧪${def.gasCost}` : '';
         card.innerHTML = `
           <div class="bc-top">
-            <span class="bc-ico">${escapeHtml(def.icon)}</span>
+            <span class="bc-ico">${renderIcon(def.icon)}</span>
             <span class="bc-size">${def.tileW}x${def.tileH}</span>
           </div>
           <div class="bc-name">${escapeHtml(def.name)}</div>
           <div class="bc-role">${escapeHtml(def.role || '')}</div>
-          <div class="bc-cost">💎${def.mineralCost}${gasStr}</div>
+          <div class="bc-cost">${renderCostHtml(def.mineralCost, def.gasCost || 0)}</div>
           <div class="bc-req hidden"></div>
         `;
 
         const costEl = card.querySelector('.bc-cost');
         const reqEl = card.querySelector('.bc-req');
 
+        card.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+          if (card.dataset.locked === '1') return;
+          this._cardDrag = {
+            pointerId: e.pointerId ?? 1,
+            pointerType: e.pointerType || 'mouse',
+            typeId,
+            def,
+            card,
+            startX: e.clientX,
+            startY: e.clientY,
+            dragging: false,
+          };
+        });
+
         card.addEventListener('click', () => {
+          const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          if (nowMs < this._suppressCardClickUntil) return;
           if (card.dataset.locked === '1') {
             this.callbacks.onUiSound?.('error');
             return;
           }
           if (card.dataset.canAfford !== '1') {
             this.callbacks.onUiSound?.('error');
-            this.showToast(`Need 💎${def.mineralCost}${def.gasCost ? ` 🧪${def.gasCost}` : ''}`);
+            this.showToastHtml(`Need ${renderCostHtml(def.mineralCost, def.gasCost || 0)}`);
             return;
           }
           this.callbacks.onUiSound?.('click');
@@ -1202,7 +1619,7 @@ export class HUDController {
       info.className = 'inspector-info';
       const nameSpan = document.createElement('span');
       nameSpan.className = 'inspector-name';
-      nameSpan.textContent = `${def.icon} ${def.name}`;
+      nameSpan.innerHTML = `${renderIcon(def.icon, 'ico-sm')}<span>${escapeHtml(def.name)}</span>`;
       const hpEl = document.createElement('span');
       hpEl.className = 'inspector-hp';
       info.appendChild(nameSpan);
@@ -1228,7 +1645,7 @@ export class HUDController {
       const salvageBtn = document.createElement('button');
       salvageBtn.type = 'button';
       salvageBtn.className = 'chunky-btn btn-xs btn-coral';
-      salvageBtn.textContent = '♻️ Salvage';
+      salvageBtn.innerHTML = `${renderIcon('salvage', 'ico-sm')}<span>Salvage</span>`;
       salvageBtn.addEventListener('click', () => {
         if (salvageBtn.dataset.canSalvage !== '1') return;
         this.callbacks.onUiSound?.('salvage');
@@ -1289,21 +1706,20 @@ export class HUDController {
           const card = document.createElement('button');
           card.type = 'button';
           card.className = 'train-card';
-          const gasStr = uDef.gasCost > 0 ? ` 🧪${uDef.gasCost}` : '';
           const twinTag = uDef.spawnCount > 1 ? ` ×${uDef.spawnCount}` : '';
           card.innerHTML = `
             <div class="bc-top">
-              <span class="bc-ico">${escapeHtml(uDef.icon)}</span>
-              <span class="bc-size">🏠${uDef.supplyCost}</span>
+              <span class="bc-ico">${renderIcon(uDef.icon)}</span>
+              <span class="bc-size"><span class="cost-item">${renderIcon('supply', 'ico-sm')}<span>${uDef.supplyCost}</span></span></span>
             </div>
             <div class="bc-name">${escapeHtml(uDef.name)}${twinTag}</div>
-            <div class="bc-cost">💎${uDef.mineralCost}${gasStr}</div>
+            <div class="bc-cost">${renderCostHtml(uDef.mineralCost, uDef.gasCost || 0)}</div>
           `;
           const costEl = card.querySelector('.bc-cost');
           card.addEventListener('click', () => {
             if (card.dataset.canAfford !== '1') {
               this.callbacks.onUiSound?.('error');
-              this.showToast(`Need 💎${uDef.mineralCost}${uDef.gasCost ? ` 🧪${uDef.gasCost}` : ''}`);
+              this.showToastHtml(`Need ${renderCostHtml(uDef.mineralCost, uDef.gasCost || 0)}`);
               return;
             }
             if (card.dataset.hasSupply !== '1') {
@@ -1330,7 +1746,7 @@ export class HUDController {
           card.className = 'train-card';
           card.innerHTML = `
             <div class="bc-top">
-              <span class="bc-ico">${escapeHtml(upgDef.icon)}</span>
+              <span class="bc-ico">${renderIcon(upgDef.icon)}</span>
               <span class="bc-size">TECH</span>
             </div>
             <div class="bc-name">${escapeHtml(upgDef.name)}</div>
@@ -1343,7 +1759,7 @@ export class HUDController {
             if (card.dataset.isDone === '1' || card.dataset.inProgress === '1') return;
             if (card.dataset.canAfford !== '1') {
               this.callbacks.onUiSound?.('error');
-              this.showToast(`Need 💎${upgDef.mineralCost} 🧪${upgDef.gasCost}`);
+              this.showToastHtml(`Need ${renderCostHtml(upgDef.mineralCost, upgDef.gasCost || 0)}`);
               return;
             }
             this.callbacks.onUiSound?.('click');
@@ -1381,7 +1797,9 @@ export class HUDController {
 
     if (refs.rallyBtn) {
       refs.rallyBtn.className = `chunky-btn btn-xs ${this.uiState.settingRally ? 'btn-yellow' : 'btn-cyan'}`;
-      refs.rallyBtn.textContent = this.uiState.settingRally ? 'Tap Map...' : '🚩 Set Rally';
+      refs.rallyBtn.innerHTML = this.uiState.settingRally
+        ? '<span>Tap Map...</span>'
+        : `${renderIcon('rally', 'ico-sm')}<span>Set Rally</span>`;
     }
 
     const canSalvage = !building.isMainBase || mainBaseCount > 1;
@@ -1407,7 +1825,7 @@ export class HUDController {
         slot.disabled = false;
         slot.dataset.hasItem = '1';
         slot.title = 'Tap to cancel (100% refund)';
-        slot.textContent = `${itemDef?.icon || '⏳'}${pct} ✕`;
+        slot.innerHTML = `${renderIcon(itemDef?.icon || 'hourglass', 'ico-sm')}<span>${pct}</span>${renderIcon('close', 'ico-sm')}`;
       } else {
         slot.className = 'queue-slot empty';
         slot.disabled = true;
@@ -1451,7 +1869,9 @@ export class HUDController {
         }
         if (costEl) {
           costEl.style.color = isDone ? '#15803d' : canAfford ? '#0369a1' : '#dc2626';
-          costEl.textContent = isDone ? '✓ Active' : `💎${upgDef.mineralCost} 🧪${upgDef.gasCost}`;
+          costEl.innerHTML = isDone
+            ? `${renderIcon('check', 'ico-sm')}<span>Active</span>`
+            : renderCostHtml(upgDef.mineralCost, upgDef.gasCost || 0);
         }
       }
     }
@@ -1477,11 +1897,6 @@ export class HUDController {
       g.maxHpSum += u.maxHp || 1;
     }
 
-    // Prune unit types no longer owned
-    for (const t of Array.from(this.uiState.selectedUnitTypes)) {
-      if (!groups.has(t)) this.uiState.selectedUnitTypes.delete(t);
-    }
-
     this._syncArmySelectionState();
     this._syncArmyRow1Buttons();
     this._updateContextualUnitAbilityButton(units, factionId);
@@ -1493,8 +1908,23 @@ export class HUDController {
       if (!orderedTypes.includes(t)) orderedTypes.push(t);
     }
 
+    const allTargetTypes = getAllArmyTargetTypes(units, faction);
+    this._armyAllTargetTypes = allTargetTypes;
+    const allTargetSet = new Set(allTargetTypes);
+    const allTargetUnits = units.filter((u) => allTargetSet.has(u.typeId));
+    const isFullAllArmyActive =
+      this.uiState.subsetMode === 'all' &&
+      !this.uiState.lassoUnitIds &&
+      allTargetTypes.length > 0 &&
+      this.uiState.selectedUnitTypes.size === allTargetTypes.length &&
+      allTargetTypes.every((t) => this.uiState.selectedUnitTypes.has(t));
+
     const cardsSig = [
       units.length,
+      allTargetUnits.length,
+      this.uiState.subsetMode,
+      this.uiState.allArmyMode ? 1 : 0,
+      this.uiState.selectedUnitIds.size,
       Array.from(this.uiState.selectedUnitTypes).sort().join(','),
       this.uiState.lassoUnitIds ? this.uiState.lassoUnitIds.size : '',
       ...orderedTypes.map((t) => {
@@ -1508,8 +1938,6 @@ export class HUDController {
     this._lastArmyCardsSig = cardsSig;
 
     const row2 = this._el.armyRow2;
-    const combatTypes = orderedTypes.filter((t) => !faction?.units?.[t]?.isWorker);
-    this._armyAllTargetTypes = combatTypes.length > 0 ? combatTypes : orderedTypes;
     const armyLayoutSig = `${factionId}|${orderedTypes.join(',')}`;
 
     if (armyLayoutSig !== this._armyLayoutSig || row2.children.length === 0) {
@@ -1524,7 +1952,7 @@ export class HUDController {
       allCard.className = 'troop-card all-card';
       allCard.innerHTML = `
         <div class="tc-head">
-          <span class="tc-ico">⚔️</span>
+          <span class="tc-ico">${renderIcon('tab_army')}</span>
           <span class="tc-cnt">0</span>
         </div>
         <div class="tc-name">ALL ARMY</div>
@@ -1532,24 +1960,38 @@ export class HUDController {
       `;
       allCard.addEventListener('click', () => {
         this.callbacks.onUiSound?.('select');
+        const snap = this._latestSnapshot;
+        const vt = snap?.viewerTeam === 1 ? 1 : 0;
+        const curUnits = snap ? this._getFriendlyUnits(snap, vt) : [];
+        const curFaction = getFaction(snap?.factionId || factionId);
+        const targets = getAllArmyTargetTypes(curUnits, curFaction);
+        this._armyAllTargetTypes = targets;
+
+        const alreadyFullAllArmy =
+          this.uiState.subsetMode === 'all' &&
+          !this.uiState.lassoUnitIds &&
+          targets.length > 0 &&
+          this.uiState.selectedUnitTypes.size === targets.length &&
+          targets.every((t) => this.uiState.selectedUnitTypes.has(t));
+
         this.uiState.lassoUnitIds = null;
-        if (this.uiState.subsetMode === 'squadA' || this.uiState.subsetMode === 'squadB') {
-          this.uiState.subsetMode = 'all';
-        }
-        const targets = this._armyAllTargetTypes || [];
-        const isAllSelectedNow =
-          targets.length > 0 && targets.every((t) => this.uiState.selectedUnitTypes.has(t));
-        if (isAllSelectedNow) {
+        this.uiState.subsetMode = 'all';
+
+        if (alreadyFullAllArmy) {
+          this.uiState.allArmyMode = false;
           this.uiState.selectedUnitTypes.clear();
           this._userDeselectedArmy = true;
         } else {
+          this.uiState.allArmyMode = true;
           this.uiState.selectedUnitTypes = new Set(targets);
           this._userDeselectedArmy = false;
         }
         this._syncArmySelectionState();
         this._syncArmyRow1Buttons();
         this._lastArmyCardsSig = '';
-        this._updateArmyPanel(this._latestSnapshot);
+        if (this._latestSnapshot) {
+          this._updateArmyPanel(this._latestSnapshot);
+        }
         this._updateOverlayBars();
       });
       this._armyCardRefs.set('__all__', {
@@ -1567,7 +2009,7 @@ export class HUDController {
         card.className = 'troop-card';
         card.innerHTML = `
           <div class="tc-head">
-            <span class="tc-ico">${escapeHtml(uDef?.icon || '🤖')}</span>
+            <span class="tc-ico">${renderIcon(uDef?.icon || typeId)}</span>
             <span class="tc-cnt">×0</span>
           </div>
           <div class="tc-name">${escapeHtml(uDef?.name || typeId)}</div>
@@ -1575,6 +2017,7 @@ export class HUDController {
         `;
         card.addEventListener('click', () => {
           this.callbacks.onUiSound?.('select');
+          this.uiState.allArmyMode = false;
           this.uiState.lassoUnitIds = null;
           if (this.uiState.subsetMode === 'squadA' || this.uiState.subsetMode === 'squadB') {
             this.uiState.subsetMode = 'all';
@@ -1591,7 +2034,9 @@ export class HUDController {
           this._syncArmySelectionState();
           this._syncArmyRow1Buttons();
           this._lastArmyCardsSig = '';
-          this._updateArmyPanel(this._latestSnapshot);
+          if (this._latestSnapshot) {
+            this._updateArmyPanel(this._latestSnapshot);
+          }
           this._updateOverlayBars();
         });
         this._armyCardRefs.set(typeId, {
@@ -1607,14 +2052,11 @@ export class HUDController {
     // Update ALL ARMY + individual cards in-place
     const allRef = this._armyCardRefs.get('__all__');
     if (allRef) {
-      const allSelected =
-        this._armyAllTargetTypes.length > 0 &&
-        this._armyAllTargetTypes.every((t) => this.uiState.selectedUnitTypes.has(t));
-      const totalHp = units.reduce((s, u) => s + u.hp, 0);
-      const totalMax = units.reduce((s, u) => s + (u.maxHp || 1), 0);
+      const totalHp = allTargetUnits.reduce((s, u) => s + u.hp, 0);
+      const totalMax = allTargetUnits.reduce((s, u) => s + (u.maxHp || 1), 0);
       const allHpPct = Math.round((totalHp / Math.max(1, totalMax)) * 100);
-      allRef.card.classList.toggle('selected', allSelected);
-      if (allRef.cntEl) allRef.cntEl.textContent = String(units.length);
+      allRef.card.classList.toggle('selected', isFullAllArmyActive);
+      if (allRef.cntEl) allRef.cntEl.textContent = String(allTargetUnits.length);
       if (allRef.hpEl) allRef.hpEl.style.width = `${allHpPct}%`;
     }
 
@@ -1644,30 +2086,14 @@ export class HUDController {
 
     const viewerTeam = snap.viewerTeam === 1 ? 1 : 0;
     const units = this._getFriendlyUnits(snap, viewerTeam);
-    const subset = this.uiState.subsetMode;
+    const faction = getFaction(snap.factionId || 'vanguard');
+    const synced = computeSyncedArmySelection(units, faction, this.uiState);
 
-    let pool;
-    if (subset === 'squadA') {
-      pool = units.filter((u) => u.squad === 'A');
-    } else if (subset === 'squadB') {
-      pool = units.filter((u) => u.squad === 'B');
-    } else if (this.uiState.lassoUnitIds) {
-      pool = units.filter((u) => this.uiState.lassoUnitIds.has(u.id));
-    } else if (this.uiState.selectedUnitTypes.size > 0) {
-      pool = units.filter((u) => this.uiState.selectedUnitTypes.has(u.typeId));
-    } else {
-      pool = [];
-    }
-
-    if (pool.length > 0 && subset === 'scout') {
-      pool = [pool[0]];
-    } else if (pool.length > 0 && subset === 'half') {
-      const halfCount = Math.max(1, Math.ceil(pool.length / 2));
-      pool = pool.slice(0, halfCount);
-    }
-
-    this.uiState.selectedUnitIds = new Set(pool.map((u) => u.id));
-    this.uiState.hasSelectedArmy = pool.length > 0;
+    this._armyAllTargetTypes = synced.allTargets;
+    this.uiState.lassoUnitIds = synced.lassoUnitIds;
+    this.uiState.selectedUnitTypes = synced.selectedUnitTypes;
+    this.uiState.selectedUnitIds = synced.selectedUnitIds;
+    this.uiState.hasSelectedArmy = synced.hasSelectedArmy;
 
     const selCount = this.uiState.selectedUnitIds.size;
     if (this._el.btnArmyDeselect) {
@@ -1732,10 +2158,10 @@ export class HUDController {
     btn.classList.remove('hidden');
     btn.classList.toggle('targeting', isTargeting);
     btn.disabled = readyUnits.length === 0;
-    btn.textContent =
+    btn.innerHTML =
       readyUnits.length > 0
-        ? `${chosenAbility.icon} ${chosenAbility.name}`
-        : `${chosenAbility.icon} ${minCd}s`;
+        ? `${renderIcon(chosenAbility.icon, 'ico-sm')}<span>${escapeHtml(chosenAbility.name)}</span>`
+        : `${renderIcon(chosenAbility.icon, 'ico-sm')}<span>${minCd}s</span>`;
     btn.title = chosenAbility.description || chosenAbility.name;
     btn.dataset.unitAbilityId = chosenAbility.id;
   }
@@ -1812,11 +2238,11 @@ export class HUDController {
         const bName = getBuildingDef(factionId, pm.buildingTypeId)?.name || pm.buildingTypeId;
         if (el.placementStatusLabel) {
           if (pm.tileX == null) {
-            el.placementStatusLabel.textContent = `📍 Place ${bName} — tap/drag map`;
+            el.placementStatusLabel.innerHTML = `${renderIcon('pin', 'ico-sm')}<span>Place ${escapeHtml(bName)} — tap/drag map</span>`;
           } else if (pm.valid) {
-            el.placementStatusLabel.textContent = `✅ ${bName} (${pm.tileX},${pm.tileY})`;
+            el.placementStatusLabel.innerHTML = `${renderIcon('check', 'ico-sm')}<span>${escapeHtml(bName)} (${pm.tileX},${pm.tileY})</span>`;
           } else {
-            el.placementStatusLabel.textContent = `❌ ${pm.reason}`;
+            el.placementStatusLabel.innerHTML = `${renderIcon('cancel', 'ico-sm')}<span>${escapeHtml(pm.reason)}</span>`;
           }
         }
         if (el.btnPlaceConfirm) {
@@ -1872,9 +2298,9 @@ export class HUDController {
     this._isInMatchGuide = inMatch;
     this._el.inmatchPauseBar?.classList.toggle('hidden', !inMatch);
     if (this._el.guideModalTitle) {
-      this._el.guideModalTitle.textContent = inMatch
-        ? '⏸ PAUSE & FIELD GUIDE'
-        : '📖 TECH TREE & HOW TO PLAY';
+      this._el.guideModalTitle.innerHTML = inMatch
+        ? `${renderIcon('pause', 'ico-sm')}<span>PAUSE &amp; FIELD GUIDE</span>`
+        : `${renderIcon('guide', 'ico-sm')}<span>TECH TREE &amp; HOW TO PLAY</span>`;
     }
     this._renderGuideModalBody();
     this._el.guideModal?.classList.remove('hidden');
@@ -1895,7 +2321,7 @@ export class HUDController {
     if (this._guideTab === 'howto') {
       body.innerHTML = `
         <div class="guide-box">
-          <h4>🎯 3-Minute Victory Rules</h4>
+          <h4>${renderIcon('trophy', 'ico-sm')} 3-Minute Victory Rules</h4>
           <ul>
             <li><b>0:00 – 3:30 Regulation:</b> Harvest Minerals &amp; Gas, expand to flank Gold nodes, capture the center Watchtower for bonus Energy!</li>
             <li><b>3:30 – 4:30 2X Overtime:</b> Double resource &amp; energy speed! Sudden Death!</li>
@@ -1903,10 +2329,10 @@ export class HUDController {
           </ul>
         </div>
         <div class="guide-box">
-          <h4>📱 Two-Thumb Mobile Controls</h4>
+          <h4>${renderIcon('tab_army', 'ico-sm')} Two-Thumb Mobile Controls</h4>
           <ul>
-            <li><b>[BASE &amp; BUILD]:</b> Use quick-select pills (HQ, Barracks, etc.) so you never hunt buildings! Tap <b>+ Construct</b> to place buildings on the green grid.</li>
-            <li><b>[ARMY]:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, choose <b>All / 1 Scout / 50% Split / Squad A/B</b>, then <b>tap anywhere on the map</b> to send them straight there!</li>
+            <li><b>[BASE &amp; BUILD]:</b> Tap or drag buildings straight from cards onto the map! Tap a building on the map to inspect &amp; train units.</li>
+            <li><b>[ARMY]:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, choose <b>All / 1 Scout / 50% Split / Squad A/B</b>, then tap the map to command!</li>
             <li><b>Auto-Gate Depots:</b> Vanguard Supply Depots automatically lower for friendly ground troops and block enemy ground troops!</li>
           </ul>
         </div>
@@ -1922,35 +2348,35 @@ export class HUDController {
         const req = b.requires?.length
           ? ` · Req: ${b.requires.map((r) => faction.buildings[r]?.name || r).join(', ')}`
           : '';
-        return `<li><b>${escapeHtml(b.icon)} ${escapeHtml(b.name)}</b> (${b.tileW}x${b.tileH}) — 💎${b.mineralCost}${b.gasCost ? ` 🧪${b.gasCost}` : ''}${escapeHtml(req)}</li>`;
+        return `<li><b>${renderIcon(b.icon, 'ico-sm')} ${escapeHtml(b.name)}</b> (${b.tileW}x${b.tileH}) — ${renderCostHtml(b.mineralCost, b.gasCost || 0)}${escapeHtml(req)}</li>`;
       })
       .join('');
 
     const uHtml = Object.values(faction.units)
       .map((u) => {
         const ab = u.ability ? ` · Power: <i>${escapeHtml(u.ability.name)}</i>` : '';
-        return `<li><b>${escapeHtml(u.icon)} ${escapeHtml(u.name)}</b> — 💎${u.mineralCost}${u.gasCost ? ` 🧪${u.gasCost}` : ''} · 🏠${u.supplyCost} · ${escapeHtml(u.role)}${ab}</li>`;
+        return `<li><b>${renderIcon(u.icon, 'ico-sm')} ${escapeHtml(u.name)}</b> — ${renderCostHtml(u.mineralCost, u.gasCost || 0)} · ${renderIcon('supply', 'ico-sm')} ${u.supplyCost} · ${escapeHtml(u.role)}${ab}</li>`;
       })
       .join('');
 
     const upHtml = Object.values(faction.upgrades)
       .map(
         (up) =>
-          `<li><b>${escapeHtml(up.icon)} ${escapeHtml(up.name)}</b> — 💎${up.mineralCost} 🧪${up.gasCost} (${escapeHtml(up.description)})</li>`
+          `<li><b>${renderIcon(up.icon, 'ico-sm')} ${escapeHtml(up.name)}</b> — ${renderCostHtml(up.mineralCost, up.gasCost || 0)} (${escapeHtml(up.description)})</li>`
       )
       .join('');
 
     body.innerHTML = `
       <div class="guide-box">
-        <h4>🏗️ Structures (${escapeHtml(faction.name)})</h4>
+        <h4>${renderIcon('tab_base', 'ico-sm')} Structures (${escapeHtml(faction.name)})</h4>
         <ul>${bHtml}</ul>
       </div>
       <div class="guide-box">
-        <h4>⚔️ Units</h4>
+        <h4>${renderIcon('tab_army', 'ico-sm')} Units</h4>
         <ul>${uHtml}</ul>
       </div>
       <div class="guide-box">
-        <h4>🔬 Tech Upgrades</h4>
+        <h4>${renderIcon('cat_science', 'ico-sm')} Tech Upgrades</h4>
         <ul>${upHtml}</ul>
       </div>
     `;
@@ -1964,7 +2390,9 @@ export class HUDController {
     const endStats = snapshot.endStats;
 
     if (el.postmatchBanner) {
-      el.postmatchBanner.textContent = won ? '🏆 VICTORY!' : '💥 DEFEAT!';
+      el.postmatchBanner.innerHTML = won
+        ? `${renderIcon('trophy', 'ico-lg')}<span>VICTORY!</span>`
+        : `${renderIcon('defeat', 'ico-lg')}<span>DEFEAT!</span>`;
       el.postmatchBanner.classList.toggle('victory', won);
       el.postmatchBanner.classList.toggle('defeat', !won);
     }
@@ -1988,12 +2416,12 @@ export class HUDController {
       const myStats = endStats?.teams?.[viewerTeam] || snapshot.teamState?.stats || {};
       const enStats = endStats?.teams?.[1 - viewerTeam] || {};
       const rows = [
-        ['💎 Minerals', myStats.mineralsHarvested || 0, enStats.mineralsHarvested || 0],
-        ['🧪 Gas', myStats.gasHarvested || 0, enStats.gasHarvested || 0],
-        ['🪖 Trained', myStats.unitsTrained || 0, enStats.unitsTrained || 0],
-        ['💀 Lost', myStats.unitsLost || 0, enStats.unitsLost || 0],
-        ['🏗️ Built', myStats.buildingsBuilt || 0, enStats.buildingsBuilt || 0],
-        ['💥 Damage', Math.round(myStats.damageDealt || 0), Math.round(enStats.damageDealt || 0)],
+        [`${renderIcon('minerals', 'ico-sm')}<span>Minerals</span>`, myStats.mineralsHarvested || 0, enStats.mineralsHarvested || 0],
+        [`${renderIcon('gas', 'ico-sm')}<span>Gas</span>`, myStats.gasHarvested || 0, enStats.gasHarvested || 0],
+        [`${renderIcon('barracks', 'ico-sm')}<span>Trained</span>`, myStats.unitsTrained || 0, enStats.unitsTrained || 0],
+        [`${renderIcon('skull', 'ico-sm')}<span>Lost</span>`, myStats.unitsLost || 0, enStats.unitsLost || 0],
+        [`${renderIcon('tab_base', 'ico-sm')}<span>Built</span>`, myStats.buildingsBuilt || 0, enStats.buildingsBuilt || 0],
+        [`${renderIcon('yamato', 'ico-sm')}<span>Damage</span>`, Math.round(myStats.damageDealt || 0), Math.round(enStats.damageDealt || 0)],
       ];
       el.postmatchStats.innerHTML = rows
         .map(
@@ -2009,7 +2437,7 @@ export class HUDController {
     }
     if (el.btnRematch) {
       el.btnRematch.disabled = false;
-      el.btnRematch.textContent = '🔄 REMATCH';
+      el.btnRematch.innerHTML = `${renderIcon('rematch', 'ico-sm')}<span>REMATCH</span>`;
     }
 
     el.postmatchModal?.classList.remove('hidden');

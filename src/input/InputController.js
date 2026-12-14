@@ -272,6 +272,28 @@ export class InputController {
     return entities.some((ent) => selectedIds.has(ent.id) && Boolean(ent.isWorker));
   }
 
+  previewPlacementAtClientPoint(clientX, clientY, pointerType = 'mouse') {
+    const uiState = this._getUiState();
+    if (!uiState.placementMode) return;
+    const pt = this._clientToWorld(clientX, clientY, {
+      applyTouchPlacementOffset: true,
+      pointerType,
+    });
+    const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
+    this.callbacks.onPlacePreview?.(tileX, tileY, pt.wx, pt.wy);
+  }
+
+  confirmPlacementAtClientPoint(clientX, clientY, pointerType = 'mouse') {
+    const uiState = this._getUiState();
+    if (!uiState.placementMode) return;
+    const pt = this._clientToWorld(clientX, clientY, {
+      applyTouchPlacementOffset: true,
+      pointerType,
+    });
+    const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
+    this.callbacks.onPlaceConfirm?.(tileX, tileY, pt.wx, pt.wy);
+  }
+
   _handlePointerDown(e) {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     if (this._activePointerId !== null) return;
@@ -290,13 +312,11 @@ export class InputController {
 
     const uiState = this._getUiState();
     if (uiState.placementMode) {
-      const pt = this._clientToWorld(e.clientX, e.clientY, {
+      this._downWorld = this._clientToWorld(e.clientX, e.clientY, {
         applyTouchPlacementOffset: true,
         pointerType: this._pointerType,
       });
-      this._downWorld = pt;
-      const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
-      this.callbacks.onPlacePreview?.(tileX, tileY, pt.wx, pt.wy);
+      this.previewPlacementAtClientPoint(e.clientX, e.clientY, this._pointerType);
       return;
     }
 
@@ -310,12 +330,7 @@ export class InputController {
     // Hover or drag during placement mode
     if (uiState.placementMode) {
       if (this._activePointerId === null && pointerType === 'touch') return;
-      const pt = this._clientToWorld(e.clientX, e.clientY, {
-        applyTouchPlacementOffset: true,
-        pointerType,
-      });
-      const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
-      this.callbacks.onPlacePreview?.(tileX, tileY, pt.wx, pt.wy);
+      this.previewPlacementAtClientPoint(e.clientX, e.clientY, pointerType);
       return;
     }
 
@@ -354,12 +369,7 @@ export class InputController {
 
     // 1. Building Placement Mode
     if (uiState.placementMode) {
-      const pt = this._clientToWorld(e.clientX, e.clientY, {
-        applyTouchPlacementOffset: true,
-        pointerType,
-      });
-      const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
-      this.callbacks.onPlaceConfirm?.(tileX, tileY, pt.wx, pt.wy);
+      this.confirmPlacementAtClientPoint(e.clientX, e.clientY, pointerType);
       this._resetPointer();
       return;
     }

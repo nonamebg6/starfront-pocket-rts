@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v10';
+const CACHE_NAME = 'starfront-pocket-v14';
 
 const PRECACHE_URLS = [
   '/',
@@ -21,6 +21,7 @@ const PRECACHE_URLS = [
   '/src/render/ArenaRenderer.js',
   '/src/input/InputController.js',
   '/src/ui/HUDController.js',
+  '/src/ui/Icons.js',
   '/src/ui/TutorialController.js'
 ];
 

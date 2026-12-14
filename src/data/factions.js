@@ -107,7 +107,7 @@ const vanguard = Object.freeze({
       {
         id: 'cc',
         name: 'Command Center',
-        icon: '🏰',
+        icon: 'cc',
         role: 'Main Base & Worker Hub',
         tileW: 3,
         tileH: 3,
@@ -120,7 +120,7 @@ const vanguard = Object.freeze({
       {
         id: 'depot',
         name: 'Supply Depot',
-        icon: '📦',
+        icon: 'depot',
         role: 'Supply & Ally Gate',
         tileW: 2,
         tileH: 2,
@@ -132,7 +132,7 @@ const vanguard = Object.freeze({
       {
         id: 'refinery',
         name: 'Refinery',
-        icon: '⛽',
+        icon: 'refinery',
         role: 'Gas Extractor',
         tileW: 2,
         tileH: 2,
@@ -144,7 +144,7 @@ const vanguard = Object.freeze({
       {
         id: 'barracks',
         name: 'Barracks',
-        icon: '🪖',
+        icon: 'barracks',
         role: 'Infantry Training',
         tileW: 3,
         tileH: 3,
@@ -156,7 +156,7 @@ const vanguard = Object.freeze({
       {
         id: 'techlab',
         name: 'Tech Lab',
-        icon: '🔬',
+        icon: 'techlab',
         role: 'Upgrades & Research',
         tileW: 2,
         tileH: 2,
@@ -169,7 +169,7 @@ const vanguard = Object.freeze({
       {
         id: 'factory',
         name: 'Factory',
-        icon: '⚙️',
+        icon: 'factory',
         role: 'Heavy Armor',
         tileW: 3,
         tileH: 3,
@@ -182,7 +182,7 @@ const vanguard = Object.freeze({
       {
         id: 'starport',
         name: 'Starport',
-        icon: '🚀',
+        icon: 'starport',
         role: 'Aerospace Fleet',
         tileW: 3,
         tileH: 3,
@@ -195,7 +195,7 @@ const vanguard = Object.freeze({
       {
         id: 'turret',
         name: 'Missile Turret',
-        icon: '🗼',
+        icon: 'turret',
         role: 'Static Defense',
         tileW: 2,
         tileH: 2,
@@ -216,7 +216,7 @@ const vanguard = Object.freeze({
       {
         id: 'scv',
         name: 'SCV',
-        icon: '🔧',
+        icon: 'scv',
         role: 'Worker / Builder',
         isWorker: true,
         isBiological: true,
@@ -228,7 +228,7 @@ const vanguard = Object.freeze({
       {
         id: 'marine',
         name: 'Marine',
-        icon: '🔫',
+        icon: 'marine',
         role: 'All-Purpose Trooper',
         isBiological: true,
         radius: 9,
@@ -241,7 +241,7 @@ const vanguard = Object.freeze({
         ability: {
           id: 'stimpack',
           name: 'Stimpack',
-          icon: '💉',
+          icon: 'stimpack',
           targetType: 'instant',
           description: `+${Math.round((BALANCE.combat.stimpackSpeedMultiplier - 1) * 100)}% fire & move speed for ${BV.units.marine.ability.duration}s (-${BV.units.marine.ability.hpCost} HP)`,
         },
@@ -252,7 +252,7 @@ const vanguard = Object.freeze({
       {
         id: 'medic',
         name: 'Medic',
-        icon: '⚕️',
+        icon: 'medic',
         role: 'Bio Healer',
         isBiological: true,
         isHealer: true,
@@ -266,7 +266,7 @@ const vanguard = Object.freeze({
       {
         id: 'tank',
         name: 'Siege Tank',
-        icon: '🛡️',
+        icon: 'tank',
         role: 'Artillery Armor',
         isArmored: true,
         radius: 14,
@@ -284,7 +284,7 @@ const vanguard = Object.freeze({
         ability: {
           id: 'siege_toggle',
           name: 'Siege Mode',
-          icon: '🎯',
+          icon: 'siege_toggle',
           targetType: 'instant',
           description: 'Toggle stationary long-range AoE artillery',
         },
@@ -295,7 +295,7 @@ const vanguard = Object.freeze({
       {
         id: 'wraith',
         name: 'Wraith',
-        icon: '✈️',
+        icon: 'wraith',
         role: 'Fast Air Striker',
         isFlying: true,
         radius: 12,
@@ -312,7 +312,7 @@ const vanguard = Object.freeze({
       {
         id: 'battlecruiser',
         name: 'Battlecruiser',
-        icon: '🛸',
+        icon: 'battlecruiser',
         role: 'Capital Flagship',
         isFlying: true,
         isArmored: true,
@@ -326,7 +326,7 @@ const vanguard = Object.freeze({
         ability: {
           id: 'yamato',
           name: 'Yamato Blast',
-          icon: '☄️',
+          icon: 'yamato',
           targetType: 'point',
           description: `Fires a ${BV.units.battlecruiser.ability.damage}-damage mega plasma blast`,
         },
@@ -338,7 +338,7 @@ const vanguard = Object.freeze({
     gauss_weapons: Object.freeze({
       id: 'gauss_weapons',
       name: 'Gauss Weapons',
-      icon: '⚡',
+      icon: 'gauss_weapons',
       mineralCost: BV.upgrades.gauss_weapons.mineralCost,
       gasCost: BV.upgrades.gauss_weapons.gasCost,
       researchTime: BV.upgrades.gauss_weapons.researchTime,
@@ -349,7 +349,7 @@ const vanguard = Object.freeze({
     combat_shields: Object.freeze({
       id: 'combat_shields',
       name: 'Combat Shields',
-      icon: '🛡️',
+      icon: 'combat_shields',
       mineralCost: BV.upgrades.combat_shields.mineralCost,
       gasCost: BV.upgrades.combat_shields.gasCost,
       researchTime: BV.upgrades.combat_shields.researchTime,
@@ -364,7 +364,7 @@ const vanguard = Object.freeze({
     siege_calibrators: Object.freeze({
       id: 'siege_calibrators',
       name: 'Siege Calibrators',
-      icon: '🎯',
+      icon: 'siege_calibrators',
       mineralCost: BV.upgrades.siege_calibrators.mineralCost,
       gasCost: BV.upgrades.siege_calibrators.gasCost,
       researchTime: BV.upgrades.siege_calibrators.researchTime,
@@ -382,7 +382,7 @@ const vanguard = Object.freeze({
     scanner_sweep: Object.freeze({
       id: 'scanner_sweep',
       name: 'Radar Scan',
-      icon: '📡',
+      icon: 'scanner_sweep',
       energyCost: BV.commandAbilities.scanner_sweep.energyCost,
       cooldown: BV.commandAbilities.scanner_sweep.cooldown,
       targetType: 'point',
@@ -393,7 +393,7 @@ const vanguard = Object.freeze({
     mule_drop: Object.freeze({
       id: 'mule_drop',
       name: 'M.U.L.E. Drop',
-      icon: '🤖',
+      icon: 'mule_drop',
       energyCost: BV.commandAbilities.mule_drop.energyCost,
       cooldown: BV.commandAbilities.mule_drop.cooldown,
       targetType: 'point',
@@ -425,7 +425,7 @@ const swarm = Object.freeze({
       {
         id: 'hatchery',
         name: 'Hatchery',
-        icon: '🟣',
+        icon: 'hatchery',
         role: 'Hive Core & Creep Hub',
         tileW: 3,
         tileH: 3,
@@ -438,7 +438,7 @@ const swarm = Object.freeze({
       {
         id: 'biopod',
         name: 'Bio-Pod',
-        icon: '🫧',
+        icon: 'biopod',
         role: 'Supply & Creep Node',
         tileW: 2,
         tileH: 2,
@@ -449,7 +449,7 @@ const swarm = Object.freeze({
       {
         id: 'extractor',
         name: 'Extractor',
-        icon: '🧪',
+        icon: 'extractor',
         role: 'Gas Extractor',
         tileW: 2,
         tileH: 2,
@@ -461,7 +461,7 @@ const swarm = Object.freeze({
       {
         id: 'pool',
         name: 'Spawning Pool',
-        icon: '🧬',
+        icon: 'pool',
         role: 'Swarmling Brood',
         tileW: 3,
         tileH: 3,
@@ -473,7 +473,7 @@ const swarm = Object.freeze({
       {
         id: 'evo',
         name: 'Evolution Chamber',
-        icon: '🧫',
+        icon: 'evo',
         role: 'Bio-Mutations',
         tileW: 2,
         tileH: 2,
@@ -486,7 +486,7 @@ const swarm = Object.freeze({
       {
         id: 'warren',
         name: 'Roach Warren',
-        icon: '🪲',
+        icon: 'warren',
         role: 'Armored Bio-Breeder',
         tileW: 3,
         tileH: 3,
@@ -499,7 +499,7 @@ const swarm = Object.freeze({
       {
         id: 'hydraden',
         name: 'Hydralisk Den',
-        icon: '🐍',
+        icon: 'hydraden',
         role: 'Spine Striker Hive',
         tileW: 3,
         tileH: 3,
@@ -512,7 +512,7 @@ const swarm = Object.freeze({
       {
         id: 'spire',
         name: 'Greater Spire',
-        icon: '🦠',
+        icon: 'spire',
         role: 'Apex Flyers & Titans',
         tileW: 3,
         tileH: 3,
@@ -525,7 +525,7 @@ const swarm = Object.freeze({
       {
         id: 'spore',
         name: 'Spore Colony',
-        icon: '🍄',
+        icon: 'spore',
         role: 'Static Defense',
         tileW: 2,
         tileH: 2,
@@ -546,7 +546,7 @@ const swarm = Object.freeze({
       {
         id: 'drone',
         name: 'Drone',
-        icon: '🐛',
+        icon: 'drone',
         role: 'Worker / Builder',
         isWorker: true,
         isBiological: true,
@@ -558,7 +558,7 @@ const swarm = Object.freeze({
       {
         id: 'bugling',
         name: 'Bugling',
-        icon: '🦗',
+        icon: 'bugling',
         role: 'Twin Rush Swarmer',
         isBiological: true,
         radius: 8,
@@ -575,7 +575,7 @@ const swarm = Object.freeze({
       {
         id: 'roach',
         name: 'Roach',
-        icon: '🪲',
+        icon: 'roach',
         role: 'Armored Acid Bruiser',
         isBiological: true,
         isArmored: true,
@@ -589,7 +589,7 @@ const swarm = Object.freeze({
         ability: {
           id: 'tunnel_regen',
           name: 'Tunnel Heal',
-          icon: '🕳️',
+          icon: 'tunnel_regen',
           targetType: 'instant',
           description: `Burrows for ${BS.units.roach.ability.duration}s and rapidly regenerates ${BS.units.roach.ability.healAmount} HP`,
         },
@@ -600,7 +600,7 @@ const swarm = Object.freeze({
       {
         id: 'hydralisk',
         name: 'Hydralisk',
-        icon: '🐍',
+        icon: 'hydralisk',
         role: 'Ranged Spine Striker',
         isBiological: true,
         radius: 10,
@@ -617,7 +617,7 @@ const swarm = Object.freeze({
       {
         id: 'mutalisk',
         name: 'Mutalisk',
-        icon: '🦇',
+        icon: 'mutalisk',
         role: 'Bouncing Air Raider',
         isBiological: true,
         isFlying: true,
@@ -635,7 +635,7 @@ const swarm = Object.freeze({
       {
         id: 'ultralisk',
         name: 'Ultralisk',
-        icon: '🦖',
+        icon: 'ultralisk',
         role: 'Colossal Cleave Titan',
         isBiological: true,
         isArmored: true,
@@ -648,7 +648,7 @@ const swarm = Object.freeze({
         ability: {
           id: 'frenzy_roar',
           name: 'Mega Charge',
-          icon: '🦖',
+          icon: 'frenzy_roar',
           targetType: 'instant',
           description: `+${Math.round((BALANCE.combat.ultraliskFrenzySpeedMultiplier - 1) * 100)}% move speed & +${BALANCE.combat.ultraliskFrenzyArmorBonus} armor for ${BS.units.ultralisk.ability.duration}s`,
         },
@@ -660,7 +660,7 @@ const swarm = Object.freeze({
     razor_claws: Object.freeze({
       id: 'razor_claws',
       name: 'Razor Claws',
-      icon: '🦷',
+      icon: 'razor_claws',
       mineralCost: BS.upgrades.razor_claws.mineralCost,
       gasCost: BS.upgrades.razor_claws.gasCost,
       researchTime: BS.upgrades.razor_claws.researchTime,
@@ -675,7 +675,7 @@ const swarm = Object.freeze({
     acid_spines: Object.freeze({
       id: 'acid_spines',
       name: 'Acid Spines',
-      icon: '🧪',
+      icon: 'acid_spines',
       mineralCost: BS.upgrades.acid_spines.mineralCost,
       gasCost: BS.upgrades.acid_spines.gasCost,
       researchTime: BS.upgrades.acid_spines.researchTime,
@@ -690,7 +690,7 @@ const swarm = Object.freeze({
     carapace_armor: Object.freeze({
       id: 'carapace_armor',
       name: 'Carapace Armor',
-      icon: '🛡️',
+      icon: 'carapace_armor',
       mineralCost: BS.upgrades.carapace_armor.mineralCost,
       gasCost: BS.upgrades.carapace_armor.gasCost,
       researchTime: BS.upgrades.carapace_armor.researchTime,
@@ -703,7 +703,7 @@ const swarm = Object.freeze({
     watcher_spore: Object.freeze({
       id: 'watcher_spore',
       name: 'Watcher Eye',
-      icon: '👁️',
+      icon: 'watcher_spore',
       energyCost: BS.commandAbilities.watcher_spore.energyCost,
       cooldown: BS.commandAbilities.watcher_spore.cooldown,
       targetType: 'point',
@@ -714,7 +714,7 @@ const swarm = Object.freeze({
     swarm_frenzy: Object.freeze({
       id: 'swarm_frenzy',
       name: 'Swarm Frenzy',
-      icon: '⚡',
+      icon: 'swarm_frenzy',
       energyCost: BS.commandAbilities.swarm_frenzy.energyCost,
       cooldown: BS.commandAbilities.swarm_frenzy.cooldown,
       targetType: 'instant',

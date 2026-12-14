@@ -9,7 +9,11 @@ import { NetClient } from './net/NetClient.js';
 import { ArenaRenderer } from './render/ArenaRenderer.js';
 import { InputController } from './input/InputController.js';
 import { HUDController } from './ui/HUDController.js';
-import { TutorialController } from './ui/TutorialController.js';
+import {
+  getTutorialPart,
+  setupTutorialWorld,
+  TutorialController,
+} from './ui/TutorialController.js';
 
 const AUDIO_KIND_MAP = {
   building_complete: 'build_complete',
@@ -109,15 +113,41 @@ class StarfrontApp {
       onSendCommand: (cmd) => this.dispatchCommand(cmd),
       onConfirmPlacement: (buildingTypeId, tileX, tileY) =>
         this.confirmPlacement(buildingTypeId, tileX, tileY),
+      onDragPlaceMove: (clientX, clientY, pointerType) =>
+        this.input?.previewPlacementAtClientPoint(clientX, clientY, pointerType),
+      onDragPlaceDrop: (clientX, clientY, pointerType) =>
+        this.input?.confirmPlacementAtClientPoint(clientX, clientY, pointerType),
       onRematch: () => this.handleRematch(),
       onQuitToLobby: () => this.returnToLobby(),
+      onHudInfoOpened: (key) => {
+        this.tutorial?.onHudInfoOpened?.(key);
+      },
       onTutorialSkip: () => {
         if (!this.tutorial || !this.world) return;
         this.sound.playUi('click');
         const res = this.tutorial.skipStep(this.world);
+        if (res.partCompleted && res.partId) {
+          this.hud.markTutorialPartDone(res.partId);
+        }
         this.hud.updateTutorialBanner(res.state);
         if (!res.state.active) {
           this.renderer.resize();
+        }
+      },
+      onTutorialNextPart: () => {
+        const nextPartId = this.tutorial?.getState()?.nextPartId;
+        if (nextPartId) {
+          this.sound.playUi('launch');
+          this.hud.lobbyConfig.tutorialPartId = nextPartId;
+          this.hud._syncLobbyUI?.();
+          this.startAiMatch({
+            ...this.hud.lobbyConfig,
+            mode: 'tutorial',
+            tutorialPartId: nextPartId,
+          });
+        } else {
+          this.sound.playUi('confirm');
+          this.returnToLobby();
         }
       },
       onTutorialClose: () => {
@@ -490,20 +520,33 @@ class StarfrontApp {
 
   startAiMatch(cfg) {
     this._stopLoop();
-    this._lastLobbyConfig = { ...cfg };
     const isTesting = cfg.mode === 'test';
     const isTutorial = cfg.mode === 'tutorial';
+    const tutPart = isTutorial
+      ? getTutorialPart(cfg.tutorialPartId || this.hud.lobbyConfig.tutorialPartId || 'part1_building')
+      : null;
+    const playerFaction = isTutorial ? tutPart.faction : cfg.playerFaction;
+    const aiFaction = isTutorial ? tutPart.enemyFaction : cfg.aiFaction;
+    this._lastLobbyConfig = {
+      ...cfg,
+      playerFaction,
+      aiFaction,
+      tutorialPartId: tutPart?.id || cfg.tutorialPartId,
+    };
     this.mode = 'ai';
     this.viewerTeam = 0;
     this.mpPathing = null;
 
     this.world = new GameWorld({
-      team0Faction: cfg.playerFaction,
-      team1Faction: cfg.aiFaction,
+      team0Faction: playerFaction,
+      team1Faction: aiFaction,
       mapId: cfg.mapId,
       passiveEnemy: isTesting,
       tutorialMode: isTutorial,
     });
+    if (isTutorial && tutPart) {
+      setupTutorialWorld(this.world, tutPart.id);
+    }
     this.ai =
       isTesting || isTutorial
         ? null
@@ -511,14 +554,18 @@ class StarfrontApp {
             team: 1,
             difficulty: cfg.difficulty,
           });
-    this.tutorial = isTutorial ? new TutorialController(this.world, cfg.playerFaction) : null;
+    this.tutorial = isTutorial
+      ? new TutorialController(this.world, playerFaction, tutPart.id)
+      : null;
 
+    this.hud.cancelTransientModes();
+    this.hud.openConstructMenu();
     this.hud.showGameScreen();
-    if (this.tutorial) {
+    if (this.tutorial && tutPart) {
       this.hud.updateTutorialBanner(this.tutorial.getState());
-      this.hud.showToast('🎓 Tutorial Started — Follow the gold beacon!', 2400);
+      this.hud.showToast(`${tutPart.title} — Follow the gold beacon!`, 2500);
     } else if (isTesting) {
-      this.hud.showToast('🧪 Testing Mode — Enemy will not attack!', 2600);
+      this.hud.showToast('Testing Mode — Enemy will not attack!', 2600);
     }
     this.renderer.resize();
     this.input.attach();
@@ -624,7 +671,12 @@ class StarfrontApp {
           const tutRes = this.tutorial.update(this.world, this.hud.uiState);
           if (tutRes.advanced) {
             this.sound.playUi('confirm');
-            this.hud.showToast(`✅ ${tutRes.completedTitle} Complete!`, 2000);
+            if (tutRes.partCompleted && tutRes.partId) {
+              this.hud.markTutorialPartDone(tutRes.partId);
+              this.hud.showToast(`Part ${tutRes.state?.partNumber || 1} Mastered!`, 2400);
+            } else {
+              this.hud.showToast(`${tutRes.completedTitle} Complete!`, 2000);
+            }
           }
           const wasBeaconHidden = document.getElementById('tutorial-banner')?.classList.contains('hidden');
           this.hud.updateTutorialBanner(tutRes.state);

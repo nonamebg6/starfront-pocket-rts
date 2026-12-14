@@ -23,7 +23,7 @@
             <h1 class="brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
             <p class="brand-sub">3-Min Action RTS · Vanguard vs Swarm</p>
           </div>
-          <button id="btn-lobby-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-lobby-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound"><span class="ico-slot" data-ico="sound_on"></span></button>
         </div>
       </header>
 
@@ -32,10 +32,10 @@
         <div class="cartoon-panel mode-panel">
           <div class="panel-label">BATTLE MODE</div>
           <div class="segmented-switch" role="tablist" aria-label="Battle Mode">
-            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai">🤖 vs AI</button>
-            <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp">⚡ 1v1 Live</button>
-            <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial">🎓 Tutorial</button>
-            <button id="btn-mode-test" class="seg-btn" type="button" data-mode="test">🧪 Testing</button>
+            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs AI</span></button>
+            <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp"><span class="ico-slot" data-ico="mode_mp"></span><span>1v1 Live</span></button>
+            <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial"><span class="ico-slot" data-ico="mode_tutorial"></span><span>Tutorial</span></button>
+            <button id="btn-mode-test" class="seg-btn" type="button" data-mode="test"><span class="ico-slot" data-ico="mode_test"></span><span>Testing</span></button>
           </div>
 
           <!-- Multiplayer Room Controls -->
@@ -70,23 +70,23 @@
           <div id="player-faction-cards" class="card-grid two-col">
             <button class="select-card faction-card active" type="button" data-faction="vanguard">
               <div class="card-badge badge-cyan">MECH &amp; LASER</div>
-              <div class="card-title">🚀 Terran Vanguard</div>
+              <div class="card-title"><span class="ico-slot" data-ico="vanguard"></span><span>Terran Vanguard</span></div>
               <div class="card-desc">Auto-lowering Depots, Medics, Siege Tanks &amp; Radar Scan!</div>
             </button>
             <button class="select-card faction-card" type="button" data-faction="swarm">
               <div class="card-badge badge-purple">BIO &amp; CREEP</div>
-              <div class="card-title">👾 Kryll Swarm</div>
+              <div class="card-title"><span class="ico-slot" data-ico="swarm"></span><span>Kryll Swarm</span></div>
               <div class="card-desc">Twin Buglings, Bio-Creep Heal, Mutalisks &amp; Frenzy!</div>
             </button>
           </div>
 
           <!-- AI Opponent Settings -->
           <div id="ai-options-wrap" class="ai-options-wrap">
-            <div class="sub-row">
+            <div id="ai-opponent-row" class="sub-row">
               <span class="sub-label">OPPONENT</span>
               <div class="mini-pills" id="ai-faction-pills">
-                <button class="pill-btn" type="button" data-ai-faction="vanguard">🚀 Vanguard</button>
-                <button class="pill-btn active" type="button" data-ai-faction="swarm">👾 Swarm</button>
+                <button class="pill-btn" type="button" data-ai-faction="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard</span></button>
+                <button class="pill-btn active" type="button" data-ai-faction="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm</span></button>
               </div>
             </div>
             <div id="ai-diff-row" class="sub-row">
@@ -99,10 +99,47 @@
               </div>
             </div>
             <div id="test-mode-note" class="test-mode-note hidden">
-              🧪 <strong>Sandbox Testing:</strong> Enemy units &amp; defenses will never attack you, and there is no match timer limit.
+              <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span> <strong>Sandbox Testing:</strong> Enemy units &amp; defenses will never attack you, and there is no match timer limit.
             </div>
             <div id="tutorial-mode-note" class="tutorial-mode-note hidden">
-              🎓 <strong>Guided Tutorial:</strong> Step-by-step interactive mission covering building, mining, troops, Watchtowers, Fog of War, and combat!
+              <div class="tut-mode-intro">
+                <span class="ico-slot" data-ico="mode_tutorial" data-ico-class="ico-sm"></span>
+                <span><strong>Starfront Academy (4 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
+              </div>
+              <div id="tutorial-part-list" class="tut-part-grid">
+                <button class="tut-part-card active" type="button" data-tut-part="part1_building">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 1</span>
+                    <span id="tut-done-part1_building" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>Resources &amp; Building</span></div>
+                  <div class="tut-part-desc">Minerals, Gold, Gas, Supply &amp; Barracks</div>
+                </button>
+                <button class="tut-part-card" type="button" data-tut-part="part2_army">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 2</span>
+                    <span id="tut-done-part2_army" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_science" data-ico-class="ico-sm"></span><span>Army &amp; Upgrades</span></div>
+                  <div class="tut-part-desc">Troop Roles, Supply 30+, Tech Lab &amp; Tanks</div>
+                </button>
+                <button class="tut-part-card" type="button" data-tut-part="part3_battling">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 3</span>
+                    <span id="tut-done-part3_battling" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>Battling &amp; Winning</span></div>
+                  <div class="tut-part-desc">Watchtowers, Powers, Abilities &amp; HQ Win</div>
+                </button>
+                <button class="tut-part-card" type="button" data-tut-part="part4_factions">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 4</span>
+                    <span id="tut-done-part4_factions" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Kryll Swarm Faction</span></div>
+                  <div class="tut-part-desc">Bio-Creep, Twin Buglings, Roaches &amp; Frenzy</div>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -132,8 +169,8 @@
 
       <!-- Lobby Footer CTAs -->
       <footer class="lobby-footer">
-        <button id="btn-open-guide" class="chunky-btn btn-white" type="button">📖 TECH TREE &amp; GUIDE</button>
-        <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button">🚀 LAUNCH BATTLE!</button>
+        <button id="btn-open-guide" class="chunky-btn btn-white" type="button"><span class="ico-slot" data-ico="guide"></span><span>TECH TREE &amp; GUIDE</span></button>
+        <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play"></span><span>LAUNCH BATTLE!</span></button>
       </footer>
     </section>
 
@@ -142,41 +179,50 @@
       <!-- Top Status Bar (~56px) -->
       <header id="top-hud" class="top-hud">
         <div class="hud-resources">
-          <div class="res-pill" title="Minerals">
-            <span class="res-ico">💎</span>
+          <button class="res-pill" type="button" data-hud-info="minerals" title="Minerals (Crystals)">
+            <span class="res-ico" data-ico="minerals" data-ico-class="ico-sm"></span>
             <span id="hud-minerals" class="res-val">200</span>
-          </div>
-          <div class="res-pill" title="Gas">
-            <span class="res-ico">🧪</span>
+          </button>
+          <button class="res-pill" type="button" data-hud-info="gas" title="Gas">
+            <span class="res-ico" data-ico="gas" data-ico-class="ico-sm"></span>
             <span id="hud-gas" class="res-val">0</span>
-          </div>
-          <div id="hud-supply-pill" class="res-pill" title="Supply Used / Cap">
-            <span class="res-ico">🏠</span>
+          </button>
+          <button id="hud-supply-pill" class="res-pill" type="button" data-hud-info="supply" title="Supply Used / Cap">
+            <span class="res-ico" data-ico="supply" data-ico-class="ico-sm"></span>
             <span id="hud-supply" class="res-val">5/12</span>
-          </div>
-          <div class="res-pill res-energy" title="Commander Energy">
-            <span class="res-ico">⚡</span>
+          </button>
+          <button class="res-pill res-energy" type="button" data-hud-info="energy" title="Commander Energy">
+            <span class="res-ico" data-ico="energy" data-ico-class="ico-sm"></span>
             <span id="hud-energy" class="res-val">35</span>
-          </div>
+          </button>
         </div>
 
         <div class="hud-powers" id="hud-powers">
           <button id="btn-power-0" class="power-btn" type="button" title="Commander Power 1">
-            <span class="pwr-ico">📡</span>
-            <span class="pwr-cost">35⚡</span>
+            <span class="pwr-ico" data-ico="scanner_sweep"></span>
+            <span class="pwr-cost">35E</span>
           </button>
           <button id="btn-power-1" class="power-btn" type="button" title="Commander Power 2">
-            <span class="pwr-ico">🤖</span>
-            <span class="pwr-cost">45⚡</span>
+            <span class="pwr-ico" data-ico="mule_drop"></span>
+            <span class="pwr-cost">45E</span>
           </button>
         </div>
 
         <div class="hud-right">
-          <div id="hud-clock" class="hud-clock" title="Match Clock">3:30</div>
-          <button id="btn-hud-mute" class="hud-mini-btn" type="button" aria-label="Mute Sound" title="Sound">🔊</button>
-          <button id="btn-hud-pause" class="hud-mini-btn" type="button" aria-label="Pause and Guide" title="Pause / Guide">⏸</button>
+          <button id="hud-clock" class="hud-clock" type="button" data-hud-info="clock" title="Match Clock">3:30</button>
+          <button id="btn-hud-mute" class="hud-mini-btn" type="button" aria-label="Mute Sound" title="Sound"><span class="ico-slot" data-ico="sound_on"></span></button>
+          <button id="btn-hud-pause" class="hud-mini-btn" type="button" aria-label="Pause and Guide" title="Pause / Guide"><span class="ico-slot" data-ico="pause"></span></button>
         </div>
       </header>
+
+      <!-- Top HUD Icon Info Popover (shown when tapping any top resource / power / clock icon) -->
+      <div id="hud-info-popover" class="hud-info-popover hidden" role="dialog" aria-live="polite">
+        <div class="hud-info-head">
+          <span id="hud-info-title" class="hud-info-title">Minerals</span>
+          <button id="btn-hud-info-close" class="hud-info-close" type="button" aria-label="Close info"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
+        </div>
+        <div id="hud-info-body" class="hud-info-body"></div>
+      </div>
 
       <!-- Interactive Tutorial Banner (docked above canvas — never blocks the map!) -->
       <div id="tutorial-banner" class="tutorial-banner hidden" role="status" aria-live="polite">
@@ -188,11 +234,12 @@
               <div id="tutorial-progress-fill" class="tut-progress-fill" style="width:11%"></div>
             </div>
           </div>
-          <div id="tutorial-text" class="tut-text">Tap a Supply building below, then tap open grass near your base.</div>
+          <div id="tutorial-text" class="tut-text">Tap or drag a Supply building onto open grass near your base.</div>
         </div>
         <div class="tut-actions">
-          <button id="btn-tutorial-skip" class="tut-btn tut-skip" type="button" title="Skip this step">Skip ⏭</button>
-          <button id="btn-tutorial-close" class="tut-btn tut-close" type="button" title="Hide tutorial">✕</button>
+          <button id="btn-tutorial-next" class="tut-btn tut-next hidden" type="button" title="Continue to Next Part"><span>Next Part</span><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span></button>
+          <button id="btn-tutorial-skip" class="tut-btn tut-skip" type="button" title="Skip this step"><span>Skip</span><span class="ico-slot" data-ico="skip" data-ico-class="ico-sm"></span></button>
+          <button id="btn-tutorial-close" class="tut-btn tut-close" type="button" title="Hide tutorial"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
       </div>
 
@@ -203,7 +250,7 @@
         <!-- Floating Context Prompt / Toast Chip -->
         <div id="arena-prompt-chip" class="arena-prompt-chip hidden">
           <span id="arena-prompt-text">Tap map to send units</span>
-          <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button">✕ Cancel</button>
+          <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
         </div>
 
         <!-- Brief Alert Toast -->
@@ -213,8 +260,8 @@
       <!-- Bottom Command Deck (~175px) -->
       <footer id="command-deck" class="command-deck">
         <div class="deck-tabs">
-          <button id="tab-base" class="deck-tab active" type="button" data-tab="base">🏗️ BASE &amp; BUILD</button>
-          <button id="tab-army" class="deck-tab" type="button" data-tab="army">⚔️ ARMY (<span id="army-tab-count">0</span>)</button>
+          <button id="tab-base" class="deck-tab active" type="button" data-tab="base"><span class="ico-slot" data-ico="tab_base" data-ico-class="ico-sm"></span><span>BASE &amp; BUILD</span></button>
+          <button id="tab-army" class="deck-tab" type="button" data-tab="army"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>ARMY (<span id="army-tab-count">0</span>)</span></button>
         </div>
 
         <!-- BASE & BUILD TAB -->
@@ -222,18 +269,18 @@
           <!-- Build Category Filter Bar (shown in Construct mode when not placing) -->
           <div id="build-filter-bar" class="build-filter-bar" role="tablist" aria-label="Build Category Filter">
             <button class="filter-pill active" type="button" data-build-filter="all">All</button>
-            <button class="filter-pill" type="button" data-build-filter="base">🏠 Base</button>
-            <button class="filter-pill" type="button" data-build-filter="military">⚔️ Military</button>
-            <button class="filter-pill" type="button" data-build-filter="science">🔬 Science</button>
-            <button class="filter-pill" type="button" data-build-filter="defense">🛡️ Defense</button>
+            <button class="filter-pill" type="button" data-build-filter="base"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>Base</span></button>
+            <button class="filter-pill" type="button" data-build-filter="military"><span class="ico-slot" data-ico="cat_military" data-ico-class="ico-sm"></span><span>Military</span></button>
+            <button class="filter-pill" type="button" data-build-filter="science"><span class="ico-slot" data-ico="cat_science" data-ico-class="ico-sm"></span><span>Science</span></button>
+            <button class="filter-pill" type="button" data-build-filter="defense"><span class="ico-slot" data-ico="cat_defense" data-ico-class="ico-sm"></span><span>Defense</span></button>
           </div>
 
           <!-- Placement Controls Bar (docked in bottom UI menu, never over map) -->
           <div id="placement-confirm-bar" class="deck-placement-bar hidden">
             <span id="placement-status-label" class="placement-label">Tap/Drag Map to Place</span>
             <div class="placement-actions">
-              <button id="btn-place-cancel" class="chunky-btn btn-coral btn-xs" type="button">✕ Cancel</button>
-              <button id="btn-place-confirm" class="chunky-btn btn-lime btn-xs" type="button">✓ Place</button>
+              <button id="btn-place-cancel" class="chunky-btn btn-coral btn-xs" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
+              <button id="btn-place-confirm" class="chunky-btn btn-lime btn-xs" type="button"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span><span>Place</span></button>
             </div>
           </div>
 
@@ -264,7 +311,7 @@
           <!-- Row 2: Pinned Big Deselect Button + Scrollable Troop-Type Cards -->
           <div class="army-deck-bottom">
             <button id="btn-army-deselect" class="army-deselect-btn" type="button" title="Deselect all units">
-              <span class="deselect-ico">✖</span>
+              <span class="deselect-ico" data-ico="close" data-ico-class="ico-md"></span>
               <span class="deselect-lbl">DESELECT</span>
               <span id="army-deselect-cnt" class="deselect-cnt">0</span>
             </button>
@@ -278,20 +325,20 @@
     <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tech Tree and Guide">
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
-          <h2 id="guide-modal-title" class="modal-title">📖 COMMANDER FIELD GUIDE</h2>
-          <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close">✕</button>
+          <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
+          <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
         <div id="inmatch-pause-bar" class="inmatch-pause-bar hidden">
-          <button id="btn-pause-resume" class="chunky-btn btn-lime btn-sm" type="button">▶ Resume</button>
-          <button id="btn-pause-mute" class="chunky-btn btn-white btn-sm" type="button">🔊 Sound</button>
-          <button id="btn-pause-quit" class="chunky-btn btn-coral btn-sm" type="button">🚪 Quit to Lobby</button>
+          <button id="btn-pause-resume" class="chunky-btn btn-lime btn-sm" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span><span>Resume</span></button>
+          <button id="btn-pause-mute" class="chunky-btn btn-white btn-sm" type="button"><span class="ico-slot" data-ico="sound_on" data-ico-class="ico-sm"></span><span>Sound</span></button>
+          <button id="btn-pause-quit" class="chunky-btn btn-coral btn-sm" type="button"><span class="ico-slot" data-ico="quit" data-ico-class="ico-sm"></span><span>Quit to Lobby</span></button>
         </div>
 
         <div class="guide-tabs">
           <button class="guide-tab active" type="button" data-gtab="howto">How to Play</button>
-          <button class="guide-tab" type="button" data-gtab="vanguard">🚀 Vanguard Tech</button>
-          <button class="guide-tab" type="button" data-gtab="swarm">👾 Swarm Tech</button>
+          <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard Tech</span></button>
+          <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm Tech</span></button>
         </div>
 
         <div id="guide-body" class="guide-body"></div>
@@ -318,8 +365,8 @@
         <div id="postmatch-mp-note" class="postmatch-mp-note hidden"></div>
 
         <div class="postmatch-actions">
-          <button id="btn-rematch" class="chunky-btn btn-yellow" type="button">🔄 REMATCH</button>
-          <button id="btn-back-lobby" class="chunky-btn btn-cyan" type="button">🏠 LOBBY</button>
+          <button id="btn-rematch" class="chunky-btn btn-yellow" type="button"><span class="ico-slot" data-ico="rematch" data-ico-class="ico-sm"></span><span>REMATCH</span></button>
+          <button id="btn-back-lobby" class="chunky-btn btn-cyan" type="button"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>LOBBY</span></button>
         </div>
       </div>
     </div>

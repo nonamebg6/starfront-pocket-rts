@@ -22,7 +22,16 @@ import {
 } from '../src/data/factions.js';
 import { MAP_LIST, MAPS, getMap } from '../src/data/maps.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
-import { TutorialController } from '../src/ui/TutorialController.js';
+import {
+  computeSyncedArmySelection,
+  getAllArmyTargetTypes,
+} from '../src/ui/HUDController.js';
+import {
+  getNextTutorialPartId,
+  setupTutorialWorld,
+  TUTORIAL_PARTS,
+  TutorialController,
+} from '../src/ui/TutorialController.js';
 
 function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
@@ -727,113 +736,324 @@ test('Testing Mode (passiveEnemy): enemy never attacks, spawns passive dummies, 
   assert.equal(hq1.hp, hq1HpBefore, 'Testing mode must not drain enemy HQ HP');
 });
 
-test('Interactive Tutorial Mode: progresses through all 9 steps, scales enemy damage, and skips tiebreaker timeout', () => {
-  const world = new GameWorld({
+test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrades, Battling, and Kryll Swarm', () => {
+  assert.equal(TUTORIAL_PARTS.length, 4);
+  assert.equal(getNextTutorialPartId('part1_building'), 'part2_army');
+  assert.equal(getNextTutorialPartId('part4_factions'), null);
+
+  function buildOnFirstOpen(world, team, typeId) {
+    const hq = world.entities.find((e) => e.team === team && e.isMainBase && !e.isDead);
+    const htx = Math.floor((hq?.x ?? 270) / TILE_SIZE);
+    const hty = Math.floor((hq?.y ?? 840) / TILE_SIZE);
+    for (let r = 2; r <= 12; r++) {
+      for (let dy = -r; dy <= Math.min(r, 4); dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const chk = world.canPlaceBuilding(team, typeId, htx + dx, hty + dy);
+          if (chk.ok) {
+            return world.buildStructureOnTile(team, typeId, chk.tileX ?? htx + dx, chk.tileY ?? hty + dy);
+          }
+        }
+      }
+    }
+    return { ok: false, reason: `No open tile found for ${typeId}` };
+  }
+
+  // ---- PART 1: Resources & Building ----
+  const w1 = new GameWorld({
     team0Faction: 'vanguard',
     team1Faction: 'swarm',
     mapId: 'twin_bridges',
     tutorialMode: true,
   });
-  const tut = new TutorialController(world, 'vanguard');
+  setupTutorialWorld(w1, 'part1_building');
+  const tut1 = new TutorialController(w1, 'vanguard', 'part1_building');
+  assert.equal(tut1.getState().stepId, 'inspect_resources');
 
-  assert.equal(world.teams[0].minerals, 350, 'Tutorial starts with 350 minerals');
-  assert.equal(tut.getState().stepId, 'build_supply');
+  tut1.onHudInfoOpened('minerals');
+  assert.equal(tut1.update(w1).state.stepId, 'build_supply');
 
-  // Step 1: Build Supply Depot
-  const depotRes = world.buildStructureOnTile(0, 'depot', 16, 39);
-  assert.equal(depotRes.ok, true, depotRes.reason);
-  assert.equal(tut.update(world).state.stepId, 'build_gas');
+  assert.equal(w1.buildStructureOnTile(0, 'depot', 16, 39).ok, true);
+  assert.equal(tut1.update(w1).state.stepId, 'build_gas');
 
-  // Step 2: Build Refinery on Team 0 home gas geyser
-  const homeGas = world.resources.find((r) => r.kind === 'gas' && r.y > WORLD_HEIGHT * 0.6);
+  const homeGas = w1.resources.find((r) => r.kind === 'gas' && r.y > WORLD_HEIGHT * 0.6);
   assert.ok(homeGas);
-  const refRes = world.buildStructureOnTile(0, 'refinery', Math.floor(homeGas.x / TILE_SIZE), Math.floor(homeGas.y / TILE_SIZE));
-  assert.equal(refRes.ok, true, refRes.reason);
-  assert.equal(tut.update(world).state.stepId, 'build_prod');
-
-  // Step 3: Build Barracks
-  const raxRes = world.buildStructureOnTile(0, 'barracks', 12, 34);
-  assert.equal(raxRes.ok, true, raxRes.reason);
-  assert.equal(tut.update(world).state.stepId, 'train_units');
-
-  // Step 4: Train 3 Marines
-  completeAllBuildings(world);
-  world.teams[0].minerals = 500;
-  for (let i = 0; i < 3; i++) {
-    assert.equal(world.trainUnit(0, raxRes.building.id, 'marine').ok, true);
-  }
-  stepSeconds(world, 12.0, 0.1);
-  assert.equal(tut.update(world).state.stepId, 'move_army');
-
-  // Step 5: Move Marines to Watchtower
-  const marines = world.entities.filter((e) => e.team === 0 && e.typeId === 'marine' && !e.isDead);
-  assert.ok(marines.length >= 3);
-  world.commandUnits(0, marines.map((m) => m.id), {
-    type: ORDER_TYPES.MOVE,
-    x: world.watchtower.x,
-    y: world.watchtower.y,
-  });
-  stepSeconds(world, 5.0, 0.1);
-  const stepAfterMove = tut.update(world);
-  assert.ok(
-    stepAfterMove.state.stepId === 'capture_watchtower' || stepAfterMove.state.stepId === 'use_power',
-    `Expected capture_watchtower or use_power (got ${stepAfterMove.state.stepId})`
+  assert.equal(
+    w1.buildStructureOnTile(0, 'refinery', Math.floor(homeGas.x / TILE_SIZE), Math.floor(homeGas.y / TILE_SIZE)).ok,
+    true
   );
+  assert.equal(tut1.update(w1).state.stepId, 'gather_gold');
 
-  // Step 6: Hold Watchtower until captured
-  if (tut.getState().stepId === 'capture_watchtower') {
-    stepSeconds(world, 2.0, 0.1);
-    assert.equal(world.watchtower.ownerTeam, 0);
-    assert.equal(tut.update(world).state.stepId, 'use_power');
-  }
-  assert.ok(world.teams[0].energy >= 50, 'Entering use_power should top up energy >= 50');
+  const worker1 = w1.entities.find((e) => e.team === 0 && e.isWorker && !e.isDead);
+  const goldNode = w1.resources.find((r) => r.kind === 'gold') || w1.resources.find((r) => r.kind === 'mineral');
+  assert.ok(worker1 && goldNode);
+  const harvestCmd = {
+    type: 'command_units',
+    unitIds: [worker1.id],
+    order: { type: ORDER_TYPES.HARVEST, targetResourceId: goldNode.id },
+  };
+  assert.equal(w1.applyPlayerCommand(0, harvestCmd).ok, true);
+  tut1.onPlayerCommand(harvestCmd);
+  assert.equal(tut1.update(w1).state.stepId, 'build_barracks');
 
-  // Step 7: Use Radar Scan -> advances to win_skirmish & spawns enemy patrol
-  const enemyHq = world.entities.find((e) => e.team === 1 && e.isMainBase);
-  assert.equal(world.useCommandAbility(0, 'scanner_sweep', { x: enemyHq.x, y: enemyHq.y }).ok, true);
-  tut.onPlayerCommand({ type: 'command_ability', abilityId: 'scanner_sweep' });
-  const stepAfterScan = tut.update(world);
-  assert.equal(stepAfterScan.state.stepId, 'win_skirmish');
-  assert.ok(tut._patrolIds.length >= 2, 'Entering win_skirmish must spawn enemy patrol');
+  assert.equal(w1.buildStructureOnTile(0, 'barracks', 12, 34).ok, true);
+  const p1End = tut1.update(w1);
+  assert.equal(p1End.finished, true);
+  assert.equal(p1End.partCompleted, true);
+  assert.equal(p1End.nextPartId, 'part2_army');
+  assert.equal(p1End.state.active, true);
 
-  // Step 8: Defeat spawned patrol
-  for (const pid of tut._patrolIds) {
-    const p = world.getEntityById(pid);
+  // ---- PART 2: Army, Supply & Upgrades ----
+  const w2 = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    tutorialMode: true,
+  });
+  setupTutorialWorld(w2, 'part2_army');
+  const tut2 = new TutorialController(w2, 'vanguard', 'part2_army');
+  const rax2 = w2.entities.find((e) => e.team === 0 && e.typeId === 'barracks' && e.isConstructed);
+  assert.ok(rax2, 'Part 2 pre-builds a constructed Barracks');
+  assert.equal(tut2.getState().stepId, 'train_squad');
+
+  assert.equal(w2.trainUnit(0, rax2.id, 'marine').ok, true);
+  assert.equal(w2.trainUnit(0, rax2.id, 'marine').ok, true);
+  assert.equal(w2.trainUnit(0, rax2.id, 'medic').ok, true);
+  stepSeconds(w2, 14.0, 0.1);
+  assert.equal(tut2.update(w2).state.stepId, 'expand_supply');
+
+  const depot2 = buildOnFirstOpen(w2, 0, 'depot');
+  assert.equal(depot2.ok, true, depot2.reason);
+  completeAllBuildings(w2);
+  w2.update(0.1);
+  assert.ok(w2.teams[0].supplyCap >= 30);
+  assert.equal(tut2.update(w2).state.stepId, 'build_techlab');
+
+  const labRes = buildOnFirstOpen(w2, 0, 'techlab');
+  assert.equal(labRes.ok, true, labRes.reason);
+  assert.equal(tut2.update(w2).state.stepId, 'research_upgrade');
+
+  completeAllBuildings(w2);
+  assert.equal(w2.researchUpgrade(0, labRes.building.id, 'gauss_weapons').ok, true);
+  stepSeconds(w2, 22.0, 0.1);
+  assert.equal(tut2.update(w2).state.stepId, 'build_factory_tank');
+
+  const facRes = buildOnFirstOpen(w2, 0, 'factory');
+  assert.equal(facRes.ok, true, facRes.reason);
+  completeAllBuildings(w2);
+  assert.equal(w2.trainUnit(0, facRes.building.id, 'tank').ok, true);
+  stepSeconds(w2, 16.0, 0.1);
+  const p2End = tut2.update(w2);
+  assert.equal(p2End.finished, true);
+  assert.equal(p2End.nextPartId, 'part3_battling');
+
+  // ---- PART 3: Battling & Winning ----
+  const w3 = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    tutorialMode: true,
+  });
+  setupTutorialWorld(w3, 'part3_battling');
+  const tut3 = new TutorialController(w3, 'vanguard', 'part3_battling');
+  assert.equal(tut3.getState().stepId, 'capture_watchtower');
+
+  const army3 = w3.entities.filter((e) => e.team === 0 && !e.isWorker && !e.isDead && e.typeId);
+  assert.ok(army3.length >= 5, 'Part 3 spawns starter army');
+  w3.commandUnits(0, army3.map((u) => u.id), {
+    type: ORDER_TYPES.MOVE,
+    x: w3.watchtower.x,
+    y: w3.watchtower.y,
+  });
+  stepSeconds(w3, 6.0, 0.1);
+  assert.equal(w3.watchtower.ownerTeam, 0);
+  assert.equal(tut3.update(w3).state.stepId, 'use_commander_power');
+
+  const enemyHq3 = w3.entities.find((e) => e.team === 1 && e.isMainBase);
+  assert.equal(w3.useCommandAbility(0, 'scanner_sweep', { x: enemyHq3.x, y: enemyHq3.y }).ok, true);
+  tut3.onPlayerCommand({ type: 'command_ability', abilityId: 'scanner_sweep' });
+  assert.equal(tut3.update(w3).state.stepId, 'use_unit_ability');
+
+  const tank3 = w3.entities.find((e) => e.team === 0 && e.typeId === 'tank' && !e.isDead);
+  assert.ok(tank3);
+  assert.equal(w3.useUnitAbility(0, [tank3.id], 'siege_toggle').ok, true);
+  tut3.onPlayerCommand({ type: 'unit_ability', abilityId: 'siege_toggle' });
+  const p3Skirmish = tut3.update(w3);
+  assert.equal(p3Skirmish.state.stepId, 'win_skirmish');
+  assert.ok(tut3._patrolIds.length >= 2);
+
+  for (const pid of tut3._patrolIds) {
+    const p = w3.getEntityById(pid);
     if (p) {
       p.hp = 0;
       p.isDead = true;
     }
   }
-  world.update(0.1);
-  assert.equal(tut.update(world).state.stepId, 'destroy_hq');
+  w3.update(0.1);
+  assert.equal(tut3.update(w3).state.stepId, 'destroy_hq');
 
   // Verify no timeout past tiebreaker max time
-  world.time = MATCH_TIMING.TIEBREAKER_MAX_SEC + 15;
-  world.update(0.1);
-  assert.equal(world.status, MATCH_STATUS.PLAYING);
-  assert.equal(world.phase, MATCH_PHASE.REGULATION);
+  w3.time = MATCH_TIMING.TIEBREAKER_MAX_SEC + 15;
+  w3.update(0.1);
+  assert.equal(w3.status, MATCH_STATUS.PLAYING);
 
-  // Step 9: Destroy Enemy HQ -> Tutorial finishes with Victory!
-  enemyHq.hp = 0;
-  enemyHq.isDead = true;
-  world.update(0.1);
-  assert.equal(world.status, MATCH_STATUS.ENDED);
-  assert.equal(world.winnerTeam, 0);
-  const finalRes = tut.update(world);
-  assert.equal(finalRes.finished, true);
-  assert.equal(finalRes.state.active, false);
+  enemyHq3.hp = 0;
+  enemyHq3.isDead = true;
+  w3.update(0.1);
+  assert.equal(w3.status, MATCH_STATUS.ENDED);
+  assert.equal(w3.winnerTeam, 0);
+  assert.equal(tut3.update(w3).finished, true);
 
-  // Verify Swarm skipStep() & dismiss()
-  const swarmWorld = new GameWorld({
+  // ---- PART 4: Kryll Swarm Faction ----
+  const w4 = new GameWorld({
     team0Faction: 'swarm',
     team1Faction: 'vanguard',
     mapId: 'twin_bridges',
     tutorialMode: true,
   });
-  const swarmTut = new TutorialController(swarmWorld, 'swarm');
-  assert.ok(swarmTut.getState().title.includes('Bio-Pod'));
-  swarmTut.skipStep(swarmWorld);
-  assert.equal(swarmTut.getState().stepId, 'build_gas');
-  swarmTut.dismiss();
-  assert.equal(swarmTut.getState().active, false);
+  setupTutorialWorld(w4, 'part4_factions');
+  const tut4 = new TutorialController(w4, 'swarm', 'part4_factions');
+  assert.equal(tut4.getState().stepId, 'swarm_creep');
+
+  const biopodRes = buildOnFirstOpen(w4, 0, 'biopod');
+  assert.equal(biopodRes.ok, true, biopodRes.reason);
+  assert.equal(tut4.update(w4).state.stepId, 'swarm_pool_buglings');
+
+  const poolRes = buildOnFirstOpen(w4, 0, 'pool');
+  assert.equal(poolRes.ok, true, poolRes.reason);
+  completeAllBuildings(w4);
+  assert.equal(w4.trainUnit(0, poolRes.building.id, 'bugling').ok, true);
+  assert.equal(w4.trainUnit(0, poolRes.building.id, 'bugling').ok, true);
+  stepSeconds(w4, 10.0, 0.1);
+  assert.equal(tut4.update(w4).state.stepId, 'swarm_warren_roach');
+
+  const warrenRes = buildOnFirstOpen(w4, 0, 'warren');
+  assert.equal(warrenRes.ok, true, warrenRes.reason);
+  completeAllBuildings(w4);
+  assert.equal(w4.trainUnit(0, warrenRes.building.id, 'roach').ok, true);
+  stepSeconds(w4, 12.0, 0.1);
+  assert.equal(tut4.update(w4).state.stepId, 'swarm_evo_mutation');
+
+  const evoRes = buildOnFirstOpen(w4, 0, 'evo');
+  assert.equal(evoRes.ok, true, evoRes.reason);
+  completeAllBuildings(w4);
+  assert.equal(w4.researchUpgrade(0, evoRes.building.id, 'razor_claws').ok, true);
+  stepSeconds(w4, 22.0, 0.1);
+  assert.equal(tut4.update(w4).state.stepId, 'swarm_powers');
+
+  assert.equal(w4.useCommandAbility(0, 'swarm_frenzy').ok, true);
+  tut4.onPlayerCommand({ type: 'command_ability', abilityId: 'swarm_frenzy' });
+  assert.equal(tut4.update(w4).state.stepId, 'swarm_skirmish');
+
+  for (const pid of tut4._patrolIds) {
+    const p = w4.getEntityById(pid);
+    if (p) {
+      p.hp = 0;
+      p.isDead = true;
+    }
+  }
+  w4.update(0.1);
+  const p4End = tut4.update(w4);
+  assert.equal(p4End.finished, true);
+  assert.equal(p4End.nextPartId, null);
+
+  // Verify skipStep & dismiss
+  const skipTut = new TutorialController(w1, 'vanguard', 'part1_building');
+  skipTut.skipStep(w1);
+  assert.equal(skipTut.getState().stepId, 'build_supply');
+  skipTut.dismiss();
+  assert.equal(skipTut.getState().active, false);
+});
+
+test('Army Selection & ALL ARMY: dynamically tracks new workers, new unit types, big armies, and prunes dead lasso IDs', () => {
+  const vanguard = getFaction('vanguard');
+
+  // 1. Workers-only early game -> new worker created stays selected both in allArmyMode and explicit scv selection
+  const earlyUnits = [
+    { id: 'u_1', typeId: 'scv', isWorker: true, squad: null },
+    { id: 'u_2', typeId: 'scv', isWorker: true, squad: null },
+    { id: 'u_3', typeId: 'scv', isWorker: true, squad: null },
+    { id: 'u_4', typeId: 'scv', isWorker: true, squad: null },
+  ];
+  assert.deepEqual(getAllArmyTargetTypes(earlyUnits, vanguard), ['scv']);
+
+  const newScvAdded = [...earlyUnits, { id: 'u_5', typeId: 'scv', isWorker: true, squad: null }];
+  const allWorkersRes = computeSyncedArmySelection(newScvAdded, vanguard, {
+    allArmyMode: true,
+    subsetMode: 'all',
+    lassoUnitIds: null,
+    selectedUnitTypes: new Set(['scv']),
+  });
+  assert.equal(allWorkersRes.selectedUnitIds.size, 5, 'allArmyMode must include newly trained worker');
+  assert.equal(allWorkersRes.selectedUnitIds.has('u_5'), true);
+
+  const manualWorkerRes = computeSyncedArmySelection(newScvAdded, vanguard, {
+    allArmyMode: false,
+    subsetMode: 'all',
+    lassoUnitIds: null,
+    selectedUnitTypes: new Set(['scv']),
+  });
+  assert.equal(manualWorkerRes.selectedUnitIds.size, 5, 'SCV type selection must include newly trained worker');
+
+  // 2. First combat unit trained -> ALL ARMY target switches from workers to combat types cleanly
+  const withMarines = [
+    ...newScvAdded,
+    { id: 'u_6', typeId: 'marine', isWorker: false, squad: null },
+    { id: 'u_7', typeId: 'marine', isWorker: false, squad: null },
+  ];
+  assert.deepEqual(getAllArmyTargetTypes(withMarines, vanguard), ['marine']);
+  const firstCombatRes = computeSyncedArmySelection(withMarines, vanguard, {
+    allArmyMode: true,
+    subsetMode: 'all',
+    lassoUnitIds: null,
+    selectedUnitTypes: new Set(['scv']),
+  });
+  assert.deepEqual(Array.from(firstCombatRes.selectedUnitTypes), ['marine']);
+  assert.deepEqual(Array.from(firstCombatRes.selectedUnitIds), ['u_6', 'u_7']);
+
+  // 3. Growing mixed / big army (35+ units across marine, medic, tank, wraith + extra SCV)
+  const bigUnits = [...withMarines, { id: 'u_8', typeId: 'scv', isWorker: true, squad: null }];
+  for (let i = 0; i < 18; i++) bigUnits.push({ id: `m_${i}`, typeId: 'marine', isWorker: false, squad: null });
+  for (let i = 0; i < 6; i++) bigUnits.push({ id: `md_${i}`, typeId: 'medic', isWorker: false, squad: null });
+  for (let i = 0; i < 5; i++) bigUnits.push({ id: `t_${i}`, typeId: 'tank', isWorker: false, squad: null });
+  for (let i = 0; i < 4; i++) bigUnits.push({ id: `w_${i}`, typeId: 'wraith', isWorker: false, squad: null });
+
+  const targets = getAllArmyTargetTypes(bigUnits, vanguard);
+  assert.deepEqual(targets, ['marine', 'medic', 'tank', 'wraith']);
+
+  // Simulated stale state where only 'marine' was initially selected under allArmyMode:
+  const bigAllRes = computeSyncedArmySelection(bigUnits, vanguard, {
+    allArmyMode: true,
+    subsetMode: 'all',
+    lassoUnitIds: null,
+    selectedUnitTypes: new Set(['marine']),
+  });
+  assert.deepEqual(Array.from(bigAllRes.selectedUnitTypes), ['marine', 'medic', 'tank', 'wraith']);
+  assert.equal(bigAllRes.selectedUnitIds.size, 35, 'Every single combat unit in big army must be selected');
+  assert.equal(bigAllRes.selectedUnitIds.has('u_8'), false, 'Workers stay excluded from combat All Army');
+
+  // 4. Dead lasso IDs prune cleanly and clear lassoUnitIds when all lassoed units die
+  const deadLassoRes = computeSyncedArmySelection(bigUnits, vanguard, {
+    allArmyMode: false,
+    subsetMode: 'all',
+    lassoUnitIds: new Set(['dead_99']),
+    selectedUnitTypes: new Set(),
+  });
+  assert.equal(deadLassoRes.lassoUnitIds, null);
+  assert.equal(deadLassoRes.selectedUnitIds.size, 0);
+
+  // 5. Real GameWorld command execution on all 35+ selected units moves every single unit
+  const gw = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const spawnIds = [];
+  for (let i = 0; i < 24; i++) {
+    const u = gw._createUnitEntity(0, i % 3 === 0 ? 'tank' : 'marine', 120 + (i % 6) * 28, 740 + Math.floor(i / 6) * 22);
+    spawnIds.push(u.id);
+  }
+  const cmdRes = gw.commandUnits(0, spawnIds, { type: ORDER_TYPES.ATTACK_MOVE, x: 270, y: 480 });
+  assert.equal(cmdRes.ok, true);
+  assert.equal(cmdRes.count, 24, 'All 24 ordered combat units must receive attack_move command');
+  for (const id of spawnIds) {
+    const ent = gw.getEntityById(id);
+    assert.equal(ent.order, ORDER_TYPES.ATTACK_MOVE);
+    assert.equal(ent.wantsMove, true);
+  }
 });
