@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v18';
+const CACHE_NAME = 'starfront-pocket-v28';
 
 const PRECACHE_URLS = [
   '/',
@@ -59,8 +59,13 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/ws') return;
 
+  const netReq =
+    request.mode === 'navigate'
+      ? fetch(request.url, { cache: 'no-cache' })
+      : fetch(request, { cache: 'no-cache' });
+
   event.respondWith(
-    fetch(request)
+    netReq
       .then((networkResponse) => {
         if (networkResponse && networkResponse.ok) {
           const copy = networkResponse.clone();

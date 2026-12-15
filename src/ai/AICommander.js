@@ -191,6 +191,7 @@ export class AICommander {
     // 2. Proactive Supply (depot / biopod) when supplyCap - supplyUsed <= 3
     const supplyId = faction.supplyBuilding;
     const supplyDef = getBuildingDef(factionId, supplyId);
+    const existingSupply = ownBuildings.filter((b) => b.typeId === supplyId).length;
     const pendingSupply = ownBuildings.filter(
       (b) => b.typeId === supplyId && !b.isConstructed
     ).length;
@@ -202,7 +203,11 @@ export class AICommander {
       (teamState.supplyCap || 0) < 120 &&
       teamState.minerals >= supplyDef.mineralCost
     ) {
-      if (!this._tryBuildNearFront(factionId, supplyId, completedTypes)) {
+      if (factionId === 'lotus' && existingSupply === 0) {
+        if (!this._tryBuildNearHome(factionId, supplyId, completedTypes)) {
+          this._tryBuildNearFront(factionId, supplyId, completedTypes);
+        }
+      } else if (!this._tryBuildNearFront(factionId, supplyId, completedTypes)) {
         this._tryBuildNearHome(factionId, supplyId, completedTypes);
       }
     }
@@ -258,11 +263,12 @@ export class AICommander {
     mainBases
   ) {
     const isVanguard = factionId === 'vanguard';
-    const prod1 = isVanguard ? 'barracks' : 'pool';
-    const tech = isVanguard ? 'techlab' : 'evo';
-    const prod2 = isVanguard ? 'factory' : 'warren';
-    const prod2b = isVanguard ? null : 'hydraden';
-    const prod3 = isVanguard ? 'starport' : 'spire';
+    const isLotus = factionId === 'lotus';
+    const prod1 = isVanguard ? 'barracks' : isLotus ? 'sanctum' : 'pool';
+    const tech = isVanguard ? 'techlab' : isLotus ? 'meditation' : 'evo';
+    const prod2 = isVanguard ? 'factory' : isLotus ? 'astralhall' : 'warren';
+    const prod2b = isVanguard || isLotus ? null : 'hydraden';
+    const prod3 = isVanguard ? 'starport' : isLotus ? 'pagoda' : 'spire';
     const gasId = faction.gasBuilding;
     const defId = faction.defenseBuilding;
 
@@ -286,6 +292,7 @@ export class AICommander {
     if (
       countOf(gasId) < Math.min(2, Math.max(1, mainBases.length) * 2) &&
       (completedTypes.has(prod1) || countOf(prod2) > 0) &&
+      (!isLotus || countOf(tech) > 0) &&
       workerCount >= 7
     ) {
       this._tryBuildGasExtractor(factionId, gasId, mainBases);
@@ -307,8 +314,8 @@ export class AICommander {
       this._tryBuildNearHome(factionId, prod2b, completedTypes);
     }
 
-    // Starport / Spire
-    const prod3Prereq = isVanguard ? prod2 : prod2b;
+    // Starport / Sky Pagoda / Spire
+    const prod3Prereq = prod2b || prod2;
     if (completedTypes.has(prod3Prereq) && countOf(prod3) === 0) {
       this._tryBuildNearHome(factionId, prod3, completedTypes);
     }
@@ -334,7 +341,8 @@ export class AICommander {
   }
 
   _manageUpgrades(factionId, teamState, ownBuildings) {
-    const techId = factionId === 'vanguard' ? 'techlab' : 'evo';
+    const techId =
+      factionId === 'vanguard' ? 'techlab' : factionId === 'lotus' ? 'meditation' : 'evo';
     const techBuildings = ownBuildings.filter(
       (b) => b.typeId === techId && b.isConstructed && (b.queue?.length || 0) === 0
     );
@@ -343,7 +351,9 @@ export class AICommander {
     const upgrades =
       factionId === 'vanguard'
         ? ['gauss_weapons', 'combat_shields', 'siege_calibrators']
-        : ['razor_claws', 'acid_spines', 'carapace_armor'];
+        : factionId === 'lotus'
+          ? ['focused_chi', 'harmonic_barrier', 'astral_resonance']
+          : ['razor_claws', 'acid_spines', 'carapace_armor'];
 
     const completedUpgrades = new Set(teamState.upgrades || []);
     for (const upg of upgrades) {
@@ -372,6 +382,7 @@ export class AICommander {
     }
 
     const isVanguard = factionId === 'vanguard';
+    const isLotus = factionId === 'lotus';
     const prodBuildings = ownBuildings.filter(
       (b) => b.isConstructed && (b.queue?.length || 0) < 2
     );
@@ -403,6 +414,34 @@ export class AICommander {
             chosenUnit = 'medic';
           } else if (teamState.minerals >= 50) {
             chosenUnit = 'marine';
+          }
+        }
+      } else if (isLotus) {
+        if (b.typeId === 'pagoda') {
+          const avatars = unitCounts.get('avatar') || 0;
+          const skymonks = unitCounts.get('skymonk') || 0;
+          if (teamState.minerals >= 250 && teamState.gas >= 170 && (avatars < 2 || skymonks >= 2)) {
+            chosenUnit = 'avatar';
+          } else if (teamState.minerals >= 130 && teamState.gas >= 70) {
+            chosenUnit = 'skymonk';
+          }
+        } else if (b.typeId === 'astralhall') {
+          if (teamState.minerals >= 135 && teamState.gas >= 80) {
+            chosenUnit = 'sage';
+          }
+        } else if (b.typeId === 'sanctum') {
+          const acolytes = unitCounts.get('acolyte') || 0;
+          const channelers = unitCounts.get('channeler') || 0;
+          const hasTech = ownBuildings.some((ob) => ob.typeId === 'meditation' || ob.typeId === 'astralhall');
+          if (
+            acolytes >= 2 &&
+            channelers < Math.max(1, Math.floor(acolytes * 0.9)) &&
+            teamState.minerals >= 85 &&
+            teamState.gas >= (hasTech ? 35 : 65)
+          ) {
+            chosenUnit = 'channeler';
+          } else if (teamState.minerals >= (hasTech || acolytes < 3 ? 75 : 175)) {
+            chosenUnit = 'acolyte';
           }
         }
       } else {
@@ -575,7 +614,9 @@ export class AICommander {
   }
 
   _dispatchEarlyScout(ownUnits) {
-    let scout = ownUnits.find((u) => u.typeId === 'bugling' || u.typeId === 'marine');
+    let scout = ownUnits.find(
+      (u) => u.typeId === 'bugling' || u.typeId === 'marine' || u.typeId === 'acolyte'
+    );
     if (!scout) {
       scout = ownUnits.find((u) => u.isWorker && !u.isMule);
     }
@@ -859,6 +900,51 @@ export class AICommander {
             abilityId: 'frenzy_roar',
           });
         }
+      } else if (u.typeId === 'acolyte') {
+        if ((u.shield || 0) >= (u.maxShield || 60) * 0.4) {
+          let bestTarget = null;
+          let bestDist = Infinity;
+          for (const e of visibleEnemies) {
+            if (e.isFlying) continue;
+            const d2 = distSq(u.x, u.y, e.x, e.y);
+            if (d2 >= 55 * 55 && d2 <= 130 * 130 && d2 < bestDist) {
+              bestDist = d2;
+              bestTarget = e;
+            }
+          }
+          if (bestTarget) {
+            this._applyCmd({
+              type: 'unit_ability',
+              unitIds: [u.id],
+              abilityId: 'chi_blink',
+              target: { x: bestTarget.x, y: bestTarget.y },
+            });
+          }
+        }
+      } else if (u.typeId === 'avatar') {
+        let bestTarget = null;
+        let bestScore = 0;
+        for (const e of visibleEnemies) {
+          if (distSq(u.x, u.y, e.x, e.y) > 195 * 195) continue;
+          let cluster = 0;
+          for (const other of visibleEnemies) {
+            if (distSq(e.x, e.y, other.x, other.y) <= 52 * 52) {
+              cluster += other.kind === 'unit' ? 2 : 1;
+            }
+          }
+          if (cluster > bestScore) {
+            bestScore = cluster;
+            bestTarget = e;
+          }
+        }
+        if (bestTarget && bestScore >= 2) {
+          this._applyCmd({
+            type: 'unit_ability',
+            unitIds: [u.id],
+            abilityId: 'astral_storm',
+            target: { x: bestTarget.x, y: bestTarget.y },
+          });
+        }
       }
     }
   }
@@ -875,12 +961,12 @@ export class AICommander {
 
   _useCommandAbilities(factionId, teamState, combatUnits, visibleEnemies, matchTime) {
     const energy = teamState?.energy || 0;
-    if (energy < 50) return;
+    if (energy < 30) return;
 
     const cooldowns = teamState?.commandCooldowns || {};
 
     if (factionId === 'vanguard') {
-      if ((cooldowns.scanner_sweep || 0) <= 0 && matchTime - this._lastScanTime >= 12) {
+      if ((cooldowns.scanner_sweep || 0) <= 0 && energy >= 35 && matchTime - this._lastScanTime >= 12) {
         const scanTarget = this._pickScanLocation(combatUnits);
         if (scanTarget) {
           const res = this._applyCmd({
@@ -895,7 +981,7 @@ export class AICommander {
         }
       }
 
-      if ((cooldowns.mule_drop || 0) <= 0) {
+      if ((cooldowns.mule_drop || 0) <= 0 && energy >= 45) {
         const home = this._getHomeAnchor();
         const mineral = this._findNearestResource(home.x, home.y, ['mineral', 'gold_mineral']);
         if (mineral) {
@@ -904,6 +990,38 @@ export class AICommander {
             abilityId: 'mule_drop',
             target: { x: mineral.x, y: mineral.y },
           });
+        }
+      }
+    } else if (factionId === 'lotus') {
+      if ((cooldowns.chrono_meditation || 0) <= 0 && energy >= 45) {
+        const hasActiveQueues = this.world.entities.some(
+          (e) =>
+            e.kind === 'building' &&
+            !e.isDead &&
+            e.team === this.team &&
+            e.isConstructed &&
+            (e.queue?.length || 0) > 0
+        );
+        if (hasActiveQueues) {
+          const res = this._applyCmd({
+            type: 'command_ability',
+            abilityId: 'chrono_meditation',
+          });
+          if (res?.ok) return;
+        }
+      }
+
+      if ((cooldowns.third_eye || 0) <= 0 && energy >= 30 && matchTime - this._lastScanTime >= 12) {
+        const scanTarget = this._pickScanLocation(combatUnits);
+        if (scanTarget) {
+          const res = this._applyCmd({
+            type: 'command_ability',
+            abilityId: 'third_eye',
+            target: scanTarget,
+          });
+          if (res?.ok) {
+            this._lastScanTime = matchTime;
+          }
         }
       }
     } else {
@@ -918,7 +1036,7 @@ export class AICommander {
         if (res?.ok) return;
       }
 
-      if ((cooldowns.watcher_spore || 0) <= 0 && matchTime - this._lastScanTime >= 12) {
+      if ((cooldowns.watcher_spore || 0) <= 0 && energy >= 30 && matchTime - this._lastScanTime >= 12) {
         const scanTarget = this._pickScanLocation(combatUnits);
         if (scanTarget) {
           const res = this._applyCmd({

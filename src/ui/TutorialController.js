@@ -37,7 +37,7 @@ export const TUTORIAL_PARTS = Object.freeze([
     faction: 'vanguard',
     enemyFaction: 'swarm',
     icon: 'tab_army',
-    summary: 'Watchtowers, Powers, Abilities & HQ Win',
+    summary: 'Win Rules, Lasso, Watchtower & HQ Push',
   }),
   Object.freeze({
     id: 'part4_factions',
@@ -48,6 +48,16 @@ export const TUTORIAL_PARTS = Object.freeze([
     enemyFaction: 'vanguard',
     icon: 'swarm',
     summary: 'Bio-Creep, Twin Buglings, Roaches & Frenzy',
+  }),
+  Object.freeze({
+    id: 'part5_lotus',
+    number: 5,
+    shortTitle: 'Lotus Covenant Faction',
+    title: 'Part 5: Lotus Covenant Faction',
+    faction: 'lotus',
+    enemyFaction: 'swarm',
+    icon: 'lotus',
+    summary: 'Chi Shields, Spirit Warp-In, Blink & Chrono',
   }),
 ]);
 
@@ -62,7 +72,10 @@ export const TUTORIAL_STEP_IDS = Object.freeze([
   'build_techlab',
   'research_upgrade',
   'build_factory_tank',
+  'learn_win_conditions',
+  'lasso_select_deselect',
   'capture_watchtower',
+  'contest_mid_gold',
   'use_commander_power',
   'use_unit_ability',
   'win_skirmish',
@@ -73,6 +86,13 @@ export const TUTORIAL_STEP_IDS = Object.freeze([
   'swarm_evo_mutation',
   'swarm_powers',
   'swarm_skirmish',
+  'lotus_shrine',
+  'lotus_set_warp',
+  'lotus_sanctum_monks',
+  'lotus_chrono_focus',
+  'lotus_meditation_upgrade',
+  'lotus_chi_blink',
+  'lotus_skirmish',
 ]);
 
 export function getTutorialPart(partId) {
@@ -260,6 +280,15 @@ export function setupTutorialWorld(world, partId = 'part1_building') {
     t0.energy = Math.max(t0.energy, 80);
     placeCompletedBuilding(world, 0, 'extractor');
     finalizeWorldSetup(world);
+    return;
+  }
+
+  if (part.id === 'part5_lotus') {
+    t0.minerals = Math.max(t0.minerals, 460);
+    t0.gas = Math.max(t0.gas, 200);
+    t0.energy = Math.max(t0.energy, 85);
+    placeCompletedBuilding(world, 0, 'chiwell');
+    finalizeWorldSetup(world);
   }
 }
 
@@ -274,10 +303,16 @@ export class TutorialController {
     this.finished = false;
     this.dismissed = false;
     this._inspectedHud = false;
+    this._inspectedClock = false;
     this._harvestOrdered = false;
+    this._goldHarvestOrdered = false;
     this._usedCommandAbility = false;
     this._usedSwarmFrenzy = false;
+    this._usedChronoFocus = false;
+    this._usedChiBlink = false;
     this._usedUnitAbility = false;
+    this._lassoSelected = false;
+    this._armyDeselected = false;
     this._patrolIds = [];
     this._lastUiState = null;
 
@@ -381,6 +416,9 @@ export class TutorialController {
     if (partId === 'part4_factions') {
       return this._buildPart4Steps();
     }
+    if (partId === 'part5_lotus') {
+      return this._buildPart5Steps();
+    }
     return this._buildPart1Steps();
   }
 
@@ -430,11 +468,12 @@ export class TutorialController {
       },
       {
         id: 'gather_gold',
-        title: 'Mine Gold Crystals (+12)',
+        title: 'Mine Mid-Map Gold (+12)',
         instruction:
-          'Flank Gold Crystals yield +12/trip! Select an SCV (tap one or use ARMY), then tap a Gold or Mineral crystal to re-assign.',
+          'Rich Gold Crystals (+12/trip vs +8 blue) sit in mid-map flanks to draw players into contested territory! Select an SCV and tap a Gold Crystal.',
         onEnter: () => {
           this._harvestOrdered = false;
+          this._goldHarvestOrdered = false;
         },
         getUiTarget: (w, ui) => {
           if (this._hasSelectedWorker(w, ui)) return null;
@@ -446,11 +485,26 @@ export class TutorialController {
         getBeacon: (w) => {
           const hq = getTeamHq(w, 0);
           const gold =
-            getNearestResource(w, 'gold', hq?.x ?? 270, hq?.y ?? 840) ||
+            getNearestResource(w, 'gold_mineral', hq?.x ?? 270, hq?.y ?? 840) ||
             getNearestResource(w, 'mineral', hq?.x ?? 270, hq?.y ?? 840);
-          return gold ? { x: gold.x, y: gold.y, label: 'Gold Crystal (+12)' } : null;
+          if (!gold) return null;
+          return {
+            x: clamp(gold.x, 30, WORLD_WIDTH - 30),
+            y: clamp(gold.y, 30, WORLD_HEIGHT - 30),
+            label: 'Mid Gold (+12)',
+          };
         },
-        isDone: () => this._harvestOrdered,
+        isDone: (w) =>
+          this._goldHarvestOrdered ||
+          (w?.entities || []).some((e) => {
+            if (e.team !== 0 || !e.isWorker || e.isDead || e.order !== ORDER_TYPES.HARVEST) {
+              return false;
+            }
+            const res = w.getResourceById
+              ? w.getResourceById(e.targetResourceId)
+              : (w.resources || []).find((r) => r.id === e.targetResourceId);
+            return res?.kind === 'gold_mineral';
+          }),
       },
       {
         id: 'build_barracks',
@@ -581,20 +635,108 @@ export class TutorialController {
   _buildPart3Steps() {
     return [
       {
-        id: 'capture_watchtower',
-        title: 'Capture Central Watchtower',
+        id: 'learn_win_conditions',
+        title: 'Learn the Win Conditions',
         instruction:
-          'Open ARMY below! Use All, Half, or Scout to split forces, then march onto the Watchtower ring to clear Fog & gain Energy.',
+          'Win by destroying ALL Enemy Main Bases! Tap the Match Clock above to see 3:30 2X Overtime & 4:30 Tiebreaker HQ-HP rules.',
+        onEnter: () => {
+          this._inspectedClock = false;
+        },
+        getUiTarget: () => ({ selector: '[data-hud-info="clock"]', label: 'TAP CLOCK' }),
+        getBeacon: (w) => {
+          const enemyHq = getTeamHq(w, 1);
+          return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Win: Destroy HQ' } : null;
+        },
+        isDone: () => this._inspectedClock,
+      },
+      {
+        id: 'lasso_select_deselect',
+        title: 'Lasso Select & Deselect',
+        instruction: () =>
+          this._lassoSelected
+            ? 'Nice lasso! Now tap DESELECT below (or drag a box over empty ground) to clear your selection.'
+            : 'Drag a box across your troops on the map to Lasso-Select them! (Works from any tab.)',
+        onEnter: (w) => {
+          this._lassoSelected = false;
+          this._armyDeselected = false;
+          if (countTeamUnits(w, 0, (e) => !e.isWorker) < 3) {
+            spawnUnitsNearHq(w, 0, 'marine', 3);
+          }
+        },
+        getUiTarget: (_w, ui) => {
+          if (!this._lassoSelected) return null;
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OPEN ARMY' };
+          }
+          if (ui?.hasSelectedArmy) {
+            return { selector: '#btn-army-deselect', label: 'TAP DESELECT' };
+          }
+          return null;
+        },
+        getBeacon: (w) => {
+          if (this._lassoSelected) return null;
+          const combat = (w?.entities || []).filter(
+            (e) => e.team === 0 && e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0 && !e.isWorker
+          );
+          const pool =
+            combat.length > 0
+              ? combat
+              : (w?.entities || []).filter(
+                  (e) => e.team === 0 && e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0
+                );
+          if (pool.length === 0) return null;
+          const cx = pool.reduce((s, e) => s + e.x, 0) / pool.length;
+          const cy = pool.reduce((s, e) => s + e.y, 0) / pool.length;
+          return { x: cx, y: cy, label: 'Drag Box Over Troops' };
+        },
+        isDone: () => this._lassoSelected && this._armyDeselected,
+      },
+      {
+        id: 'capture_watchtower',
+        title: 'Capture Center Watchtower',
+        instruction:
+          'The central Watchtower sparks mid-map fights! Open ARMY and hold its ring (1.5s) to clear 180px Fog & earn +1.4 Energy/s.',
         getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) =>
-          w.watchtower ? { x: w.watchtower.x, y: w.watchtower.y, label: 'Capture Ring' } : null,
+          w.watchtower ? { x: w.watchtower.x, y: w.watchtower.y, label: 'Hold Watchtower' } : null,
         isDone: (w) => w?.watchtower?.ownerTeam === 0,
       },
       {
-        id: 'use_commander_power',
-        title: 'Cast a Commander Power',
+        id: 'contest_mid_gold',
+        title: 'Secure Mid-Map Gold (+12)',
         instruction:
-          'Tap Radar Scan (reveals Fog of War) or M.U.L.E. Drop (super-miner!) in the top bar, then tap a target spot.',
+          'Mid Gold flanks (+12/trip, 50% richer) make players engage! March your army to the Gold plateau (you can expand a 2nd HQ here too!).',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const hq = getTeamHq(w, 0);
+          const gold = getNearestResource(w, 'gold_mineral', hq?.x ?? 270, hq?.y ?? 840);
+          if (!gold) return null;
+          const bx = clamp(gold.x < WORLD_WIDTH * 0.5 ? gold.x + 28 : gold.x - 28, 30, WORLD_WIDTH - 30);
+          return { x: bx, y: clamp(gold.y, 30, WORLD_HEIGHT - 30), label: 'Secure Mid Gold (+12)' };
+        },
+        isDone: (w) => {
+          const goldNodes = (w?.resources || []).filter(
+            (r) => r.kind === 'gold_mineral' && (r.amount == null || r.amount > 0)
+          );
+          const playerUnits = (w?.entities || []).filter(
+            (e) => e.team === 0 && e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0
+          );
+          if (
+            goldNodes.some((g) => playerUnits.some((u) => Math.hypot(u.x - g.x, u.y - g.y) <= 95))
+          ) {
+            return true;
+          }
+          const hqCount = (w?.entities || []).filter(
+            (e) => e.team === 0 && e.kind === ENTITY_KINDS.BUILDING && e.isMainBase && !e.isDead
+          ).length;
+          return hqCount >= 2;
+        },
+      },
+      {
+        id: 'use_commander_power',
+        title: 'Spend Watchtower Energy',
+        instruction:
+          'Holding Watchtowers charges Energy fast! Tap Radar Scan (reveals Fog) or M.U.L.E. Drop (orange super-miner) above, then tap the map.',
         onEnter: (w) => {
           this._usedCommandAbility = false;
           if (w?.teams?.[0]) {
@@ -633,7 +775,7 @@ export class TutorialController {
           if (!ui?.hasSelectedArmy) {
             return { selector: '[data-troop-type="__all__"]', label: 'ALL ARMY' };
           }
-          return { selector: '#btn-unit-ability:not(.hidden)', label: 'TAP SKILL' };
+          return { selector: '.chip-ability:not(.hidden)', label: 'TAP SKILL' };
         },
         getBeacon: (w) => {
           const army = (w?.entities || []).filter(
@@ -684,7 +826,7 @@ export class TutorialController {
         id: 'destroy_hq',
         title: 'Destroy Enemy HQ to Win!',
         instruction:
-          'Destroy Enemy HQ for instant Victory! Standard matches add 2X Overtime at 3:30 and decide ties at 4:30 by total Structure HP.',
+          'Primary Win Condition: destroy ALL Enemy Main Bases for instant Victory! (If tied past 3:30 Overtime, 4:30 Tiebreaker drains base HP.)',
         getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
@@ -801,6 +943,7 @@ export class TutorialController {
         },
         getUiTarget: () => ({ selector: '#btn-power-1', label: 'TAP FRENZY' }),
         getBeacon: (w) => {
+          if (this._lastUiState?.targetingAbility?.kind !== 'command') return null;
           const enemyHq = getTeamHq(w, 1);
           return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Cast Swarm Power' } : null;
         },
@@ -843,13 +986,304 @@ export class TutorialController {
     ];
   }
 
+  _buildPart5Steps() {
+    return [
+      {
+        id: 'lotus_shrine',
+        title: 'Build Forward Spirit Shrine',
+        instruction:
+          'Lotus units have regenerating Chi Shields! Spirit Shrines add +10 Capacity AND serve as forward Warp-In beacons for monks.',
+        getUiTarget: (_w, ui) => this._guideBuild(ui, 'shrine'),
+        getBeacon: (w) => this._beaconNearHq(w, 'shrine', 86, -54, 'Build Spirit Shrine'),
+        isDone: (w) => Boolean(findTeamBuilding(w, 0, 'shrine')),
+      },
+      {
+        id: 'lotus_set_warp',
+        title: 'Set Up Spirit Warp-In',
+        instruction:
+          "Build a Lotus Sanctum, tap it, press Set Warp, then tap inside your Spirit Shrine's Magenta Aura so monks warp straight there!",
+        onEnter: (w) => {
+          if (w?.teams?.[0]) {
+            w.teams[0].minerals = Math.max(w.teams[0].minerals, 360);
+            w.teams[0].gas = Math.max(w.teams[0].gas, 120);
+          }
+        },
+        getUiTarget: (w, ui) => {
+          const sanctum = findTeamBuilding(w, 0, 'sanctum');
+          if (!sanctum) return this._guideBuild(ui, 'sanctum', 'military');
+          if (!sanctum.isConstructed) return null;
+          const selB =
+            ui?.activeTab === 'base' && ui?.baseSubMode === 'building' && ui?.selectedBuildingId
+              ? (w?.entities || []).find(
+                  (e) =>
+                    e.id === ui.selectedBuildingId &&
+                    e.team === 0 &&
+                    e.kind === ENTITY_KINDS.BUILDING &&
+                    !e.isDead &&
+                    !e.isMainBase &&
+                    e.isConstructed
+                )
+              : null;
+          if (
+            selB &&
+            (selB.typeId === 'sanctum' || selB.typeId === 'astral_hall' || selB.typeId === 'pagoda')
+          ) {
+            if (!ui?.settingRally) {
+              return { selector: '[data-action="set-rally"]', label: 'SET WARP' };
+            }
+            return null;
+          }
+          return null;
+        },
+        getBeacon: (w) => {
+          const sanctum = findTeamBuilding(w, 0, 'sanctum');
+          if (!sanctum) {
+            return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Sanctum');
+          }
+          if (!sanctum.isConstructed) {
+            return { x: sanctum.x, y: sanctum.y, label: 'Warping Sanctum...' };
+          }
+          if (this._lastUiState?.settingRally) {
+            const shrines = (w?.entities || []).filter(
+              (e) =>
+                e.team === 0 &&
+                e.kind === ENTITY_KINDS.BUILDING &&
+                !e.isDead &&
+                e.hp > 0 &&
+                e.isConstructed &&
+                e.typeId === 'shrine'
+            );
+            let anchor = null;
+            let bestDistSq = Infinity;
+            for (const s of shrines) {
+              const dSq = (s.x - WORLD_WIDTH / 2) ** 2 + (s.y - WORLD_HEIGHT / 2) ** 2;
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                anchor = s;
+              }
+            }
+            if (!anchor) anchor = getTeamHq(w, 0);
+            if (anchor) {
+              return {
+                x: clamp(anchor.x, 40, WORLD_WIDTH - 40),
+                y: clamp(anchor.y - 45, 45, WORLD_HEIGHT - 45),
+                label: 'Tap Warp Point',
+              };
+            }
+          }
+          const selSanctum =
+            this._lastUiState?.activeTab === 'base' &&
+            this._lastUiState?.baseSubMode === 'building' &&
+            this._lastUiState?.selectedBuildingId === sanctum.id;
+          if (selSanctum) return null;
+          return { x: sanctum.x, y: sanctum.y, label: 'Select Sanctum' };
+        },
+        isDone: (w) => {
+          const warpRadius = getFaction('lotus')?.warpRadius || 130;
+          const anchors = (w?.entities || []).filter(
+            (e) =>
+              e.team === 0 &&
+              e.kind === ENTITY_KINDS.BUILDING &&
+              !e.isDead &&
+              e.hp > 0 &&
+              e.isConstructed &&
+              (e.isWarpAnchor || e.typeId === 'shrine' || e.typeId === 'monastery')
+          );
+          if (anchors.length === 0) return false;
+          return (w?.entities || []).some(
+            (b) =>
+              b.team === 0 &&
+              b.kind === ENTITY_KINDS.BUILDING &&
+              !b.isDead &&
+              b.hp > 0 &&
+              !b.isMainBase &&
+              b.hasCustomRally &&
+              b.rallyPoint &&
+              anchors.some((a) => Math.hypot(b.rallyPoint.x - a.x, b.rallyPoint.y - a.y) <= warpRadius)
+          );
+        },
+      },
+      {
+        id: 'lotus_sanctum_monks',
+        title: 'Warp In Monks at Set Point',
+        instruction:
+          'Train 1 Acolyte (blink melee) and 1 Channeler (air + ground ranged) from your Lotus Sanctum — watch them warp straight to your Warp-In point!',
+        onEnter: (w) => {
+          if (w?.teams?.[0]) {
+            w.teams[0].minerals = Math.max(w.teams[0].minerals, 360);
+            w.teams[0].gas = Math.max(w.teams[0].gas, 120);
+          }
+        },
+        getUiTarget: (w, ui) => {
+          const sanctum = findTeamBuilding(w, 0, 'sanctum');
+          const acoTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'acolyte') + countQueuedUnits(sanctum, 'acolyte');
+          const chanTotal =
+            countTeamUnits(w, 0, (e) => e.typeId === 'channeler') + countQueuedUnits(sanctum, 'channeler');
+          if (acoTotal < 1) {
+            return this._guideBuildingTrain(w, ui, 'sanctum', 'acolyte', 'TRAIN ACOLYTE', 'military');
+          }
+          if (chanTotal < 1) {
+            return this._guideBuildingTrain(w, ui, 'sanctum', 'channeler', 'TRAIN CHANNELER', 'military');
+          }
+          return null;
+        },
+        getBeacon: (w) => {
+          const sanctum = findTeamBuilding(w, 0, 'sanctum');
+          if (sanctum) {
+            return { x: sanctum.x, y: sanctum.y, label: sanctum.isConstructed ? 'Train Monks' : 'Warping Sanctum...' };
+          }
+          return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Sanctum');
+        },
+        isDone: (w) =>
+          countTeamUnits(w, 0, (e) => e.typeId === 'acolyte') >= 1 &&
+          countTeamUnits(w, 0, (e) => e.typeId === 'channeler') >= 1,
+      },
+      {
+        id: 'lotus_chrono_focus',
+        title: 'Cast Chrono Focus / Eye',
+        instruction:
+          'Tap Chrono Focus above to boost ALL Lotus training & research speed for 12s, or tap Third Eye to scout through Fog!',
+        onEnter: (w) => {
+          this._usedCommandAbility = false;
+          this._usedChronoFocus = false;
+          if (w?.teams?.[0]) {
+            w.teams[0].energy = Math.max(w.teams[0].energy, 65);
+            if (w.teams[0].commandCooldowns) {
+              w.teams[0].commandCooldowns.third_eye = 0;
+              w.teams[0].commandCooldowns.chrono_meditation = 0;
+            }
+          }
+        },
+        getUiTarget: () => ({ selector: '#btn-power-1', label: 'TAP CHRONO' }),
+        getBeacon: (w) => {
+          if (this._lastUiState?.targetingAbility?.kind !== 'command') return null;
+          const enemyHq = getTeamHq(w, 1);
+          return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Tap Map for Eye' } : null;
+        },
+        isDone: (w) =>
+          this._usedChronoFocus ||
+          this._usedCommandAbility ||
+          (w?.teams?.[0]?.buffs?.chronoMeditationTimer || 0) > 0 ||
+          (w?.visionZones || []).some((z) => z.team === 0),
+      },
+      {
+        id: 'lotus_meditation_upgrade',
+        title: 'Meditate on Chi Upgrades',
+        instruction:
+          'Select Science filter -> build a Meditation Hall -> research Focused Chi, Harmonic Barrier, or Astral Resonance!',
+        onEnter: (w) => {
+          if (w?.teams?.[0]) {
+            w.teams[0].minerals = Math.max(w.teams[0].minerals, 280);
+            w.teams[0].gas = Math.max(w.teams[0].gas, 180);
+          }
+        },
+        getUiTarget: (w, ui) => this._guideBuildingResearch(w, ui, 'meditation'),
+        getBeacon: (w) => {
+          const med = findTeamBuilding(w, 0, 'meditation');
+          if (med) {
+            return { x: med.x, y: med.y, label: med.isConstructed ? 'Research Chi' : 'Warping Hall...' };
+          }
+          return this._beaconNearHq(w, 'meditation', 56, -98, 'Build Meditation Hall');
+        },
+        isDone: (w) => (w?.teams?.[0]?.upgrades || []).length >= 1,
+      },
+      {
+        id: 'lotus_chi_blink',
+        title: 'Teleport with Chi Blink',
+        instruction:
+          'Open ARMY -> select Acolytes -> tap Chi Blink skill -> tap the map beacon to warp across obstacles!',
+        onEnter: (w) => {
+          this._usedChiBlink = false;
+          if (countTeamUnits(w, 0, (e) => e.typeId === 'acolyte') < 2) {
+            spawnUnitsNearHq(w, 0, 'acolyte', 2);
+          }
+          for (const e of w?.entities || []) {
+            if (e.team === 0 && e.typeId === 'acolyte' && !e.isDead) {
+              e.abilityCooldown = 0;
+            }
+          }
+        },
+        getUiTarget: (_w, ui) => {
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OPEN ARMY' };
+          }
+          if (!ui?.hasSelectedArmy) {
+            return { selector: '[data-troop-type="acolyte"]', label: 'SELECT ACOLYTE' };
+          }
+          if (ui?.targetingAbility?.abilityId !== 'chi_blink') {
+            return { selector: '[data-unit-ability-id="chi_blink"]', label: 'TAP CHI BLINK' };
+          }
+          return null;
+        },
+        getBeacon: (w) => {
+          const aco = (w?.entities || []).find(
+            (e) => e.team === 0 && !e.isDead && e.typeId === 'acolyte'
+          );
+          const bx = clamp(aco?.x ?? 270, 40, WORLD_WIDTH - 40);
+          const by = clamp((aco?.y ?? 700) - 75, 45, WORLD_HEIGHT - 45);
+          return { x: bx, y: by, label: 'Blink Here' };
+        },
+        isDone: (w) =>
+          this._usedChiBlink ||
+          (w?.effects || []).some((fx) => fx.kind === 'chi_blink'),
+      },
+      {
+        id: 'lotus_skirmish',
+        title: 'Test Chi Shields in Combat!',
+        instruction:
+          'March your Lotus Covenant monks into the Swarm patrol — watch magenta Chi Shields absorb hits and recharge afterward!',
+        onEnter: (w) => {
+          if (countTeamUnits(w, 0, (e) => !e.isWorker) < 4) {
+            spawnUnitsNearHq(w, 0, 'acolyte', 2);
+            spawnUnitsNearHq(w, 0, 'channeler', 2);
+            spawnUnitsNearHq(w, 0, 'sage', 1);
+          }
+          this._patrolIds = typeof w.spawnTutorialPatrol === 'function' ? w.spawnTutorialPatrol() : [];
+        },
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const alive = (w.entities || []).filter(
+            (e) => this._patrolIds.includes(e.id) && !e.isDead && e.hp > 0
+          );
+          if (alive.length === 0) return null;
+          const cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+          const cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+          return { x: cx, y: cy, label: `Overcome Patrol (${alive.length})` };
+        },
+        isDone: (w) => {
+          if (this._patrolIds.length === 0) return true;
+          return !this._patrolIds.some((id) => {
+            const ent = w.getEntityById ? w.getEntityById(id) : (w.entities || []).find((e) => e.id === id);
+            return ent && !ent.isDead && ent.hp > 0;
+          });
+        },
+      },
+    ];
+  }
+
   get currentStep() {
     if (this.finished || this.stepIndex >= this.steps.length) return null;
     return this.steps[this.stepIndex];
   }
 
-  onHudInfoOpened(_key) {
+  onHudInfoOpened(key) {
     this._inspectedHud = true;
+    if (key === 'clock') {
+      this._inspectedClock = true;
+    }
+  }
+
+  onLassoSelected(unitIds) {
+    if (Array.isArray(unitIds) && unitIds.length > 0) {
+      this._lassoSelected = true;
+    }
+  }
+
+  onArmyDeselected() {
+    if (this._lassoSelected) {
+      this._armyDeselected = true;
+    }
   }
 
   onPlayerCommand(cmd) {
@@ -859,15 +1293,30 @@ export class TutorialController {
       if (cmd.abilityId === 'swarm_frenzy') {
         this._usedSwarmFrenzy = true;
       }
+      if (cmd.abilityId === 'chrono_meditation') {
+        this._usedChronoFocus = true;
+      }
     }
     if (cmd.type === 'unit_ability') {
       this._usedUnitAbility = true;
+      if (cmd.abilityId === 'chi_blink') {
+        this._usedChiBlink = true;
+      }
     }
     if (
       (cmd.type === 'command_units' || cmd.type === 'order') &&
       (cmd.order?.type === ORDER_TYPES.HARVEST || cmd.orderType === ORDER_TYPES.HARVEST)
     ) {
       this._harvestOrdered = true;
+      const resId = cmd.order?.targetResourceId ?? cmd.targetResourceId;
+      const res =
+        resId != null
+          ? this.world?.getResourceById?.(resId) ||
+            (this.world?.resources || []).find((r) => r.id === resId)
+          : null;
+      if (res?.kind === 'gold_mineral') {
+        this._goldHarvestOrdered = true;
+      }
     }
   }
 
@@ -879,6 +1328,8 @@ export class TutorialController {
     const total = this.steps.length;
     const nextPartId = getNextTutorialPartId(this.partId);
     const active = !this.dismissed && (this.finished || Boolean(step));
+    const stepInstruction =
+      typeof step?.instruction === 'function' ? step.instruction(this.world) : step?.instruction || '';
     return {
       active,
       dismissed: this.dismissed,
@@ -896,7 +1347,7 @@ export class TutorialController {
         ? nextPartId
           ? `Great work! Starting ${getTutorialPart(nextPartId).title} automatically...`
           : 'You completed the entire Starfront Academy! Launch an AI or Online match!'
-        : step?.instruction || '',
+        : stepInstruction,
       beacon: !this.finished && active && step?.getBeacon ? step.getBeacon(this.world) : null,
       uiTarget:
         !this.finished && active && step?.getUiTarget

@@ -41,6 +41,7 @@ export const ICONS = Object.freeze({
   // Factions
   vanguard: `<polygon points="12,2 17,9 17,17 12,21 7,17 7,9" fill="#38bdf8" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><polygon points="7,12 3,17 7,17" fill="#fb7185" stroke="${S}" stroke-width="1.8" stroke-linejoin="round"/><polygon points="17,12 21,17 17,17" fill="#fb7185" stroke="${S}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.2" fill="#fef08a" stroke="${S}" stroke-width="1.5"/>`,
   swarm: `<path d="M12 4c5 0 8 4 8 9 0 4-3 7-8 7s-8-3-8-7c0-5 3-9 8-9z" fill="#a855f7" stroke="${S}" stroke-width="2"/><path d="M5 8L3 4M19 8l2-4" stroke="#84cc16" stroke-width="2.2" stroke-linecap="round"/><circle cx="9.2" cy="11.5" r="1.8" fill="#a3e635" stroke="${S}" stroke-width="1.2"/><circle cx="14.8" cy="11.5" r="1.8" fill="#a3e635" stroke="${S}" stroke-width="1.2"/><path d="M9 16l3-1.5 3 1.5" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/>`,
+  lotus: `<path d="M12 3c3 4 4 8 0 13-4-5-3-9 0-13z" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><path d="M12 16C7 15 4 12 3 8c4 1 7 3 9 8z" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><path d="M12 16c5-1 8-4 9-8-4 1-7 3-9 8z" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="17.5" r="2.2" fill="#ff2e93" stroke="${S}" stroke-width="1.6"/>`,
 
   // Vanguard Buildings
   cc: `<rect x="4" y="8" width="16" height="12" rx="2" fill="#cbd5e1" stroke="${S}" stroke-width="2"/><rect x="8" y="4" width="8" height="5" rx="1" fill="#38bdf8" stroke="${S}" stroke-width="2"/><rect x="9" y="13" width="6" height="7" fill="#0284c7" stroke="${S}" stroke-width="1.8"/>`,
@@ -63,6 +64,16 @@ export const ICONS = Object.freeze({
   spire: `<polygon points="12,2 17,19 7,19" fill="#a855f7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><path d="M7 14l-3 5M17 14l3 5" stroke="#84cc16" stroke-width="2.2" stroke-linecap="round"/>`,
   spore: `<path d="M9 20l1-7h4l1 7H9z" fill="#c084fc" stroke="${S}" stroke-width="2"/><path d="M4 13c0-5 3.6-8 8-8s8 3 8 8H4z" fill="#84cc16" stroke="${S}" stroke-width="2"/><circle cx="9" cy="9.5" r="1.3" fill="#fef08a"/><circle cx="15" cy="10" r="1.3" fill="#fef08a"/>`,
 
+  // Lotus Covenant Buildings
+  monastery: `<rect x="4" y="12" width="16" height="8" rx="1.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><polygon points="2,13 12,5 22,13" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="16" r="2.5" fill="#ff2e93" stroke="${S}" stroke-width="1.6"/>`,
+  shrine: `<polygon points="12,3 19,12 12,21 5,12" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#f5cba7" stroke="${S}" stroke-width="1.6"/>`,
+  chiwell: `<ellipse cx="12" cy="15" rx="8" ry="5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><circle cx="12" cy="9" r="4" fill="#ff2e93" stroke="${S}" stroke-width="2"/><circle cx="12" cy="9" r="1.4" fill="#ffffff"/>`,
+  sanctum: `<rect x="4" y="10" width="16" height="10" rx="2" fill="#f5cba7" stroke="${S}" stroke-width="2"/><polygon points="3,11 12,4 21,11" fill="#f472b6" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><rect x="9.5" y="13" width="5" height="7" fill="#ff2e93" stroke="${S}" stroke-width="1.6"/>`,
+  meditation: `<circle cx="12" cy="14" r="6.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><polygon points="12,3 15.5,10 8.5,10" fill="#ff2e93" stroke="${S}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="14" r="2" fill="#ff2e93"/>`,
+  astralhall: `<polygon points="12,3 20,9 18,20 6,20 4,9" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="4" fill="#ff2e93" stroke="${S}" stroke-width="1.8"/>`,
+  pagoda: `<polygon points="4,18 20,18 17,13 7,13" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><polygon points="6,13 18,13 15,8 9,8" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><polygon points="9,8 15,8 12,3" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
+  obelisk: `<polygon points="12,2 16,18 8,18" fill="#f5cba7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9" r="2.6" fill="#ff2e93" stroke="${S}" stroke-width="1.6"/><rect x="6" y="18" width="12" height="3" rx="1" fill="#ff2e93" stroke="${S}" stroke-width="1.8"/>`,
+
   // Vanguard Units
   scv: `<rect x="6" y="7" width="12" height="10" rx="3" fill="#facc15" stroke="${S}" stroke-width="2"/><path d="M6 12H3v4M18 12h3v4" fill="none" stroke="${S}" stroke-width="2.2" stroke-linecap="round"/><rect x="8.5" y="9" width="7" height="4" rx="1" fill="#38bdf8" stroke="${S}" stroke-width="1.5"/>`,
   marine: `<circle cx="12" cy="11" r="7" fill="#38bdf8" stroke="${S}" stroke-width="2"/><rect x="8" y="8.5" width="8" height="4" rx="1.5" fill="#fef08a" stroke="${S}" stroke-width="1.6"/><line x1="16" y1="14" x2="21" y2="12" stroke="${S}" stroke-width="2.6" stroke-linecap="round"/>`,
@@ -78,6 +89,14 @@ export const ICONS = Object.freeze({
   hydralisk: `<path d="M8 20c0-6 1-11 4-15 3 4 4 9 4 15H8z" fill="#a855f7" stroke="${S}" stroke-width="2"/><path d="M6 10l3 2M18 10l-3 2" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="9" r="1.5" fill="#fef08a"/>`,
   mutalisk: `<path d="M2 10c4-4 7-3 10 2 3-5 6-6 10-2-3 4-6 5-10 4-4 1-7 0-10-4z" fill="#a855f7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="14" r="3" fill="#84cc16" stroke="${S}" stroke-width="1.8"/>`,
   ultralisk: `<rect x="6" y="7" width="12" height="12" rx="4" fill="#7e22ce" stroke="${S}" stroke-width="2"/><path d="M6 12L2 6l4 2M18 12l4-6-4 2" fill="#facc15" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="11" r="1.3" fill="#ef4444"/><circle cx="14" cy="11" r="1.3" fill="#ef4444"/>`,
+
+  // Lotus Covenant Units
+  initiate: `<circle cx="12" cy="10" r="5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><path d="M6 20c0-4 2.5-6 6-6s6 2 6 6H6z" fill="#ff2e93" stroke="${S}" stroke-width="2"/><circle cx="12" cy="9.5" r="1.3" fill="#ff2e93"/>`,
+  acolyte: `<circle cx="12" cy="8.5" r="4.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><path d="M5 19c1-4 3.5-6 7-6s6 2 7 6H5z" fill="#ff2e93" stroke="${S}" stroke-width="2"/><path d="M4 12l4 2M20 12l-4 2" stroke="#ff2e93" stroke-width="2.4" stroke-linecap="round"/>`,
+  channeler: `<circle cx="12" cy="9" r="4.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><polygon points="6,20 12,12 18,20" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="19" cy="8" r="2.4" fill="#ff2e93" stroke="${S}" stroke-width="1.6"/>`,
+  sage: `<circle cx="12" cy="9" r="5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><path d="M4 18c2-4 5-6 8-6s6 2 8 6" fill="#ff2e93" stroke="${S}" stroke-width="2"/><circle cx="12" cy="16" r="3" fill="#f9a8d4" stroke="${S}" stroke-width="1.6"/>`,
+  skymonk: `<circle cx="12" cy="9" r="4.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><path d="M3 13c3-2 6-1 9 2 3-3 6-4 9-2-3 4-6 5-9 4-3 1-6 0-9-4z" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
+  avatar: `<polygon points="12,2 19,10 15,21 9,21 5,10" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="4" fill="#f5cba7" stroke="${S}" stroke-width="1.8"/><circle cx="12" cy="10" r="1.6" fill="#ffffff"/>`,
 
   // Commander Powers, Unit Abilities & Tech Upgrades
   scanner_sweep: `<circle cx="12" cy="12" r="8" fill="none" stroke="#38bdf8" stroke-width="2.2"/><circle cx="12" cy="12" r="4" fill="none" stroke="${S}" stroke-width="1.8"/><line x1="12" y1="12" x2="18" y2="6" stroke="#facc15" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="${S}"/>`,
@@ -95,6 +114,13 @@ export const ICONS = Object.freeze({
   razor_claws: `<path d="M5 18C6 10 11 5 19 4c-2 6-5 11-11 14H5z" fill="#facc15" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
   acid_spines: `<polygon points="12,2 16,13 12,21 8,13" fill="#a3e635" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
   carapace_armor: `<path d="M12 3l7 3v5.5c0 4.8-3 8.4-7 9.8-4-1.4-7-5-7-9.8V6l7-3z" fill="#a855f7" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
+  third_eye: `<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z" fill="#f5cba7" stroke="${S}" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#ff2e93" stroke="${S}" stroke-width="1.8"/><circle cx="12" cy="12" r="1.3" fill="#ffffff"/>`,
+  chrono_meditation: `<circle cx="12" cy="12" r="8.5" fill="#f5cba7" stroke="${S}" stroke-width="2"/><polyline points="12,6.5 12,12 16.5,14" fill="none" stroke="#ff2e93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  chi_blink: `<polygon points="13,2 5,13 11,13 10,22 19,10 13,10" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/>`,
+  astral_storm: `<circle cx="12" cy="12" r="8" fill="#ff2e93" stroke="${S}" stroke-width="2"/><path d="M8 12a4 4 0 0 1 8 0M12 6v12" stroke="#f5cba7" stroke-width="2" stroke-linecap="round"/>`,
+  focused_chi: `<circle cx="12" cy="12" r="6" fill="#ff2e93" stroke="${S}" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="#f5cba7"/>`,
+  harmonic_barrier: `<path d="M12 3l7 3v5.5c0 4.8-3 8.4-7 9.8-4-1.4-7-5-7-9.8V6l7-3z" fill="#ff2e93" stroke="${S}" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="11.5" r="2.4" fill="#f5cba7"/>`,
+  astral_resonance: `<circle cx="12" cy="12" r="3" fill="#ff2e93" stroke="${S}" stroke-width="1.8"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="#f5cba7" stroke-width="2" stroke-dasharray="3 2"/>`,
 });
 
 export function renderIcon(key, className = '') {

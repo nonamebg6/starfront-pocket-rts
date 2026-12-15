@@ -1,4 +1,5 @@
 import {
+  APP_VERSION_LABEL,
   ENTITY_KINDS,
   MATCH_PHASE,
   MATCH_STATUS,
@@ -30,6 +31,23 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+export function getConstructOrderForFaction(faction) {
+  if (!faction || !faction.buildings) return [];
+  const preferredByFaction = {
+    vanguard: ['depot', 'refinery', 'barracks', 'techlab', 'factory', 'starport', 'turret', 'cc'],
+    swarm: ['biopod', 'extractor', 'pool', 'evo', 'warren', 'hydraden', 'spire', 'spore', 'hatchery'],
+    lotus: ['shrine', 'chiwell', 'sanctum', 'meditation', 'astralhall', 'pagoda', 'obelisk', 'monastery'],
+  };
+  const keys = Object.keys(faction.buildings);
+  const preferred = (preferredByFaction[faction.id] || []).filter((id) => faction.buildings[id]);
+  for (const id of keys) {
+    if (!preferred.includes(id)) {
+      preferred.push(id);
+    }
+  }
+  return preferred;
 }
 
 export function getAllArmyTargetTypes(units, faction) {
@@ -110,6 +128,84 @@ export function computeSyncedArmySelection(units, faction, uiState) {
   };
 }
 
+export function collectSelectedUnitAbilities(units, selectedUnitIds, factionId) {
+  const selSet =
+    selectedUnitIds instanceof Set ? selectedUnitIds : new Set(selectedUnitIds || []);
+  if (selSet.size === 0) return [];
+
+  const faction = getFaction(factionId);
+  const unitOrder = faction ? Object.keys(faction.units || {}) : [];
+  const rankMap = new Map(unitOrder.map((t, idx) => [t, idx]));
+
+  const abilityMap = new Map();
+  for (const u of units || []) {
+    if (!selSet.has(u.id)) continue;
+    const def = getUnitDef(u.factionId || factionId, u.typeId);
+    const ab = def?.ability;
+    if (!ab) continue;
+
+    let entry = abilityMap.get(ab.id);
+    if (!entry) {
+      entry = {
+        ability: ab,
+        orderRank: rankMap.has(u.typeId) ? rankMap.get(u.typeId) : 999,
+        eligibleUnits: [],
+        readyUnits: [],
+        minCd: Infinity,
+      };
+      abilityMap.set(ab.id, entry);
+    }
+    entry.eligibleUnits.push(u);
+    const cd = u.abilityCooldown || 0;
+    if (cd <= 0) {
+      entry.readyUnits.push(u);
+    }
+    const ceilCd = Math.ceil(cd);
+    if (ceilCd < entry.minCd) entry.minCd = ceilCd;
+  }
+
+  return Array.from(abilityMap.values())
+    .sort((a, b) => a.orderRank - b.orderRank)
+    .map((entry) => ({
+      ...entry,
+      minCd: Number.isFinite(entry.minCd) ? Math.max(0, entry.minCd) : 0,
+      allSieged:
+        entry.ability.id === 'siege_toggle' &&
+        entry.eligibleUnits.length > 0 &&
+        entry.eligibleUnits.every((u) => Boolean(u.isSieged)),
+    }));
+}
+
+export function applyTroopCardSelection(uiState, typeId, { isDoubleTap = false } = {}) {
+  const nextTypes = new Set(uiState?.selectedUnitTypes || []);
+  if (isDoubleTap) {
+    return {
+      allArmyMode: false,
+      lassoUnitIds: null,
+      subsetMode: 'all',
+      selectedUnitTypes: new Set([typeId]),
+      userDeselected: false,
+    };
+  }
+
+  if (nextTypes.has(typeId)) {
+    nextTypes.delete(typeId);
+  } else {
+    nextTypes.add(typeId);
+  }
+  const subsetMode =
+    uiState?.subsetMode === 'squadA' || uiState?.subsetMode === 'squadB'
+      ? 'all'
+      : uiState?.subsetMode || 'all';
+  return {
+    allArmyMode: false,
+    lassoUnitIds: null,
+    subsetMode,
+    selectedUnitTypes: nextTypes,
+    userDeselected: nextTypes.size === 0,
+  };
+}
+
 export class HUDController {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -173,7 +269,10 @@ export class HUDController {
     this._armyLayoutSig = '';
     this._armyCardRefs = new Map();
     this._armyAllTargetTypes = [];
+    this._unitAbilityBtnRefs = new Map();
+    this._abilityLayoutSig = '';
     this._lastAbilitySig = '';
+    this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
 
@@ -267,11 +366,12 @@ export class HUDController {
       btnArmyDeselect: id('btn-army-deselect'),
       armyDeselectCnt: id('army-deselect-cnt'),
       btnBindSquad: id('btn-bind-squad'),
-      btnUnitAbility: id('btn-unit-ability'),
+      unitAbilitiesGroup: id('unit-abilities-group'),
 
       // Guide / Pause modal
       guideModal: id('guide-modal'),
       guideModalTitle: id('guide-modal-title'),
+      guideVersionBadge: id('guide-version-badge'),
       btnCloseGuide: id('btn-close-guide'),
       inmatchPauseBar: id('inmatch-pause-bar'),
       btnPauseResume: id('btn-pause-resume'),
@@ -296,6 +396,9 @@ export class HUDController {
       tutorialPointerLabel: id('tutorial-pointer-label'),
     };
     hydrateStaticIcons(document);
+    if (this._el.guideVersionBadge) {
+      this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
+    }
   }
 
   _bindEvents() {
@@ -668,8 +771,6 @@ export class HUDController {
       }
     });
 
-    el.btnUnitAbility?.addEventListener('click', () => this._onUnitAbilityClick());
-
     // Guide Modal
     el.btnCloseGuide?.addEventListener('click', () => this.closeGuideModal());
     el.btnPauseResume?.addEventListener('click', () => this.closeGuideModal());
@@ -957,7 +1058,10 @@ export class HUDController {
     this._armyLayoutSig = '';
     this._armyCardRefs.clear();
     this._armyAllTargetTypes = [];
+    this._unitAbilityBtnRefs.clear();
+    this._abilityLayoutSig = '';
     this._lastAbilitySig = '';
+    this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
 
@@ -1097,6 +1201,7 @@ export class HUDController {
       this._updateArmyPanel(this._latestSnapshot);
     }
     this._updateOverlayBars();
+    this.callbacks.onArmyDeselected?.();
   }
 
   _selectDefaultArmyTypes() {
@@ -1112,6 +1217,30 @@ export class HUDController {
     this.uiState.selectedUnitTypes = new Set(targets);
   }
 
+  selectOnlyUnitType(typeId) {
+    if (!typeId) return;
+    const snap = this._latestSnapshot;
+    const factionId = snap?.factionId || this.lobbyConfig.playerFaction || 'vanguard';
+    const next = applyTroopCardSelection(this.uiState, typeId, { isDoubleTap: true });
+    this.uiState.allArmyMode = next.allArmyMode;
+    this.uiState.lassoUnitIds = next.lassoUnitIds;
+    this.uiState.subsetMode = next.subsetMode;
+    this.uiState.selectedUnitTypes = next.selectedUnitTypes;
+    this._userDeselectedArmy = next.userDeselected;
+    this.setActiveTab('army', true);
+    this._syncArmySelectionState();
+    this._syncArmyRow1Buttons();
+    this._lastArmyCardsSig = '';
+    this._lastAbilitySig = '';
+    if (this._latestSnapshot) {
+      this._updateArmyPanel(this._latestSnapshot);
+    }
+    this._updateOverlayBars();
+    const uDef = getUnitDef(factionId, typeId);
+    const label = uDef?.name || typeId;
+    this.showToast(`Selected ${label}s only`, 1300);
+  }
+
   cancelTransientModes() {
     this.uiState.placementMode = null;
     this.uiState.targetingAbility = null;
@@ -1125,6 +1254,7 @@ export class HUDController {
   _getHudInfoContent(key) {
     const factionId = this._latestSnapshot?.factionId || this.lobbyConfig.playerFaction || 'vanguard';
     const isSwarm = factionId === 'swarm';
+    const isLotus = factionId === 'lotus';
     switch (key) {
       case 'minerals':
         return {
@@ -1136,14 +1266,18 @@ export class HUDController {
           title: `${renderIcon('gas', 'ico-sm')}<span>Gas</span>`,
           body: isSwarm
             ? 'Advanced tech resource harvested by building an Extractor on a green Gas Geyser (auto-assigns 2 Drones).'
-            : 'Advanced tech resource harvested by building a Refinery on a green Gas Geyser (auto-assigns 2 SCVs).',
+            : isLotus
+              ? 'Advanced tech resource harvested by building a Chi Well on a green Gas Geyser (auto-assigns 2 Initiates).'
+              : 'Advanced tech resource harvested by building a Refinery on a green Gas Geyser (auto-assigns 2 SCVs).',
         };
       case 'supply':
         return {
           title: `${renderIcon('supply', 'ico-sm')}<span>Capacity (Used / Max)</span>`,
           body: isSwarm
             ? 'Current army size vs max Capacity. Build Bio-Pods (+10 capacity + Bio-Creep) or Hatcheries (+12) to train more units.'
-            : 'Current army size vs max Capacity. Build Capacity Depots (+10 capacity, auto-lower for allies) or Command Centers (+12) to train more units.',
+            : isLotus
+              ? 'Current army size vs max Capacity. Build Spirit Shrines (+10 capacity + Spirit Warp-In) or Monasteries (+12) to train more units.'
+              : 'Current army size vs max Capacity. Build Capacity Depots (+10 capacity, auto-lower for allies) or Command Centers (+12) to train more units.',
         };
       case 'energy':
         return {
@@ -1152,8 +1286,8 @@ export class HUDController {
         };
       case 'clock':
         return {
-          title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock</span>`,
-          body: '3:30 Regulation → 1:00 Overtime (2× mining & energy, Sudden Death) → 4:30 Tiebreaker (main bases drain HP). Tutorial & Testing modes have no timer limit.',
+          title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock &amp; Win Conditions</span>`,
+          body: 'Win instantly by destroying ALL enemy Main Bases! At 3:30 -> 2X Overtime (double mining & energy, Sudden Death). At 4:30 -> Tiebreaker drains base HP until the stronger base wins.',
         };
       default:
         return null;
@@ -1401,6 +1535,7 @@ export class HUDController {
       if (!btn || !ab) return;
       btn.dataset.abilityId = ab.id;
       btn.classList.toggle('swarm-pwr', factionId === 'swarm');
+      btn.classList.toggle('lotus-pwr', factionId === 'lotus');
       const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
       const isTargeting =
         this.uiState.targetingAbility?.kind === 'command' &&
@@ -1409,11 +1544,16 @@ export class HUDController {
       btn.classList.toggle('targeting', isTargeting);
       btn.classList.toggle('not-ready', notReady);
       btn.disabled = snapshot.status !== MATCH_STATUS.PLAYING;
-      btn.title = `${ab.name} (${ab.energyCost}E): ${ab.description}`;
+      const nextTitle = `${ab.name} (${ab.energyCost}E): ${ab.description}`;
+      if (btn.title !== nextTitle) btn.title = nextTitle;
       const icoEl = btn.querySelector('.pwr-ico');
       const costEl = btn.querySelector('.pwr-cost');
-      if (icoEl) icoEl.innerHTML = renderIcon(ab.icon);
-      if (costEl) costEl.textContent = cd > 0 ? `${cd}s` : `${ab.energyCost}E`;
+      if (icoEl && icoEl.dataset.icoKey !== ab.icon) {
+        icoEl.dataset.icoKey = ab.icon;
+        icoEl.innerHTML = renderIcon(ab.icon);
+      }
+      const costTxt = cd > 0 ? `${cd}s` : `${ab.energyCost}E`;
+      if (costEl && costEl.textContent !== costTxt) costEl.textContent = costTxt;
     });
   }
 
@@ -1536,10 +1676,7 @@ export class HUDController {
       buildings.filter((b) => b.isConstructed).map((b) => b.typeId)
     );
 
-    const order =
-      faction.id === 'vanguard'
-        ? ['depot', 'refinery', 'barracks', 'techlab', 'factory', 'starport', 'turret', 'cc']
-        : ['biopod', 'extractor', 'pool', 'evo', 'warren', 'hydraden', 'spire', 'spore', 'hatchery'];
+    const order = getConstructOrderForFaction(faction);
 
     const activeFilter = this.uiState.buildFilter || 'all';
     const filteredOrder = order.filter((typeId) => {
@@ -1550,6 +1687,7 @@ export class HUDController {
 
     const sig = [
       'construct',
+      faction.id,
       activeFilter,
       Math.floor(ts.minerals ?? 0),
       Math.floor(ts.gas ?? 0),
@@ -1691,6 +1829,7 @@ export class HUDController {
       building.id,
       building.isConstructed ? '1' : Math.round((building.buildProgress || 0) * 20),
       Math.round(building.hp),
+      Math.round(building.shield || 0),
       Math.floor(ts.minerals ?? 0),
       Math.floor(ts.gas ?? 0),
       Math.floor(ts.supplyUsed ?? 0),
@@ -1739,6 +1878,7 @@ export class HUDController {
       if (def.trains?.length > 0 && building.isConstructed) {
         rallyBtn = document.createElement('button');
         rallyBtn.type = 'button';
+        rallyBtn.dataset.action = 'set-rally';
         rallyBtn.addEventListener('click', () => {
           this.callbacks.onUiSound?.('click');
           this.uiState.settingRally = !this.uiState.settingRally;
@@ -1900,15 +2040,22 @@ export class HUDController {
     // Update Inspector DOM in-place so rapid taps never get dropped
     const refs = this._inspectorRefs;
     const statusLabel = building.isConstructed
-      ? `${Math.ceil(building.hp)}/${building.maxHp} HP`
+      ? building.maxShield > 0
+        ? `${Math.ceil(building.hp)}/${building.maxHp} HP · ${Math.ceil(building.shield || 0)}/${building.maxShield} SHD`
+        : `${Math.ceil(building.hp)}/${building.maxHp} HP`
       : `Building ${Math.round((building.buildProgress || 0) * 100)}%`;
     refs.hpEl.textContent = statusLabel;
 
     if (refs.rallyBtn) {
+      const isLotusWarp = building.factionId === 'lotus' && !building.isMainBase;
       refs.rallyBtn.className = `chunky-btn btn-xs ${this.uiState.settingRally ? 'btn-yellow' : 'btn-cyan'}`;
-      refs.rallyBtn.innerHTML = this.uiState.settingRally
-        ? '<span>Tap Map...</span>'
-        : `${renderIcon('rally', 'ico-sm')}<span>Set Rally</span>`;
+      const rallyKey = `${this.uiState.settingRally ? '1' : '0'}:${isLotusWarp ? '1' : '0'}`;
+      if (refs.rallyBtn.dataset.rallyKey !== rallyKey) {
+        refs.rallyBtn.dataset.rallyKey = rallyKey;
+        refs.rallyBtn.innerHTML = this.uiState.settingRally
+          ? `<span>${isLotusWarp ? 'Tap Aura...' : 'Tap Map...'}</span>`
+          : `${renderIcon('rally', 'ico-sm')}<span>${isLotusWarp ? 'Set Warp' : 'Set Rally'}</span>`;
+      }
     }
 
     const canSalvage = !building.isMainBase || mainBaseCount > 1;
@@ -1998,12 +2145,14 @@ export class HUDController {
     for (const u of units) {
       let g = groups.get(u.typeId);
       if (!g) {
-        g = { typeId: u.typeId, units: [], hpSum: 0, maxHpSum: 0 };
+        g = { typeId: u.typeId, units: [], hpSum: 0, maxHpSum: 0, shieldSum: 0, maxShieldSum: 0 };
         groups.set(u.typeId, g);
       }
       g.units.push(u);
       g.hpSum += u.hp;
       g.maxHpSum += u.maxHp || 1;
+      g.shieldSum += u.shield || 0;
+      g.maxShieldSum += u.maxShield || 0;
     }
 
     this._syncArmySelectionState();
@@ -2038,7 +2187,9 @@ export class HUDController {
       this.uiState.lassoUnitIds ? this.uiState.lassoUnitIds.size : '',
       ...orderedTypes.map((t) => {
         const g = groups.get(t);
-        const hpPct = Math.round((g.hpSum / Math.max(1, g.maxHpSum)) * 20);
+        const hpPct = Math.round(
+          ((g.hpSum + g.shieldSum) / Math.max(1, g.maxHpSum + g.maxShieldSum)) * 20
+        );
         return `${t}:${g.units.length}:${hpPct}`;
       }),
     ].join('|');
@@ -2127,28 +2278,37 @@ export class HUDController {
           <div class="tc-hp-bar"><div class="tc-hp-fill"></div></div>
         `;
         card.addEventListener('click', () => {
-          this.callbacks.onUiSound?.('select');
-          this.uiState.allArmyMode = false;
-          this.uiState.lassoUnitIds = null;
-          if (this.uiState.subsetMode === 'squadA' || this.uiState.subsetMode === 'squadB') {
-            this.uiState.subsetMode = 'all';
-          }
-          if (this.uiState.selectedUnitTypes.has(typeId)) {
-            this.uiState.selectedUnitTypes.delete(typeId);
-            if (this.uiState.selectedUnitTypes.size === 0) {
-              this._userDeselectedArmy = true;
-            }
+          const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          const isDoubleTap =
+            this._lastTroopCardTap &&
+            this._lastTroopCardTap.typeId === typeId &&
+            nowMs - this._lastTroopCardTap.time <= 380;
+          if (isDoubleTap) {
+            this._lastTroopCardTap = null;
+            this.callbacks.onUiSound?.('confirm');
           } else {
-            this.uiState.selectedUnitTypes.add(typeId);
-            this._userDeselectedArmy = false;
+            this._lastTroopCardTap = { typeId, time: nowMs };
+            this.callbacks.onUiSound?.('select');
           }
+
+          const next = applyTroopCardSelection(this.uiState, typeId, { isDoubleTap });
+          this.uiState.allArmyMode = next.allArmyMode;
+          this.uiState.lassoUnitIds = next.lassoUnitIds;
+          this.uiState.subsetMode = next.subsetMode;
+          this.uiState.selectedUnitTypes = next.selectedUnitTypes;
+          this._userDeselectedArmy = next.userDeselected;
+
           this._syncArmySelectionState();
           this._syncArmyRow1Buttons();
           this._lastArmyCardsSig = '';
+          this._lastAbilitySig = '';
           if (this._latestSnapshot) {
             this._updateArmyPanel(this._latestSnapshot);
           }
           this._updateOverlayBars();
+          if (isDoubleTap) {
+            this.showToast(`Selected ${uDef?.name || typeId}s only`, 1200);
+          }
         });
         this._armyCardRefs.set(typeId, {
           card,
@@ -2163,8 +2323,8 @@ export class HUDController {
     // Update ALL ARMY + individual cards in-place
     const allRef = this._armyCardRefs.get('__all__');
     if (allRef) {
-      const totalHp = allTargetUnits.reduce((s, u) => s + u.hp, 0);
-      const totalMax = allTargetUnits.reduce((s, u) => s + (u.maxHp || 1), 0);
+      const totalHp = allTargetUnits.reduce((s, u) => s + u.hp + (u.shield || 0), 0);
+      const totalMax = allTargetUnits.reduce((s, u) => s + (u.maxHp || 1) + (u.maxShield || 0), 0);
       const allHpPct = Math.round((totalHp / Math.max(1, totalMax)) * 100);
       allRef.card.classList.toggle('selected', isFullAllArmyActive);
       if (allRef.cntEl) allRef.cntEl.textContent = String(allTargetUnits.length);
@@ -2176,7 +2336,9 @@ export class HUDController {
       const g = groups.get(typeId);
       if (!ref || !g) continue;
       const isSel = this.uiState.selectedUnitTypes.has(typeId);
-      const hpPct = Math.round((g.hpSum / Math.max(1, g.maxHpSum)) * 100);
+      const hpPct = Math.round(
+        ((g.hpSum + g.shieldSum) / Math.max(1, g.maxHpSum + g.maxShieldSum)) * 100
+      );
       const hpColor = hpPct > 55 ? '#22c55e' : hpPct > 28 ? '#facc15' : '#ef4444';
       ref.card.classList.toggle('selected', isSel);
       if (ref.cntEl) ref.cntEl.textContent = `×${g.units.length}`;
@@ -2227,76 +2389,82 @@ export class HUDController {
   }
 
   _updateContextualUnitAbilityButton(units, factionId) {
-    const btn = this._el.btnUnitAbility;
-    if (!btn) return;
-    const selectedIds = this.uiState.selectedUnitIds;
-    const selectedUnits = units.filter((u) => selectedIds.has(u.id));
+    const container = this._el.unitAbilitiesGroup;
+    if (!container) return;
 
-    let chosenAbility = null;
-    let eligibleUnits = [];
-    for (const u of selectedUnits) {
-      const def = getUnitDef(factionId, u.typeId);
-      if (def?.ability) {
-        if (!chosenAbility) {
-          chosenAbility = def.ability;
-          eligibleUnits.push(u);
-        } else if (chosenAbility.id === def.ability.id) {
-          eligibleUnits.push(u);
-        }
-      }
-    }
+    const entries = collectSelectedUnitAbilities(units, this.uiState.selectedUnitIds, factionId);
+    const activeTargetId =
+      this.uiState.targetingAbility?.kind === 'unit'
+        ? this.uiState.targetingAbility.abilityId
+        : '';
 
-    const readyUnits = eligibleUnits.filter((u) => (u.abilityCooldown || 0) <= 0);
-    const minCd = eligibleUnits.reduce(
-      (min, u) => Math.min(min, Math.ceil(u.abilityCooldown || 0)),
-      Infinity
-    );
-    const isTargeting =
-      this.uiState.targetingAbility?.kind === 'unit' &&
-      this.uiState.targetingAbility?.abilityId === chosenAbility?.id;
-
-    const abSig = chosenAbility
-      ? `${chosenAbility.id}:${readyUnits.length}:${Number.isFinite(minCd) ? minCd : 0}:${isTargeting ? 1 : 0}`
+    const layoutSig = entries.map((e) => e.ability.id).join('|');
+    const abSig = entries.length
+      ? entries
+          .map(
+            (e) =>
+              `${e.ability.id}:${e.readyUnits.length}:${e.minCd}:${e.allSieged ? 1 : 0}:${activeTargetId === e.ability.id ? 1 : 0}`
+          )
+          .join('|')
       : 'none';
+
     if (abSig === this._lastAbilitySig) return;
     this._lastAbilitySig = abSig;
 
-    if (!chosenAbility) {
-      btn.classList.add('hidden');
-      return;
+    if (layoutSig !== this._abilityLayoutSig) {
+      this._abilityLayoutSig = layoutSig;
+      this._unitAbilityBtnRefs.clear();
+      container.innerHTML = '';
+
+      for (const entry of entries) {
+        const ab = entry.ability;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mini-chip chip-ability';
+        btn.dataset.unitAbilityId = ab.id;
+        btn.title = ab.description || ab.name;
+        btn.addEventListener('click', () => this._onUnitAbilityClick(ab.id));
+        container.appendChild(btn);
+        this._unitAbilityBtnRefs.set(ab.id, btn);
+      }
     }
 
-    btn.classList.remove('hidden');
-    btn.classList.toggle('targeting', isTargeting);
-    btn.disabled = readyUnits.length === 0;
-    btn.innerHTML =
-      readyUnits.length > 0
-        ? `${renderIcon(chosenAbility.icon, 'ico-sm')}<span>${escapeHtml(chosenAbility.name)}</span>`
-        : `${renderIcon(chosenAbility.icon, 'ico-sm')}<span>${minCd}s</span>`;
-    btn.title = chosenAbility.description || chosenAbility.name;
-    btn.dataset.unitAbilityId = chosenAbility.id;
+    for (const entry of entries) {
+      const ab = entry.ability;
+      const btn = this._unitAbilityBtnRefs.get(ab.id);
+      if (!btn) continue;
+
+      const isTargeting = activeTargetId === ab.id;
+      const labelText =
+        entry.readyUnits.length > 0
+          ? ab.id === 'siege_toggle' && entry.allSieged
+            ? 'Unsiege'
+            : ab.name
+          : `${entry.minCd}s`;
+      btn.classList.toggle('targeting', isTargeting);
+      btn.disabled = entry.readyUnits.length === 0;
+      const html = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(labelText)}</span>`;
+      if (btn.innerHTML !== html) {
+        btn.innerHTML = html;
+      }
+    }
   }
 
-  _onUnitAbilityClick() {
+  _onUnitAbilityClick(abilityId = null) {
     const snap = this._latestSnapshot;
     if (!snap || snap.status !== MATCH_STATUS.PLAYING) return;
     const viewerTeam = snap.viewerTeam === 1 ? 1 : 0;
     const units = this._getFriendlyUnits(snap, viewerTeam);
     const factionId = snap.factionId || 'vanguard';
 
-    const selected = units.filter((u) => this.uiState.selectedUnitIds.has(u.id));
-    let ability = null;
-    const eligibleIds = [];
-    for (const u of selected) {
-      const def = getUnitDef(factionId, u.typeId);
-      if (def?.ability && (u.abilityCooldown || 0) <= 0) {
-        if (!ability) ability = def.ability;
-        if (def.ability.id === ability.id) {
-          eligibleIds.push(u.id);
-        }
-      }
-    }
-    if (!ability || eligibleIds.length === 0) return;
+    const entries = collectSelectedUnitAbilities(units, this.uiState.selectedUnitIds, factionId);
+    const chosen = abilityId
+      ? entries.find((e) => e.ability.id === abilityId)
+      : entries[0];
+    if (!chosen || chosen.readyUnits.length === 0) return;
+
+    const ability = chosen.ability;
+    const eligibleIds = chosen.readyUnits.map((u) => u.id);
 
     if (ability.targetType === 'point') {
       if (
@@ -2312,7 +2480,7 @@ export class HUDController {
           abilityId: ability.id,
           name: ability.name,
           unitIds: eligibleIds,
-          radius: ability.splashRadius || 28,
+          radius: ability.radius || ability.splashRadius || 24,
           x: null,
           y: null,
         };
@@ -2371,7 +2539,12 @@ export class HUDController {
       return;
     }
     if (this.uiState.settingRally) {
-      el.arenaPromptText.textContent = 'Tap map to set Rally Point';
+      const snap = this._latestSnapshot;
+      const selB = (snap?.entities || []).find((e) => e.id === this.uiState.selectedBuildingId);
+      const isLotusWarp = selB?.factionId === 'lotus' && !selB?.isMainBase;
+      el.arenaPromptText.textContent = isLotusWarp
+        ? 'Tap inside Magenta Aura to Warp-In (or map to Rally)'
+        : 'Tap map to set Rally Point';
       el.arenaPromptChip.classList.remove('hidden');
       el.btnPromptCancel?.classList.remove('hidden');
       return;
@@ -2408,6 +2581,9 @@ export class HUDController {
   openGuideModal(inMatch = false) {
     this._isInMatchGuide = inMatch;
     this._el.inmatchPauseBar?.classList.toggle('hidden', !inMatch);
+    if (this._el.guideVersionBadge) {
+      this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
+    }
     if (this._el.guideModalTitle) {
       this._el.guideModalTitle.innerHTML = inMatch
         ? `${renderIcon('pause', 'ico-sm')}<span>PAUSE &amp; FIELD GUIDE</span>`
@@ -2445,6 +2621,7 @@ export class HUDController {
             <li><b>[BASE &amp; BUILD]:</b> Tap or drag buildings straight from cards onto the map! Tap a building on the map to inspect &amp; train units.</li>
             <li><b>[ARMY]:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, choose <b>All / 1 Scout / 50% Split / Squad A/B</b>, then tap the map to command!</li>
             <li><b>Auto-Gate Depots:</b> Vanguard Capacity Depots automatically lower for friendly ground troops and block enemy ground troops!</li>
+            <li><b>Lotus Chi &amp; Warp-In:</b> Lotus Covenant units regenerate Hot Magenta Chi Shields out of combat. Monasteries &amp; Spirit Shrines project a 130px Magenta Warp Field — tap <b>Set Warp</b> on a Sanctum/Hall/Pagoda inside that aura to spawn monks directly at the set point!</li>
           </ul>
         </div>
       `;

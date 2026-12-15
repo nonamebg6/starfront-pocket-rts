@@ -21,7 +21,7 @@
           <img src="/assets/icon.svg" alt="Starfront Emblem" class="brand-logo" />
           <div class="brand-titles">
             <h1 class="brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
-            <p class="brand-sub">3-Min Action RTS · Vanguard vs Swarm</p>
+            <p class="brand-sub">3-Min Action RTS · Vanguard · Swarm · Lotus</p>
           </div>
           <button id="btn-lobby-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound"><span class="ico-slot" data-ico="sound_on"></span></button>
         </div>
@@ -67,7 +67,7 @@
         <!-- Faction Selection -->
         <div class="cartoon-panel">
           <div class="panel-label">YOUR FACTION</div>
-          <div id="player-faction-cards" class="card-grid two-col">
+          <div id="player-faction-cards" class="card-grid three-col">
             <button class="select-card faction-card active" type="button" data-faction="vanguard">
               <div class="card-badge badge-cyan">MECH &amp; LASER</div>
               <div class="card-title"><span class="ico-slot" data-ico="vanguard"></span><span>Terran Vanguard</span></div>
@@ -78,6 +78,11 @@
               <div class="card-title"><span class="ico-slot" data-ico="swarm"></span><span>Kryll Swarm</span></div>
               <div class="card-desc">Twin Buglings, Bio-Creep Heal, Mutalisks &amp; Frenzy!</div>
             </button>
+            <button class="select-card faction-card" type="button" data-faction="lotus">
+              <div class="card-badge badge-magenta">CHI &amp; WARP</div>
+              <div class="card-title"><span class="ico-slot" data-ico="lotus"></span><span>Lotus Covenant</span></div>
+              <div class="card-desc">Chi Shields, Frontline Warp-In, Blink Monks &amp; Astral Storm!</div>
+            </button>
           </div>
 
           <!-- AI Opponent Settings -->
@@ -87,6 +92,7 @@
               <div class="mini-pills" id="ai-faction-pills">
                 <button class="pill-btn" type="button" data-ai-faction="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard</span></button>
                 <button class="pill-btn active" type="button" data-ai-faction="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm</span></button>
+                <button class="pill-btn" type="button" data-ai-faction="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus</span></button>
               </div>
             </div>
             <div id="ai-diff-row" class="sub-row">
@@ -104,7 +110,7 @@
             <div id="tutorial-mode-note" class="tutorial-mode-note hidden">
               <div class="tut-mode-intro">
                 <span class="ico-slot" data-ico="mode_tutorial" data-ico-class="ico-sm"></span>
-                <span><strong>Starfront Academy (4 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
+                <span><strong>Starfront Academy (5 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
               </div>
               <div id="tutorial-part-list" class="tut-part-grid">
                 <button class="tut-part-card active" type="button" data-tut-part="part1_building">
@@ -129,7 +135,7 @@
                     <span id="tut-done-part3_battling" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>Battling &amp; Winning</span></div>
-                  <div class="tut-part-desc">Watchtowers, Powers, Abilities &amp; HQ Win</div>
+                  <div class="tut-part-desc">Win Rules, Lasso, Watchtower &amp; HQ Push</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part4_factions">
                   <div class="tut-part-top">
@@ -138,6 +144,14 @@
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Kryll Swarm Faction</span></div>
                   <div class="tut-part-desc">Bio-Creep, Twin Buglings, Roaches &amp; Frenzy</div>
+                </button>
+                <button class="tut-part-card tut-part-wide" type="button" data-tut-part="part5_lotus">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 5</span>
+                    <span id="tut-done-part5_lotus" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Covenant Faction</span></div>
+                  <div class="tut-part-desc">Chi Shields, Set Warp-In Point, Blink &amp; Chrono</div>
                 </button>
               </div>
             </div>
@@ -304,7 +318,7 @@
               <button class="mini-chip chip-order active" type="button" data-order="attack_move">A-Move</button>
               <button class="mini-chip chip-order" type="button" data-order="move">Move</button>
               <button class="mini-chip chip-order" type="button" data-order="hold">Hold</button>
-              <button id="btn-unit-ability" class="mini-chip chip-ability hidden" type="button"></button>
+              <div id="unit-abilities-group" class="unit-abilities-group"></div>
             </div>
           </div>
 
@@ -326,6 +340,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.0 · Build 23</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -339,6 +354,7 @@
           <button class="guide-tab active" type="button" data-gtab="howto">How to Play</button>
           <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard Tech</span></button>
           <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm Tech</span></button>
+          <button class="guide-tab" type="button" data-gtab="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Tech</span></button>
         </div>
 
         <div id="guide-body" class="guide-body"></div>

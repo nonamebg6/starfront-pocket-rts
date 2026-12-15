@@ -236,6 +236,55 @@ export class SoundEngine {
         this._playYamatoBlast(ctx, now);
         break;
 
+      // --- Lotus Covenant Chi & Astral Attacks ---
+      case 'attack_chi_strike':
+      case 'attack_chi_orb':
+      case 'attack_chi_wave':
+      case 'attack_astral_beam':
+      case 'proj_chi_strike':
+      case 'proj_chi_orb':
+      case 'proj_chi_wave':
+      case 'proj_astral_beam':
+      case 'chi_strike':
+      case 'chi_orb':
+      case 'chi_wave':
+      case 'astral_beam':
+        this._reserveVoice(kind, now, 0.16);
+        this._playCartoonChime(
+          ctx,
+          now,
+          kind.includes('wave') || kind.includes('beam') ? [587.33, 880] : [783.99, 1046.5],
+          0.05,
+          0.11,
+          'sine'
+        );
+        break;
+
+      case 'chi_blink':
+        this._reserveVoice(kind, now, 0.22);
+        this._playSlideTone(ctx, now, 620, 1280, 0.15, 'sine', 0.22);
+        break;
+
+      case 'warp_in':
+        this._reserveVoice(kind, now, 0.28);
+        this._playCartoonChime(ctx, now, [523.25, 659.25, 1046.5], 0.06, 0.14, 'sine');
+        break;
+
+      case 'astral_storm':
+        this._reserveVoice(kind, now, 0.45);
+        this._playYamatoBlast(ctx, now);
+        break;
+
+      case 'chrono_meditation':
+        this._reserveVoice(kind, now, 0.34);
+        this._playCartoonChime(ctx, now, [440, 659.25, 880, 1174.66], 0.06, 0.16, 'triangle');
+        break;
+
+      case 'third_eye':
+        this._reserveVoice(kind, now, 0.38);
+        this._playRadarPing(ctx, now);
+        break;
+
       // --- Bouncy Bio-Slime Pops & Swarm Attacks ---
       case 'attack_acid':
       case 'attack_spine':

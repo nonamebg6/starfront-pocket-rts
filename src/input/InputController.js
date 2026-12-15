@@ -21,6 +21,7 @@ export class InputController {
     this._downClientY = 0;
     this._downWorld = null;
     this._isLassoing = false;
+    this._lastUnitTap = null;
 
     this._onPointerDown = this._handlePointerDown.bind(this);
     this._onPointerMove = this._handlePointerMove.bind(this);
@@ -183,10 +184,14 @@ export class InputController {
   }
 
   _findFriendlyUnitAt(wx, wy) {
+    return this._findFriendlyUnitEntityAt(wx, wy)?.id ?? null;
+  }
+
+  _findFriendlyUnitEntityAt(wx, wy) {
     const snapshot = this._getSnapshot();
     const viewerTeam = this._getViewerTeam();
     const entities = this._extractEntities(snapshot);
-    let bestId = null;
+    let bestEnt = null;
     let bestDist = Infinity;
     for (const ent of entities) {
       if (ent.team !== viewerTeam) continue;
@@ -194,10 +199,10 @@ export class InputController {
       const d = Math.hypot(wx - ent.x, wy - ent.y);
       if (d <= (ent.radius || 10) + 12 && d < bestDist) {
         bestDist = d;
-        bestId = ent.id;
+        bestEnt = ent;
       }
     }
-    return bestId;
+    return bestEnt;
   }
 
   _resolveExtractorResourceId(ent, snapshot) {
@@ -420,7 +425,23 @@ export class InputController {
       };
       const unitIds = this._findFriendlyUnitsInRect(rect);
       this.callbacks.onLassoChange?.(null);
-      this.callbacks.onLassoSelect?.(unitIds);
+      this.callbacks.onLassoSelect?.(unitIds, true);
+      this._resetPointer();
+      return;
+    }
+
+    // Double-tap a friendly unit on map -> isolate only that troop type
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const tappedFriendlyUnit = this._findFriendlyUnitEntityAt(pt.wx, pt.wy);
+    if (
+      tappedFriendlyUnit &&
+      this._lastUnitTap &&
+      this._lastUnitTap.typeId === tappedFriendlyUnit.typeId &&
+      nowMs - this._lastUnitTap.time <= 380 &&
+      Math.hypot(pt.wx - this._lastUnitTap.x, pt.wy - this._lastUnitTap.y) <= 28
+    ) {
+      this._lastUnitTap = null;
+      this.callbacks.onSelectUnitTypeOnly?.(tappedFriendlyUnit.typeId);
       this._resetPointer();
       return;
     }
@@ -450,9 +471,15 @@ export class InputController {
       return;
     }
 
-    const friendlyUnitId = this._findFriendlyUnitAt(pt.wx, pt.wy);
-    if (friendlyUnitId != null) {
-      this.callbacks.onLassoSelect?.([friendlyUnitId]);
+    if (tappedFriendlyUnit) {
+      this._lastUnitTap = {
+        id: tappedFriendlyUnit.id,
+        typeId: tappedFriendlyUnit.typeId,
+        x: pt.wx,
+        y: pt.wy,
+        time: nowMs,
+      };
+      this.callbacks.onLassoSelect?.([tappedFriendlyUnit.id], false);
       this._resetPointer();
       return;
     }
@@ -489,5 +516,6 @@ export class InputController {
     this._activePointerId = null;
     this._downWorld = null;
     this._isLassoing = false;
+    this._lastUnitTap = null;
   }
 }

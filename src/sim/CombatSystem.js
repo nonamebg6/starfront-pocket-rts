@@ -42,6 +42,17 @@ export class CombatSystem {
     return false;
   }
 
+  getEffectiveShieldArmor(world, entity) {
+    if (
+      entity.kind === ENTITY_KINDS.UNIT &&
+      entity.factionId === 'lotus' &&
+      world.hasUpgrade(entity.team, 'harmonic_barrier')
+    ) {
+      return BALANCE.lotus.upgrades.harmonic_barrier.shieldArmorBonus;
+    }
+    return 0;
+  }
+
   getEffectiveArmor(world, entity) {
     let armor = entity.armor || 0;
     if (entity.kind === ENTITY_KINDS.UNIT) {
@@ -98,6 +109,9 @@ export class CombatSystem {
     if (entity.kind === ENTITY_KINDS.UNIT) {
       if (entity.factionId === 'vanguard' && world.hasUpgrade(entity.team, 'gauss_weapons')) {
         damage += BALANCE.vanguard.upgrades.gauss_weapons.damageBonus;
+      }
+      if (entity.factionId === 'lotus' && world.hasUpgrade(entity.team, 'focused_chi')) {
+        damage += BALANCE.lotus.upgrades.focused_chi.damageBonus;
       }
       if (
         isSiege &&
@@ -169,20 +183,132 @@ export class CombatSystem {
     return best;
   }
 
-  _applyDamage(world, attackerTeam, target, dmg) {
+  _applyDamage(world, attackerTeam, target, dmg, rawDamage = null) {
     if (target.isDead || target.hp <= 0) return;
-    const scaledDmg =
-      world.tutorialMode && attackerTeam === 1 ? Math.max(1, Math.round(dmg * 0.35)) : dmg;
-    const dealt = Math.min(target.hp, scaledDmg);
-    target.hp -= dealt;
-    if (world.teams[attackerTeam]) {
-      world.teams[attackerTeam].stats.damageDealt += dealt;
+    target.lastDamagedAt = world.time;
+
+    const tutScale = world.tutorialMode && attackerTeam === 1 ? 0.35 : 1;
+    let remainingHpDmg = tutScale < 1 ? Math.max(1, Math.round(dmg * tutScale)) : dmg;
+    let totalDealt = 0;
+
+    if (target.maxShield > 0 && target.shield > 0) {
+      const baseShieldDmg =
+        rawDamage != null
+          ? Math.max(1, rawDamage - this.getEffectiveShieldArmor(world, target))
+          : dmg;
+      const scaledShieldDmg =
+        tutScale < 1 ? Math.max(1, Math.round(baseShieldDmg * tutScale)) : baseShieldDmg;
+      const absorbed = Math.min(target.shield, scaledShieldDmg);
+      target.shield -= absorbed;
+      totalDealt += absorbed;
+      if (absorbed >= scaledShieldDmg) {
+        remainingHpDmg = 0;
+      } else {
+        const overflowRatio = (scaledShieldDmg - absorbed) / Math.max(1, scaledShieldDmg);
+        remainingHpDmg = Math.max(1, Math.round(remainingHpDmg * overflowRatio));
+      }
+    }
+
+    if (remainingHpDmg > 0) {
+      const dealt = Math.min(target.hp, remainingHpDmg);
+      target.hp -= dealt;
+      totalDealt += dealt;
+    }
+
+    if (world.teams[attackerTeam] && totalDealt > 0) {
+      world.teams[attackerTeam].stats.damageDealt += totalDealt;
     }
     if (target.hp <= 0) {
       target.hp = 0;
+      target.shield = 0;
       target.isDead = true;
       world.onEntityDied(target, attackerTeam);
     }
+  }
+
+  executeChiBlink(world, caster, targetX, targetY) {
+    const def = getUnitDef(caster.factionId, 'acolyte');
+    const maxRange = def?.ability?.range ?? BALANCE.lotus.units.acolyte.ability.range;
+    const dx = targetX - caster.x;
+    const dy = targetY - caster.y;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.min(dist, maxRange);
+    const desiredX = dist > 0.01 ? caster.x + (dx / dist) * step : caster.x;
+    const desiredY = dist > 0.01 ? caster.y + (dy / dist) * step : caster.y;
+
+    const col = Math.max(0, Math.min(world.pathing.cols - 1, Math.floor(desiredX / TILE_SIZE)));
+    const row = Math.max(0, Math.min(world.pathing.rows - 1, Math.floor(desiredY / TILE_SIZE)));
+    const grid = world.pathing.teamGrids[caster.team === 1 ? 1 : 0];
+    const [wc, wr] = world.pathing._findNearestWalkableTile(grid, col, row);
+    const destX = (wc + 0.5) * TILE_SIZE;
+    const destY = (wr + 0.5) * TILE_SIZE;
+
+    world.addEffect({
+      team: caster.team,
+      kind: 'chi_blink',
+      x: caster.x,
+      y: caster.y,
+      radius: 18,
+      duration: 0.35,
+      remaining: 0.35,
+    });
+
+    caster.x = destX;
+    caster.y = destY;
+    caster.path = [];
+    caster._repathTimer = 0;
+    caster.wantsMove = false;
+    caster.order = ORDER_TYPES.ATTACK_MOVE;
+    caster.targetX = destX;
+    caster.targetY = destY;
+    world.pathing._pushOutOfObstacles(world, caster);
+    world.fog.update(world);
+
+    world.addEffect({
+      team: caster.team,
+      kind: 'chi_blink',
+      x: caster.x,
+      y: caster.y,
+      radius: 22,
+      duration: 0.4,
+      remaining: 0.4,
+    });
+    world.pushAudioForTeam(caster.team, 'chi_blink', caster.x, caster.y);
+    world.pushAudioForTeam(1 - caster.team, 'chi_blink', caster.x, caster.y, true);
+  }
+
+  executeAstralStorm(world, caster, targetX, targetY) {
+    const def = getUnitDef(caster.factionId, 'avatar');
+    const ab = def?.ability ?? BALANCE.lotus.units.avatar.ability;
+    const radius = ab.radius ?? 48;
+    const duration = ab.duration ?? 3.5;
+    const totalDamage = ab.damage ?? 140;
+    const tickInterval = 0.25;
+    const dmgPerTick = Math.max(1, Math.round((totalDamage / duration) * tickInterval));
+
+    world.stormZones.push({
+      id: `storm_${world.nextStormZoneId++}`,
+      team: caster.team,
+      x: targetX,
+      y: targetY,
+      radius,
+      duration,
+      remaining: duration,
+      tickInterval,
+      tickTimer: 0,
+      dmgPerTick,
+    });
+
+    world.addEffect({
+      team: caster.team,
+      kind: 'astral_storm',
+      x: targetX,
+      y: targetY,
+      radius,
+      duration,
+      remaining: duration,
+    });
+    world.pushAudioForAll('astral_storm', targetX, targetY);
   }
 
   executeYamato(world, caster, targetX, targetY) {
@@ -223,7 +349,7 @@ export class CombatSystem {
       if (dx * dx + dy * dy <= hitRadius * hitRadius) {
         const armor = this.getEffectiveArmor(world, enemy);
         const dmg = Math.max(1, dmgBase - armor);
-        this._applyDamage(world, caster.team, enemy, dmg);
+        this._applyDamage(world, caster.team, enemy, dmg, dmgBase);
       }
     }
   }
@@ -235,7 +361,7 @@ export class CombatSystem {
     const rawDamage = effAttack.damage + bonus;
     const primaryDmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
 
-    this._applyDamage(world, attacker.team, target, primaryDmg);
+    this._applyDamage(world, attacker.team, target, primaryDmg, rawDamage);
 
     const projType = effAttack.projectileType || 'laser';
     world.addProjectile({
@@ -276,7 +402,7 @@ export class CombatSystem {
         if (d <= splashR + tol) {
           const splashRaw = Math.round(rawDamage * BALANCE.combat.splashDamageMultiplier);
           const splashDmg = Math.max(1, splashRaw - this.getEffectiveArmor(world, other));
-          this._applyDamage(world, attacker.team, other, splashDmg);
+          this._applyDamage(world, attacker.team, other, splashDmg, splashRaw);
         }
       }
     }
@@ -306,7 +432,7 @@ export class CombatSystem {
         const mult = multipliers[b] ?? 0.35;
         const bounceRaw = Math.round(rawDamage * mult);
         const bounceDmg = Math.max(1, bounceRaw - this.getEffectiveArmor(world, nextTarget));
-        this._applyDamage(world, attacker.team, nextTarget, bounceDmg);
+        this._applyDamage(world, attacker.team, nextTarget, bounceDmg, bounceRaw);
 
         world.addProjectile({
           team: attacker.team,
@@ -326,8 +452,56 @@ export class CombatSystem {
   }
 
   update(world, dt) {
+    // Active Astral Storm AoE zones
+    if (world.stormZones && world.stormZones.length > 0) {
+      for (let i = world.stormZones.length - 1; i >= 0; i--) {
+        const z = world.stormZones[i];
+        z.remaining -= dt;
+        z.tickTimer -= dt;
+        if (z.tickTimer <= 0) {
+          z.tickTimer += z.tickInterval;
+          for (const enemy of world.entities) {
+            if (enemy.isDead || enemy.hp <= 0 || enemy.team === z.team) continue;
+            const dx = enemy.x - z.x;
+            const dy = enemy.y - z.y;
+            const hitR = z.radius + (enemy.radius || 0);
+            if (dx * dx + dy * dy <= hitR * hitR) {
+              const armor = this.getEffectiveArmor(world, enemy);
+              const dmg = Math.max(1, z.dmgPerTick - armor);
+              this._applyDamage(world, z.team, enemy, dmg, z.dmgPerTick);
+            }
+          }
+        }
+        if (z.remaining <= 0) {
+          world.stormZones.splice(i, 1);
+        }
+      }
+    }
+
     for (const entity of world.entities) {
       if (entity.isDead || entity.hp <= 0) continue;
+
+      // Lotus Chi Shield regeneration (after regenDelaySec out of combat)
+      if (
+        entity.maxShield > 0 &&
+        entity.shield < entity.maxShield &&
+        (entity.kind === ENTITY_KINDS.UNIT || entity.isConstructed)
+      ) {
+        const delay = BALANCE.lotus.shields.regenDelaySec;
+        if (world.time - (entity.lastDamagedAt ?? -999) >= delay) {
+          let rate =
+            entity.kind === ENTITY_KINDS.BUILDING
+              ? BALANCE.lotus.shields.buildingRegenPerSec
+              : BALANCE.lotus.shields.unitRegenPerSec;
+          if (
+            entity.factionId === 'lotus' &&
+            world.hasUpgrade(entity.team, 'astral_resonance')
+          ) {
+            rate *= BALANCE.lotus.upgrades.astral_resonance.shieldRegenMultiplier;
+          }
+          entity.shield = Math.min(entity.maxShield, entity.shield + rate * dt);
+        }
+      }
 
       if (entity.attackCooldown > 0) {
         entity.attackCooldown = Math.max(0, entity.attackCooldown - dt);
@@ -365,7 +539,7 @@ export class CombatSystem {
           );
         }
 
-        // Pending Yamato point cast (walk into range then blast)
+        // Pending Yamato / Astral Storm point cast (walk into range then cast)
         if (entity.pendingAbility && entity.pendingAbility.id === 'yamato') {
           const { x: tx, y: ty } = entity.pendingAbility;
           const yAb = BALANCE.vanguard.units.battlecruiser.ability;
@@ -375,6 +549,23 @@ export class CombatSystem {
             entity.pendingAbility = null;
             entity.wantsMove = false;
             this.executeYamato(world, entity, tx, ty);
+            continue;
+          } else {
+            entity.moveTarget = { x: tx, y: ty };
+            entity.wantsMove = true;
+          }
+        } else if (entity.pendingAbility && entity.pendingAbility.id === 'astral_storm') {
+          const { x: tx, y: ty } = entity.pendingAbility;
+          const sAb = BALANCE.lotus.units.avatar.ability;
+          const dist = Math.hypot(tx - entity.x, ty - entity.y);
+          if (dist <= sAb.range) {
+            const cdMult = world.hasUpgrade(entity.team, 'astral_resonance')
+              ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
+              : 1;
+            entity.abilityCooldown = sAb.cooldown * cdMult;
+            entity.pendingAbility = null;
+            entity.wantsMove = false;
+            this.executeAstralStorm(world, entity, tx, ty);
             continue;
           } else {
             entity.moveTarget = { x: tx, y: ty };

@@ -1,5 +1,6 @@
 import { BALANCE } from '../balance.js';
 import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
+import { getBuildingDef, getFaction } from './data/factions.js';
 import { getMap } from './data/maps.js';
 import { GameWorld } from './sim/GameWorld.js';
 import { Pathing } from './sim/Pathing.js';
@@ -124,6 +125,9 @@ class StarfrontApp {
       onHudInfoOpened: (key) => {
         this.tutorial?.onHudInfoOpened?.(key);
       },
+      onArmyDeselected: () => {
+        this.tutorial?.onArmyDeselected?.();
+      },
       onTutorialSkip: () => {
         if (!this.tutorial || !this.world) return;
         this.sound.playUi('click');
@@ -218,6 +222,8 @@ class StarfrontApp {
       onSetRally: (wx, wy) => {
         const bid = this.hud.uiState.selectedBuildingId;
         if (bid) {
+          const entities = this.currentSnapshot?.entities || [];
+          const selB = entities.find((e) => e.id === bid);
           this.dispatchCommand({
             type: 'set_rally',
             buildingId: bid,
@@ -225,7 +231,25 @@ class StarfrontApp {
             y: wy,
           });
           this.sound.playUi('rally');
-          this.hud.showToast('Rally Point Updated!', 1300);
+          if (selB?.factionId === 'lotus' && !selB.isMainBase) {
+            const warpRadius = getFaction('lotus')?.warpRadius || 130;
+            const inWarpField = entities.some(
+              (e) =>
+                e.kind === ENTITY_KINDS.BUILDING &&
+                e.team === selB.team &&
+                e.isConstructed &&
+                (e.isWarpAnchor || e.typeId === 'shrine' || e.typeId === 'monastery') &&
+                Math.hypot(wx - e.x, wy - e.y) <= warpRadius
+            );
+            this.hud.showToast(
+              inWarpField
+                ? 'Warp Point Set! (Instant Spawn)'
+                : 'Edge-Warp + Walk Rally Set!',
+              inWarpField ? 1500 : 1900
+            );
+          } else {
+            this.hud.showToast('Rally Point Updated!', 1300);
+          }
         }
         this.hud.uiState.settingRally = false;
         this.hud.cancelTransientModes();
@@ -266,7 +290,9 @@ class StarfrontApp {
         if (hitResource != null && workerIds.length > 0) {
           if (hitResource.kind === 'gas' && !hitResource.hasFriendlyExtractor) {
             this.sound.playUi('error');
-            this.hud.showToast('Build a Refinery/Extractor on Gas first!', 1800);
+            const fac = getFaction(this.currentSnapshot?.factionId);
+            const gasName = fac ? getBuildingDef(fac.id, fac.gasBuilding)?.name : null;
+            this.hud.showToast(`Build a ${gasName || 'Gas Extractor'} on Gas first!`, 1800);
             if (combatIds.length === 0) return;
           } else {
             this.renderer.addTapMarker?.(wx, wy, 'harvest');
@@ -330,13 +356,20 @@ class StarfrontApp {
       onLassoChange: (rect) => {
         this.hud.uiState.lassoRect = rect;
       },
-      onLassoSelect: (unitIds) => {
+      onLassoSelect: (unitIds, isDrag = false) => {
         if (unitIds?.length) {
           this.sound.playUi('select');
           this.hud.applyLassoSelection(unitIds);
+          if (isDrag) {
+            this.tutorial?.onLassoSelected?.(unitIds);
+          }
         } else {
           this.hud.deselectArmy();
         }
+      },
+      onSelectUnitTypeOnly: (typeId) => {
+        this.sound.playUi('confirm');
+        this.hud.selectOnlyUnitType(typeId);
       },
       onMapEmptyTap: () => {
         if (this.hud.uiState.activeTab === 'base' && this.hud.uiState.selectedBuildingId != null) {
@@ -396,7 +429,17 @@ class StarfrontApp {
 
   _registerServiceWorker() {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg?.update?.().catch(() => {}))
+        .catch(() => {});
     }
   }
 
@@ -719,7 +762,10 @@ class StarfrontApp {
                 );
                 this._scheduleTutorialAutoAdvance(tutRes.nextPartId);
               } else {
-                this.hud.showToast('Academy Complete! All 4 Parts Mastered!', 2600);
+                this.hud.showToast(
+                  `Academy Complete! All ${tutRes.state?.totalParts || 5} Parts Mastered!`,
+                  2600
+                );
               }
             } else {
               this.hud.showToast(`${tutRes.completedTitle} Complete!`, 2000);

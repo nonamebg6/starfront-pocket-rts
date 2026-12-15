@@ -119,10 +119,13 @@ function parseImports(source) {
 const MATCHUPS = [
   ['twin_bridges', 'vanguard', 'swarm'],
   ['twin_bridges', 'swarm', 'vanguard'],
+  ['twin_bridges', 'lotus', 'vanguard'],
   ['volcano_basin', 'vanguard', 'swarm'],
   ['volcano_basin', 'swarm', 'vanguard'],
+  ['volcano_basin', 'lotus', 'swarm'],
   ['astro_deck', 'vanguard', 'swarm'],
   ['astro_deck', 'swarm', 'vanguard'],
+  ['astro_deck', 'swarm', 'lotus'],
 ];
 
 for (const [mapId, f0, f1] of MATCHUPS) {
@@ -154,18 +157,26 @@ for (const [mapId, f0, f1] of MATCHUPS) {
       builtTech: false,
     }));
 
-    const prodSet0 = new Set(
-      f0 === 'vanguard' ? ['barracks', 'factory', 'starport'] : ['pool', 'warren', 'hydraden', 'spire']
-    );
-    const techSet0 = new Set(
-      f0 === 'vanguard' ? ['techlab', 'factory', 'starport'] : ['evo', 'warren', 'hydraden', 'spire']
-    );
-    const prodSet1 = new Set(
-      f1 === 'vanguard' ? ['barracks', 'factory', 'starport'] : ['pool', 'warren', 'hydraden', 'spire']
-    );
-    const techSet1 = new Set(
-      f1 === 'vanguard' ? ['techlab', 'factory', 'starport'] : ['evo', 'warren', 'hydraden', 'spire']
-    );
+    const getProdSet = (fid) =>
+      new Set(
+        fid === 'vanguard'
+          ? ['barracks', 'factory', 'starport']
+          : fid === 'lotus'
+            ? ['sanctum', 'astralhall', 'pagoda']
+            : ['pool', 'warren', 'hydraden', 'spire']
+      );
+    const getTechSet = (fid) =>
+      new Set(
+        fid === 'vanguard'
+          ? ['techlab', 'factory', 'starport']
+          : fid === 'lotus'
+            ? ['meditation', 'astralhall', 'pagoda']
+            : ['evo', 'warren', 'hydraden', 'spire']
+      );
+    const prodSet0 = getProdSet(f0);
+    const techSet0 = getTechSet(f0);
+    const prodSet1 = getProdSet(f1);
+    const techSet1 = getTechSet(f1);
 
     const prodSets = [prodSet0, prodSet1];
     const techSets = [techSet0, techSet1];

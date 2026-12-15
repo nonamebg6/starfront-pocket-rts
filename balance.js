@@ -63,6 +63,7 @@ export const BALANCE = {
     swarmFrenzyFireRateMultiplier: 1.35,
     ultraliskFrenzySpeedMultiplier: 1.45,
     ultraliskFrenzyArmorBonus: 2,
+    chronoMeditationSpeedMultiplier: 1.6,
     depotLowerRadius: 28,                  // Distance at which Supply Depots lower for allies
     smartAttackMoveEnemyRadius: 95,        // World px (~4.75 tiles): Attack-Move within this radius of visible enemies attacks; farther acts as Move to disengage cleanly
   },
@@ -246,7 +247,96 @@ export const BALANCE = {
   },
 
   // --------------------------------------------------------------------------
-  // 6. AI COMMANDER TUNING
+  // 6. LOTUS COVENANT
+  // --------------------------------------------------------------------------
+  lotus: {
+    warpRadius: 130,
+    shields: {
+      regenDelaySec: 4.0,
+      unitRegenPerSec: 10,
+      buildingRegenPerSec: 18,
+    },
+    buildings: {
+      monastery: {
+        mineralCost: 300, gasCost: 0, buildTime: 18,
+        hp: 900, shield: 600, armor: 2, sightRange: 175, supplyProvided: 12,
+      },
+      shrine: {
+        mineralCost: 75, gasCost: 0, buildTime: 7,
+        hp: 240, shield: 180, armor: 1, sightRange: 130, supplyProvided: 10,
+      },
+      chiwell: {
+        mineralCost: 75, gasCost: 0, buildTime: 8,
+        hp: 300, shield: 200, armor: 1, sightRange: 115, supplyProvided: 0,
+      },
+      sanctum: {
+        mineralCost: 125, gasCost: 0, buildTime: 10,
+        hp: 500, shield: 350, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      meditation: {
+        mineralCost: 100, gasCost: 25, buildTime: 9,
+        hp: 330, shield: 220, armor: 1, sightRange: 120, supplyProvided: 0,
+      },
+      astralhall: {
+        mineralCost: 150, gasCost: 75, buildTime: 12,
+        hp: 580, shield: 420, armor: 1, sightRange: 140, supplyProvided: 0,
+      },
+      pagoda: {
+        mineralCost: 150, gasCost: 100, buildTime: 13,
+        hp: 580, shield: 420, armor: 1, sightRange: 150, supplyProvided: 0,
+      },
+      obelisk: {
+        mineralCost: 100, gasCost: 0, buildTime: 8,
+        hp: 320, shield: 220, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 19, bonusVsArmored: 6, range: 155, cooldown: 0.78, splashRadius: 0 },
+      },
+    },
+    units: {
+      initiate: {
+        mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5,
+        hp: 35, shield: 25, armor: 0, moveSpeed: 76, sightRange: 125,
+      },
+      acolyte: {
+        mineralCost: 75, gasCost: 0, supplyCost: 2, buildTime: 6.5,
+        hp: 95, shield: 85, armor: 1, moveSpeed: 86, sightRange: 145,
+        attack: { damage: 18, bonusVsArmored: 0, range: 24, cooldown: 0.68, splashRadius: 0 },
+        ability: { range: 130, cooldown: 12 },
+      },
+      channeler: {
+        mineralCost: 85, gasCost: 35, supplyCost: 2, buildTime: 7.5,
+        hp: 70, shield: 65, armor: 0, moveSpeed: 78, sightRange: 150,
+        attack: { damage: 15, bonusVsArmored: 8, range: 130, cooldown: 0.82, splashRadius: 0 },
+      },
+      sage: {
+        mineralCost: 135, gasCost: 80, supplyCost: 3, buildTime: 9.5,
+        hp: 95, shield: 85, armor: 1, moveSpeed: 72, sightRange: 155,
+        attack: { damage: 24, bonusVsArmored: 0, range: 135, cooldown: 1.25, splashRadius: 36 },
+      },
+      skymonk: {
+        mineralCost: 130, gasCost: 70, supplyCost: 2, buildTime: 9,
+        hp: 80, shield: 70, armor: 0, moveSpeed: 114, sightRange: 165,
+        attack: { damage: 16, bonusVsArmored: 4, range: 125, cooldown: 0.85, splashRadius: 0 },
+      },
+      avatar: {
+        mineralCost: 250, gasCost: 170, supplyCost: 5, buildTime: 15,
+        hp: 220, shield: 240, armor: 2, moveSpeed: 62, sightRange: 180,
+        attack: { damage: 26, bonusVsArmored: 8, range: 140, cooldown: 0.95, splashRadius: 26 },
+        ability: { range: 195, cooldown: 16, damage: 140, duration: 3.5, radius: 48 },
+      },
+    },
+    upgrades: {
+      focused_chi: { mineralCost: 100, gasCost: 50, researchTime: 14, damageBonus: 3 },
+      harmonic_barrier: { mineralCost: 100, gasCost: 50, researchTime: 14, shieldMultiplier: 1.25, shieldArmorBonus: 1 },
+      astral_resonance: { mineralCost: 125, gasCost: 75, researchTime: 16, cooldownMultiplier: 0.7, shieldRegenMultiplier: 1.35 },
+    },
+    commandAbilities: {
+      third_eye: { energyCost: 30, cooldown: 10, radius: 135, duration: 11 },
+      chrono_meditation: { energyCost: 45, cooldown: 18, duration: 12 },
+    },
+  },
+
+  // --------------------------------------------------------------------------
+  // 7. AI COMMANDER TUNING
   // --------------------------------------------------------------------------
   ai: {
     difficulties: {

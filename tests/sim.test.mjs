@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  APP_VERSION_LABEL,
   ENTITY_KINDS,
   FOG_STATE,
   GRID_COLS,
@@ -16,6 +17,7 @@ import {
 } from '../src/data/constants.js';
 import {
   FACTIONS,
+  FACTION_LIST,
   getBuildingDef,
   getFaction,
   getUnitDef,
@@ -24,8 +26,11 @@ import { MAP_LIST, MAPS, getMap } from '../src/data/maps.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
 import { InputController } from '../src/input/InputController.js';
 import {
+  applyTroopCardSelection,
+  collectSelectedUnitAbilities,
   computeSyncedArmySelection,
   getAllArmyTargetTypes,
+  getConstructOrderForFaction,
 } from '../src/ui/HUDController.js';
 import {
   getNextTutorialPartId,
@@ -737,10 +742,11 @@ test('Testing Mode (passiveEnemy): enemy never attacks, spawns passive dummies, 
   assert.equal(hq1.hp, hq1HpBefore, 'Testing mode must not drain enemy HQ HP');
 });
 
-test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrades, Battling, and Kryll Swarm', () => {
-  assert.equal(TUTORIAL_PARTS.length, 4);
+test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrades, Battling, Kryll Swarm, and Lotus Covenant', () => {
+  assert.equal(TUTORIAL_PARTS.length, 5);
   assert.equal(getNextTutorialPartId('part1_building'), 'part2_army');
-  assert.equal(getNextTutorialPartId('part4_factions'), null);
+  assert.equal(getNextTutorialPartId('part4_factions'), 'part5_lotus');
+  assert.equal(getNextTutorialPartId('part5_lotus'), null);
 
   function buildOnFirstOpen(world, team, typeId) {
     const hq = world.entities.find((e) => e.team === team && e.isMainBase && !e.isDead);
@@ -789,8 +795,10 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   assert.equal(tut1.update(w1).state.stepId, 'gather_gold');
 
   const worker1 = w1.entities.find((e) => e.team === 0 && e.isWorker && !e.isDead);
-  const goldNode = w1.resources.find((r) => r.kind === 'gold') || w1.resources.find((r) => r.kind === 'mineral');
-  assert.ok(worker1 && goldNode);
+  const goldNode = w1.resources.find((r) => r.kind === 'gold_mineral' && r.y > WORLD_HEIGHT * 0.45);
+  assert.ok(worker1 && goldNode, 'Map must provide mid-map gold_mineral node');
+  const goldBeacon = tut1.getState().beacon;
+  assert.ok(goldBeacon && goldBeacon.y < 600, `Part 1 gather_gold beacon must point at mid-map Gold (y=${goldBeacon?.y})`);
   const harvestCmd = {
     type: 'command_units',
     unitIds: [worker1.id],
@@ -866,10 +874,26 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   });
   setupTutorialWorld(w3, 'part3_battling');
   const tut3 = new TutorialController(w3, 'vanguard', 'part3_battling');
-  assert.equal(tut3.getState().stepId, 'capture_watchtower');
+  assert.equal(tut3.getState().stepId, 'learn_win_conditions');
+  assert.equal(tut3.getState().uiTarget?.selector, '[data-hud-info="clock"]');
+
+  tut3.onHudInfoOpened('clock');
+  assert.equal(tut3.update(w3).state.stepId, 'lasso_select_deselect');
 
   const army3 = w3.entities.filter((e) => e.team === 0 && !e.isWorker && !e.isDead && e.typeId);
   assert.ok(army3.length >= 5, 'Part 3 spawns starter army');
+
+  // Deselecting before lassoing must not skip the lasso step
+  tut3.onArmyDeselected();
+  assert.equal(tut3.update(w3).state.stepId, 'lasso_select_deselect');
+
+  tut3.onLassoSelected(army3.slice(0, 2).map((u) => u.id));
+  const postLasso = tut3.update(w3, { activeTab: 'army', hasSelectedArmy: true }).state;
+  assert.equal(postLasso.stepId, 'lasso_select_deselect');
+  assert.equal(postLasso.uiTarget?.selector, '#btn-army-deselect');
+
+  tut3.onArmyDeselected();
+  assert.equal(tut3.update(w3).state.stepId, 'capture_watchtower');
   w3.commandUnits(0, army3.map((u) => u.id), {
     type: ORDER_TYPES.MOVE,
     x: w3.watchtower.x,
@@ -877,6 +901,16 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   });
   stepSeconds(w3, 6.0, 0.1);
   assert.equal(w3.watchtower.ownerTeam, 0);
+  const midGoldState = tut3.update(w3).state;
+  assert.equal(midGoldState.stepId, 'contest_mid_gold');
+  assert.ok(midGoldState.beacon && midGoldState.beacon.label.includes('Gold'));
+
+  w3.commandUnits(0, army3.map((u) => u.id), {
+    type: ORDER_TYPES.MOVE,
+    x: midGoldState.beacon.x,
+    y: midGoldState.beacon.y,
+  });
+  stepSeconds(w3, 7.0, 0.1);
   assert.equal(tut3.update(w3).state.stepId, 'use_commander_power');
 
   const enemyHq3 = w3.entities.find((e) => e.team === 1 && e.isMainBase);
@@ -967,7 +1001,72 @@ test('4-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   w4.update(0.1);
   const p4End = tut4.update(w4);
   assert.equal(p4End.finished, true);
-  assert.equal(p4End.nextPartId, null);
+  assert.equal(p4End.nextPartId, 'part5_lotus');
+
+  // ---- PART 5: Lotus Covenant Faction ----
+  const w5 = new GameWorld({
+    team0Faction: 'lotus',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    tutorialMode: true,
+  });
+  setupTutorialWorld(w5, 'part5_lotus');
+  const tut5 = new TutorialController(w5, 'lotus', 'part5_lotus');
+  assert.equal(tut5.getState().stepId, 'lotus_shrine');
+
+  const shrineRes = buildOnFirstOpen(w5, 0, 'shrine');
+  assert.equal(shrineRes.ok, true, shrineRes.reason);
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_set_warp');
+
+  const sanctumRes = buildOnFirstOpen(w5, 0, 'sanctum');
+  assert.equal(sanctumRes.ok, true, sanctumRes.reason);
+  completeAllBuildings(w5);
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_set_warp');
+
+  // Setting rally outside the Magenta Warp Field should NOT complete lotus_set_warp
+  assert.equal(w5.setRallyPoint(0, [sanctumRes.building.id], 30, 30).ok, true);
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_set_warp');
+
+  // Setting rally inside the Spirit Shrine's Magenta Warp Field completes lotus_set_warp
+  assert.equal(
+    w5.setRallyPoint(0, [sanctumRes.building.id], shrineRes.building.x, shrineRes.building.y - 40).ok,
+    true
+  );
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_sanctum_monks');
+
+  assert.equal(w5.trainUnit(0, sanctumRes.building.id, 'acolyte').ok, true);
+  assert.equal(w5.trainUnit(0, sanctumRes.building.id, 'channeler').ok, true);
+  stepSeconds(w5, 16.0, 0.1);
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_chrono_focus');
+
+  assert.equal(w5.useCommandAbility(0, 'chrono_meditation').ok, true);
+  tut5.onPlayerCommand({ type: 'command_ability', abilityId: 'chrono_meditation' });
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_meditation_upgrade');
+
+  const medRes = buildOnFirstOpen(w5, 0, 'meditation');
+  assert.equal(medRes.ok, true, medRes.reason);
+  completeAllBuildings(w5);
+  assert.equal(w5.researchUpgrade(0, medRes.building.id, 'focused_chi').ok, true);
+  stepSeconds(w5, 22.0, 0.1);
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_chi_blink');
+
+  const aco5 = w5.entities.find((e) => e.team === 0 && e.typeId === 'acolyte' && !e.isDead);
+  assert.ok(aco5);
+  assert.equal(w5.useUnitAbility(0, [aco5.id], 'chi_blink', { x: aco5.x, y: aco5.y - 60 }).ok, true);
+  tut5.onPlayerCommand({ type: 'unit_ability', abilityId: 'chi_blink' });
+  assert.equal(tut5.update(w5).state.stepId, 'lotus_skirmish');
+
+  for (const pid of tut5._patrolIds) {
+    const p = w5.getEntityById(pid);
+    if (p) {
+      p.hp = 0;
+      p.isDead = true;
+    }
+  }
+  w5.update(0.1);
+  const p5End = tut5.update(w5);
+  assert.equal(p5End.finished, true);
+  assert.equal(p5End.nextPartId, null);
 
   // Verify skipStep & dismiss
   const skipTut = new TutorialController(w1, 'vanguard', 'part1_building');
@@ -1151,4 +1250,321 @@ test('Refinery / Gas Extractor worker re-assignment: serialized snapshot include
 
   stepSeconds(gw, 8.0, 0.1);
   assert.ok(gw.teams[0].gas > gasBefore, 'Gas must increase after re-assigning worker to Refinery');
+});
+
+test('Multi-ability army bar & double-tap troop isolation: shows all selected abilities, activates independently, and isolates double-tapped troop type', () => {
+  // 1. Mixed Vanguard army with Marine (Stimpack), Medic (no ability), Siege Tank (Siege Mode), and Battlecruiser (Yamato Blast)
+  const vUnits = [
+    { id: 'v_m1', typeId: 'marine', factionId: 'vanguard', abilityCooldown: 0 },
+    { id: 'v_m2', typeId: 'marine', factionId: 'vanguard', abilityCooldown: 4 },
+    { id: 'v_med', typeId: 'medic', factionId: 'vanguard', abilityCooldown: 0 },
+    { id: 'v_t1', typeId: 'tank', factionId: 'vanguard', abilityCooldown: 0, isSieged: false },
+    { id: 'v_bc1', typeId: 'battlecruiser', factionId: 'vanguard', abilityCooldown: 0 },
+  ];
+  const allSel = new Set(vUnits.map((u) => u.id));
+  const vEntries = collectSelectedUnitAbilities(vUnits, allSel, 'vanguard');
+  assert.deepEqual(
+    vEntries.map((e) => e.ability.id),
+    ['stimpack', 'siege_toggle', 'yamato'],
+    'All 3 distinct abilities in mixed Vanguard army must appear simultaneously'
+  );
+  assert.equal(vEntries[0].readyUnits.length, 1);
+  assert.equal(vEntries[0].eligibleUnits.length, 2);
+  assert.equal(vEntries[1].readyUnits.length, 1);
+  assert.equal(vEntries[2].readyUnits.length, 1);
+
+  // Cooldown computation when all units of an ability are cooling down
+  const cooling = [
+    { id: 'v_m1', typeId: 'marine', factionId: 'vanguard', abilityCooldown: 6.2 },
+    { id: 'v_t1', typeId: 'tank', factionId: 'vanguard', abilityCooldown: 0, isSieged: true },
+  ];
+  const coolingEntries = collectSelectedUnitAbilities(cooling, new Set(['v_m1', 'v_t1']), 'vanguard');
+  assert.equal(coolingEntries[0].readyUnits.length, 0);
+  assert.equal(coolingEntries[0].minCd, 7);
+  assert.equal(coolingEntries[1].allSieged, true);
+
+  // 2. Mixed Kryll Swarm army with Bugling, Roach (Tunnel Heal), and Ultralisk (Mega Charge)
+  const sUnits = [
+    { id: 's_b1', typeId: 'bugling', factionId: 'swarm', abilityCooldown: 0 },
+    { id: 's_r1', typeId: 'roach', factionId: 'swarm', abilityCooldown: 0 },
+    { id: 's_u1', typeId: 'ultralisk', factionId: 'swarm', abilityCooldown: 0 },
+  ];
+  const sEntries = collectSelectedUnitAbilities(sUnits, new Set(['s_b1', 's_r1', 's_u1']), 'swarm');
+  assert.deepEqual(
+    sEntries.map((e) => e.ability.id),
+    ['tunnel_regen', 'frenzy_roar'],
+    'All distinct Swarm unit abilities must appear simultaneously'
+  );
+
+  // 3. Fire both Stimpack and Siege Mode independently in GameWorld while whole army is selected
+  const gw = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const m = gw._createUnitEntity(0, 'marine', 220, 740);
+  const t = gw._createUnitEntity(0, 'tank', 250, 740);
+  const simEntries = collectSelectedUnitAbilities([m, t], new Set([m.id, t.id]), 'vanguard');
+  assert.equal(simEntries.length, 2);
+  assert.equal(gw.useUnitAbility(0, simEntries[0].readyUnits.map((u) => u.id), 'stimpack').ok, true);
+  assert.equal(gw.useUnitAbility(0, simEntries[1].readyUnits.map((u) => u.id), 'siege_toggle').ok, true);
+  assert.ok(m.stimTimer > 0, 'Stimpack activated for Marines');
+  assert.equal(t.isSieged, true, 'Siege Mode activated for Tanks');
+
+  // 4. Double-tap on troop card isolates ONLY that unit type and deselects everything else
+  const afterSingleToggleOff = applyTroopCardSelection(
+    { selectedUnitTypes: new Set(['marine', 'medic', 'tank']), subsetMode: 'all' },
+    'marine',
+    { isDoubleTap: false }
+  );
+  assert.deepEqual(Array.from(afterSingleToggleOff.selectedUnitTypes), ['medic', 'tank']);
+
+  const afterDoubleTap = applyTroopCardSelection(
+    {
+      allArmyMode: true,
+      selectedUnitTypes: new Set(['marine', 'medic', 'tank']),
+      subsetMode: 'half',
+      lassoUnitIds: new Set(['v_m1']),
+    },
+    'marine',
+    { isDoubleTap: true }
+  );
+  assert.equal(afterDoubleTap.allArmyMode, false);
+  assert.equal(afterDoubleTap.lassoUnitIds, null);
+  assert.equal(afterDoubleTap.subsetMode, 'all');
+  assert.equal(afterDoubleTap.userDeselected, false);
+  assert.deepEqual(Array.from(afterDoubleTap.selectedUnitTypes), ['marine']);
+});
+
+test('Lotus Covenant: Chi Shields, Spirit Warp-In, Chi Blink, Astral Storm, Third Eye & Chrono Focus', () => {
+  const world = new GameWorld({
+    team0Faction: 'lotus',
+    team1Faction: 'vanguard',
+    mapId: 'twin_bridges',
+  });
+
+  world.teams[0].minerals = 2000;
+  world.teams[0].gas = 2000;
+  world.teams[0].energy = 100;
+
+  // Build Spirit Shrine forward (row 29) and Lotus Sanctum in back (row 40)
+  const shrineRes = world.buildStructureOnTile(0, 'shrine', 12, 29);
+  assert.equal(shrineRes.ok, true, `Shrine should place cleanly: ${shrineRes.reason}`);
+  const sanctumRes = world.buildStructureOnTile(0, 'sanctum', 4, 38);
+  assert.equal(sanctumRes.ok, true, `Sanctum should place cleanly: ${sanctumRes.reason}`);
+
+  // Fast-forward construction
+  for (let i = 0; i < 120; i++) world.update(0.1);
+  assert.equal(shrineRes.building.isConstructed, true);
+  assert.equal(sanctumRes.building.isConstructed, true);
+
+  // Set rally point near forward Shrine and train an Acolyte with Chrono Focus active
+  sanctumRes.building.rallyPoint = { x: shrineRes.building.x, y: shrineRes.building.y - 20 };
+  const chronoRes = world.useCommandAbility(0, 'chrono_meditation');
+  assert.equal(chronoRes.ok, true, 'Chrono Focus should activate');
+  assert.ok(world.teams[0].buffs.chronoMeditationTimer > 0);
+
+  const trainRes = world.trainUnit(0, sanctumRes.building.id, 'acolyte');
+  assert.equal(trainRes.ok, true, 'Acolyte should queue');
+
+  // With +60% Chrono Focus speed, 6.5s buildTime finishes in ~4.1s (45 ticks of 0.1s)
+  for (let i = 0; i < 45; i++) world.update(0.1);
+  const acolyte = world.entities.find((e) => e.team === 0 && e.typeId === 'acolyte');
+  assert.ok(acolyte, 'Acolyte should finish training faster under Chrono Focus');
+  assert.ok(acolyte.maxShield > 0 && acolyte.shield === acolyte.maxShield, 'Acolyte spawns with full Chi Shields');
+
+  // Verify Spirit Warp-In: Acolyte spawned near forward Shrine, not back Sanctum
+  const distToShrine = Math.hypot(acolyte.x - shrineRes.building.x, acolyte.y - shrineRes.building.y);
+  const distToSanctum = Math.hypot(acolyte.x - sanctumRes.building.x, acolyte.y - sanctumRes.building.y);
+  assert.ok(
+    distToShrine < distToSanctum,
+    `Spirit Warp-In must spawn Acolyte near Shrine (${distToShrine.toFixed(1)}px) rather than Sanctum (${distToSanctum.toFixed(1)}px)`
+  );
+
+  // Chi Blink teleport
+  const startY = acolyte.y;
+  const blinkRes = world.useUnitAbility(0, [acolyte.id], 'chi_blink', {
+    x: acolyte.x,
+    y: acolyte.y - 100,
+  });
+  assert.equal(blinkRes.ok, true, 'Chi Blink should activate');
+  assert.ok(acolyte.y < startY - 40, 'Chi Blink should teleport Acolyte forward');
+
+  // Chi Shield absorption & out-of-combat regeneration
+  const initHp = acolyte.hp;
+  world.combat._applyDamage(world, 1, acolyte, 25, 25);
+  assert.equal(acolyte.hp, initHp, 'Chi Shield should absorb damage before HP');
+  assert.ok(acolyte.shield < acolyte.maxShield, 'Chi Shield should drop after taking damage');
+  const damagedShield = acolyte.shield;
+
+  // Advance 5.5s out of combat (> 4.0s regen delay)
+  for (let i = 0; i < 55; i++) world.update(0.1);
+  assert.ok(acolyte.shield > damagedShield, 'Chi Shield should regenerate out of combat');
+
+  // Third Eye Fog-of-War reveal
+  const eyeRes = world.useCommandAbility(0, 'third_eye', { x: 270, y: 120 });
+  assert.equal(eyeRes.ok, true, 'Third Eye should activate');
+  assert.equal(world.isWorldVisibleToTeam(0, 270, 120), true, 'Third Eye should reveal Fog of War');
+
+  // Astral Avatar + Astral Storm persistent AoE
+  const avatar = world._createUnitEntity(0, 'avatar', 270, 500);
+  const targetMarine = world._createUnitEntity(1, 'marine', 270, 420);
+  const marineStartHp = targetMarine.hp;
+  const stormRes = world.useUnitAbility(0, [avatar.id], 'astral_storm', { x: 270, y: 420 });
+  assert.equal(stormRes.ok, true, 'Astral Storm should activate');
+  for (let i = 0; i < 20; i++) world.update(0.1);
+  assert.ok(
+    targetMarine.isDead || targetMarine.hp < marineStartHp,
+    'Astral Storm should deal persistent AoE damage to enemies in zone'
+  );
+});
+
+test('Construct build menu ordering covers every building and category for all factions', () => {
+  assert.equal(typeof APP_VERSION_LABEL, 'string');
+  assert.ok(APP_VERSION_LABEL.length > 0 && APP_VERSION_LABEL.includes('v'));
+  for (const faction of FACTION_LIST) {
+    const order = getConstructOrderForFaction(faction);
+    const buildingIds = Object.keys(faction.buildings);
+    assert.equal(
+      order.length,
+      buildingIds.length,
+      `${faction.id} construct order length must match faction.buildings`
+    );
+    for (const id of buildingIds) {
+      assert.equal(order.includes(id), true, `${faction.id} construct order missing "${id}"`);
+    }
+    for (const id of order) {
+      assert.ok(faction.buildings[id], `${faction.id} construct order has unknown "${id}"`);
+    }
+    for (const cat of ['base', 'military', 'science', 'defense']) {
+      const hasCat = order.some((id) => faction.buildings[id]?.category === cat);
+      assert.equal(hasCat, true, `${faction.id} construct order missing category "${cat}"`);
+    }
+  }
+});
+
+test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebreaker Shield Fairness', () => {
+  const world = new GameWorld({
+    team0Faction: 'lotus',
+    team1Faction: 'vanguard',
+    mapId: 'twin_bridges',
+  });
+
+  world.teams[0].minerals = 3000;
+  world.teams[0].gas = 3000;
+  world.teams[0].energy = 100;
+
+  // Build home Shrine (row 40), forward Shrine (row 29), Sanctum (row 36), and Meditation Hall (row 40)
+  const homeShrine = world.buildStructureOnTile(0, 'shrine', 4, 40);
+  const fwdShrine = world.buildStructureOnTile(0, 'shrine', 12, 29);
+  const sanctum = world.buildStructureOnTile(0, 'sanctum', 4, 36);
+  assert.equal(homeShrine.ok, true);
+  assert.equal(fwdShrine.ok, true);
+  assert.equal(sanctum.ok, true);
+  for (let i = 0; i < 120; i++) world.update(0.1);
+
+  const medHall = world.buildStructureOnTile(0, 'meditation', 21, 40);
+  assert.equal(medHall.ok, true);
+  for (let i = 0; i < 100; i++) world.update(0.1);
+
+  // 1. Default Spirit Warp-In (no custom rally): spawns near forward Shrine & does NOT march back home
+  const q1 = world.trainUnit(0, sanctum.building.id, 'acolyte');
+  assert.equal(q1.ok, true);
+  for (let i = 0; i < 75; i++) world.update(0.1);
+  const firstAcolyte = world.entities.find((e) => e.team === 0 && e.typeId === 'acolyte');
+  assert.ok(firstAcolyte, 'First Acolyte should finish training');
+  const distFwd = Math.hypot(firstAcolyte.x - fwdShrine.building.x, firstAcolyte.y - fwdShrine.building.y);
+  const distHome = Math.hypot(firstAcolyte.x - homeShrine.building.x, firstAcolyte.y - homeShrine.building.y);
+  assert.ok(distFwd < distHome, 'Default Spirit Warp-In must pick forward Shrine closest to map center');
+  assert.equal(
+    firstAcolyte.order,
+    ORDER_TYPES.IDLE,
+    'Default Spirit Warp-In should stay at forward Shrine instead of marching back to Sanctum rally'
+  );
+
+  // 2a. Direct Warp-In at Set Point inside Spirit Shrine 130px aura
+  const shrineSetPt = { x: fwdShrine.building.x + 70, y: fwdShrine.building.y - 45 }; // ~83px from Shrine
+  const rallyInsideRes = world.setRallyPoint(0, [sanctum.building.id], shrineSetPt.x, shrineSetPt.y);
+  assert.equal(rallyInsideRes.ok, true);
+  assert.equal(world.trainUnit(0, sanctum.building.id, 'acolyte').ok, true);
+  for (let i = 0; i < 66; i++) world.update(0.1);
+  const acolyteDirectShrine = world.entities
+    .filter((e) => e.team === 0 && e.typeId === 'acolyte')
+    .find((a) => a.id !== firstAcolyte.id);
+  assert.ok(acolyteDirectShrine, 'Second Acolyte should finish training');
+  const distToSetPt = Math.hypot(acolyteDirectShrine.x - shrineSetPt.x, acolyteDirectShrine.y - shrineSetPt.y);
+  assert.ok(
+    distToSetPt <= 24,
+    `Spirit Warp-In inside Shrine aura must spawn directly at Set Point (${distToSetPt.toFixed(1)}px away)`
+  );
+  assert.equal(
+    acolyteDirectShrine.order,
+    ORDER_TYPES.IDLE,
+    'Unit warped directly onto Set Point should stay IDLE at Set Point'
+  );
+
+  // 2b. Set Point OUTSIDE all Warp Fields -> spawns at nearest Warp Field edge & attack-moves toward Set Point
+  const outsidePt = { x: 470, y: 600 }; // 210px east of fwdShrine (> 130px)
+  assert.equal(world.setRallyPoint(0, [sanctum.building.id], outsidePt.x, outsidePt.y).ok, true);
+  assert.equal(world.trainUnit(0, sanctum.building.id, 'acolyte').ok, true);
+  for (let i = 0; i < 66; i++) world.update(0.1);
+  const acolyteEdge = world.entities
+    .filter((e) => e.team === 0 && e.typeId === 'acolyte')
+    .find((a) => a.id !== firstAcolyte.id && a.id !== acolyteDirectShrine.id);
+  assert.ok(acolyteEdge, 'Third Acolyte should finish training');
+  assert.ok(
+    Math.hypot(acolyteEdge.x - outsidePt.x, acolyteEdge.y - outsidePt.y) <
+      Math.hypot(fwdShrine.building.x - outsidePt.x, fwdShrine.building.y - outsidePt.y),
+    'Outside-aura Set Point must warp at Warp Field edge closer to Set Point than Shrine center'
+  );
+  assert.equal(acolyteEdge.order, ORDER_TYPES.ATTACK_MOVE);
+
+  // 2c. Direct Warp-In inside Monastery 130px aura (with NO Spirit Shrines built)
+  const monWorld = new GameWorld({ team0Faction: 'lotus', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  monWorld.teams[0].minerals = 2000;
+  const monSanctum = monWorld.buildStructureOnTile(0, 'sanctum', 4, 38);
+  assert.equal(monSanctum.ok, true);
+  for (let i = 0; i < 110; i++) monWorld.update(0.1);
+  const monastery0 = monWorld.entities.find((e) => e.team === 0 && e.isMainBase);
+  const monSetPt = { x: monastery0.x, y: monastery0.y - 80 }; // inside 130px Monastery warp field
+  assert.equal(monWorld.setRallyPoint(0, [monSanctum.building.id], monSetPt.x, monSetPt.y).ok, true);
+  assert.equal(monWorld.trainUnit(0, monSanctum.building.id, 'acolyte').ok, true);
+  for (let i = 0; i < 66; i++) monWorld.update(0.1);
+  const monAcolyte = monWorld.entities.find((e) => e.team === 0 && e.typeId === 'acolyte');
+  assert.ok(monAcolyte, 'Monastery-aura Acolyte should finish training');
+  assert.ok(
+    Math.hypot(monAcolyte.x - monSetPt.x, monAcolyte.y - monSetPt.y) <= 24,
+    'Monastery 130px Warp Field must allow direct Set Point warp-in even without Shrines'
+  );
+
+  // 3. Harmonic Barrier & Astral Resonance upgrades
+  const preMaxShield = firstAcolyte.maxShield;
+  assert.equal(world.researchUpgrade(0, medHall.building.id, 'harmonic_barrier').ok, true);
+  for (let i = 0; i < 150; i++) world.update(0.1);
+  assert.ok(firstAcolyte.maxShield > preMaxShield, 'Harmonic Barrier increases existing Lotus unit maxShield');
+  assert.equal(world.combat.getEffectiveShieldArmor(world, firstAcolyte), 1, 'Harmonic Barrier grants +1 shield armor');
+
+  assert.equal(world.researchUpgrade(0, medHall.building.id, 'astral_resonance').ok, true);
+  for (let i = 0; i < 170; i++) world.update(0.1);
+  assert.equal(
+    world.useUnitAbility(0, [firstAcolyte.id], 'chi_blink', { x: firstAcolyte.x, y: firstAcolyte.y - 60 }).ok,
+    true
+  );
+  assert.ok(
+    firstAcolyte.abilityCooldown <= 8.5,
+    `Astral Resonance should reduce Chi Blink cooldown by 30% (got ${firstAcolyte.abilityCooldown})`
+  );
+
+  // 4. Tiebreaker shield fairness: Monastery drains shield before HP and matches CC total durability
+  const monastery = world.entities.find((e) => e.team === 0 && e.isMainBase);
+  const enemyCC = world.entities.find((e) => e.team === 1 && e.isMainBase);
+  assert.ok(monastery && enemyCC);
+  const startTotalMonastery = monastery.hp + monastery.shield;
+  const startHpCC = enemyCC.hp;
+  assert.equal(startTotalMonastery, startHpCC, 'Monastery HP+Shield should equal CC HP');
+
+  world.time = MATCH_TIMING.OVERTIME_END_SEC + 0.1;
+  world.update(1.0);
+  assert.ok(monastery.shield < 600, 'Tiebreaker must drain Monastery Chi Shield first');
+  assert.equal(
+    Math.round(monastery.hp + monastery.shield),
+    Math.round(enemyCC.hp),
+    'Monastery and CC must drain at identical total rate during Tiebreaker'
+  );
 });

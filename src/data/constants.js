@@ -1,5 +1,9 @@
 import { BALANCE } from '../../balance.js';
 
+export const APP_VERSION = '1.1.0';
+export const APP_BUILD = 23;
+export const APP_VERSION_LABEL = `v${APP_VERSION} · Build ${APP_BUILD}`;
+
 export const WORLD_WIDTH = 540;
 export const WORLD_HEIGHT = 960;
 export const TILE_SIZE = 20;

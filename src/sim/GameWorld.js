@@ -63,6 +63,7 @@ export class GameWorld {
     this.nextProjectileId = 1;
     this.nextEffectId = 1;
     this.nextVisionZoneId = 1;
+    this.nextStormZoneId = 1;
 
     this.entities = [];
     this.entitiesById = new Map();
@@ -72,6 +73,7 @@ export class GameWorld {
     this.projectiles = [];
     this.effects = [];
     this.visionZones = [];
+    this.stormZones = [];
 
     this.watchtower = {
       ...map.watchtower,
@@ -93,6 +95,7 @@ export class GameWorld {
       commandCooldowns: {},
       buffs: {
         swarmFrenzyTimer: 0,
+        chronoMeditationTimer: 0,
       },
       stats: {
         mineralsHarvested: 0,
@@ -163,7 +166,9 @@ export class GameWorld {
       const dummyTypes =
         enemyFactionId === 'vanguard'
           ? ['marine', 'marine', 'marine', 'tank']
-          : ['bugling', 'bugling', 'bugling', 'roach'];
+          : enemyFactionId === 'lotus'
+            ? ['acolyte', 'acolyte', 'channeler', 'sage']
+            : ['bugling', 'bugling', 'bugling', 'roach'];
       for (let i = 0; i < dummyTypes.length; i++) {
         const dx = clamp(staging.x + (i - 1.5) * 34, 24, WORLD_WIDTH - 24);
         const dy = clamp(staging.y, 24, WORLD_HEIGHT - 24);
@@ -180,7 +185,9 @@ export class GameWorld {
     const patrolTypes =
       enemyFactionId === 'vanguard'
         ? ['marine', 'marine']
-        : ['bugling', 'bugling', 'bugling'];
+        : enemyFactionId === 'lotus'
+          ? ['acolyte', 'channeler']
+          : ['bugling', 'bugling', 'bugling'];
     const spawnedIds = [];
     for (let i = 0; i < patrolTypes.length; i++) {
       const dx = clamp(staging.x + (i - (patrolTypes.length - 1) / 2) * 32, 24, WORLD_WIDTH - 24);
@@ -217,9 +224,13 @@ export class GameWorld {
       radius: Math.max(def.tileW, def.tileH) * TILE_SIZE * 0.45,
       hp: constructed ? def.hp : Math.max(1, Math.round(def.hp * 0.25)),
       maxHp: def.hp,
+      shield: def.shield ? (constructed ? def.shield : Math.round(def.shield * 0.25)) : 0,
+      maxShield: def.shield || 0,
+      lastDamagedAt: -999,
       armor: def.armor || 0,
       sightRange: def.sightRange || 120,
       isMainBase: Boolean(def.isMainBase),
+      isWarpAnchor: Boolean(def.isWarpAnchor),
       autoLowersForAllies: Boolean(def.autoLowersForAllies),
       isGasExtractor: Boolean(def.isGasExtractor),
       isStaticDefense: Boolean(def.isStaticDefense),
@@ -238,6 +249,7 @@ export class GameWorld {
         x,
         y: clamp(team === 0 ? y - 48 : y + 48, 16, WORLD_HEIGHT - 16),
       },
+      hasCustomRally: false,
       isDead: false,
     };
     this.entities.push(building);
@@ -259,6 +271,15 @@ export class GameWorld {
       maxHp += combatShieldsBonus;
     }
 
+    let maxShield = def.shield || 0;
+    if (
+      factionId === 'lotus' &&
+      maxShield > 0 &&
+      this.hasUpgrade(team, 'harmonic_barrier')
+    ) {
+      maxShield = Math.round(maxShield * BALANCE.lotus.upgrades.harmonic_barrier.shieldMultiplier);
+    }
+
     const perUnitSupply = (def.supplyCost || 0) / (def.spawnCount || 1);
     const unit = {
       id,
@@ -273,6 +294,9 @@ export class GameWorld {
       radius: def.radius || 9,
       hp: maxHp,
       maxHp,
+      shield: maxShield,
+      maxShield,
+      lastDamagedAt: -999,
       armor: def.armor || 0,
       moveSpeed: def.moveSpeed || 70,
       sightRange: def.sightRange || 135,
@@ -796,6 +820,7 @@ export class GameWorld {
       const b = this.getEntityById(id);
       if (b && b.kind === ENTITY_KINDS.BUILDING && !b.isDead && b.team === t) {
         b.rallyPoint = { x: rx, y: ry };
+        b.hasCustomRally = true;
         updated += 1;
       }
     }
@@ -1019,6 +1044,31 @@ export class GameWorld {
           remaining: 0.45,
         });
         this.pushAudioForTeam(t, 'frenzy_roar', u.x, u.y);
+      } else if (abilityId === 'chi_blink') {
+        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
+        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const cdMult = this.hasUpgrade(t, 'astral_resonance')
+          ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
+          : 1;
+        u.abilityCooldown = (def.ability.cooldown || 12) * cdMult;
+        this.combat.executeChiBlink(this, u, tx, ty);
+        activated += 1;
+      } else if (abilityId === 'astral_storm') {
+        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
+        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const range = def.ability.range || 195;
+        const cdMult = this.hasUpgrade(t, 'astral_resonance')
+          ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
+          : 1;
+        if (Math.hypot(tx - u.x, ty - u.y) <= range) {
+          u.abilityCooldown = (def.ability.cooldown || 16) * cdMult;
+          this.combat.executeAstralStorm(this, u, tx, ty);
+        } else {
+          u.pendingAbility = { id: 'astral_storm', x: tx, y: ty };
+          u.moveTarget = { x: tx, y: ty };
+          u.wantsMove = true;
+        }
+        activated += 1;
       }
     }
 
@@ -1048,7 +1098,11 @@ export class GameWorld {
     const tx = clamp(Number(target?.x ?? WORLD_WIDTH / 2), 16, WORLD_WIDTH - 16);
     const ty = clamp(Number(target?.y ?? WORLD_HEIGHT / 2), 16, WORLD_HEIGHT - 16);
 
-    if (abilityId === 'scanner_sweep' || abilityId === 'watcher_spore') {
+    if (
+      abilityId === 'scanner_sweep' ||
+      abilityId === 'watcher_spore' ||
+      abilityId === 'third_eye'
+    ) {
       this.visionZones.push({
         id: `vz_${this.nextVisionZoneId++}`,
         team: t,
@@ -1069,7 +1123,7 @@ export class GameWorld {
         remaining: 0.7,
       });
       this.fog.update(this);
-      this.pushAudioForTeam(t, 'scan', tx, ty);
+      this.pushAudioForTeam(t, abilityId === 'third_eye' ? 'third_eye' : 'scan', tx, ty);
     } else if (abilityId === 'mule_drop') {
       const mule = this._createMuleEntity(t, tx, ty, def.duration || 25);
       this.pathing._pushOutOfObstacles(this, mule);
@@ -1103,6 +1157,19 @@ export class GameWorld {
       });
       this.pushAudioForTeam(t, 'swarm_frenzy');
       this.pushAlertForTeam(t, 'buff', 'Swarm Frenzy Active!');
+    } else if (abilityId === 'chrono_meditation') {
+      teamState.buffs.chronoMeditationTimer = def.duration || 12;
+      this.addEffect({
+        team: t,
+        kind: 'chrono_meditation',
+        x: WORLD_WIDTH / 2,
+        y: WORLD_HEIGHT / 2,
+        radius: 65,
+        duration: 0.7,
+        remaining: 0.7,
+      });
+      this.pushAudioForTeam(t, 'chrono_meditation');
+      this.pushAlertForTeam(t, 'buff', 'Chrono Focus Active (+60% Speed)!');
     }
 
     return { ok: true };
@@ -1343,6 +1410,9 @@ export class GameWorld {
         const dur = Math.max(0.1, b.buildTime || 1);
         b.buildProgress = Math.min(1, b.buildProgress + (dt * tutRate) / dur);
         b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.75 * dt * tutRate) / dur);
+        if (b.maxShield > 0) {
+          b.shield = Math.min(b.maxShield, b.shield + (b.maxShield * 0.75 * dt * tutRate) / dur);
+        }
         if (b.buildProgress >= 1) {
           b.buildProgress = 1;
           b.isConstructed = true;
@@ -1372,25 +1442,135 @@ export class GameWorld {
       // Production & research queue
       if (b.queue.length > 0) {
         const item = b.queue[0];
-        item.remaining -= dt * tutRate;
+        const chronoRate =
+          b.factionId === 'lotus' && (this.teams[b.team]?.buffs?.chronoMeditationTimer || 0) > 0
+            ? BALANCE.combat.chronoMeditationSpeedMultiplier
+            : 1;
+        item.remaining -= dt * tutRate * chronoRate;
         if (item.remaining <= 0) {
           b.queue.shift();
           if (item.kind === 'unit') {
             const def = getUnitDef(b.factionId, item.typeId);
             const count = def?.spawnCount || 1;
-            const dx = (b.rallyPoint?.x ?? b.x) - b.x;
-            const dy = (b.rallyPoint?.y ?? b.y) - b.y;
+
+            // Lotus Spirit Warp-In: non-worker combat units warp directly at the Set Point if inside any Warp Field (Shrine/Monastery),
+            // at the closest Warp Field edge if Set Point is outside, or at the forward Shrine closest to map center when no custom rally is set.
+            let spawnOrigin = b;
+            let didWarpIn = false;
+            let directWarpPoint = null;
+            let warpLandedAtRally = false;
+            const factionDef = getFaction(b.factionId);
+            if (factionDef?.hasWarpIn && !def?.isWorker) {
+              const warpRadius = factionDef.warpRadius || BALANCE.lotus.warpRadius || 130;
+              const anchors = this.entities.filter(
+                (cand) =>
+                  cand.kind === ENTITY_KINDS.BUILDING &&
+                  !cand.isDead &&
+                  cand.hp > 0 &&
+                  cand.team === b.team &&
+                  cand.isConstructed &&
+                  cand.isWarpAnchor
+              );
+
+              if (b.hasCustomRally && b.rallyPoint && anchors.length > 0) {
+                const insideAnchor = anchors.find(
+                  (a) => Math.hypot(b.rallyPoint.x - a.x, b.rallyPoint.y - a.y) <= warpRadius
+                );
+                if (insideAnchor) {
+                  directWarpPoint = { x: b.rallyPoint.x, y: b.rallyPoint.y };
+                  didWarpIn = true;
+                  warpLandedAtRally = true;
+                } else {
+                  let bestAnchor = anchors[0];
+                  let bestDistSq = Infinity;
+                  for (const a of anchors) {
+                    const dSq = (a.x - b.rallyPoint.x) ** 2 + (a.y - b.rallyPoint.y) ** 2;
+                    if (dSq < bestDistSq) {
+                      bestDistSq = dSq;
+                      bestAnchor = a;
+                    }
+                  }
+                  const dxA = b.rallyPoint.x - bestAnchor.x;
+                  const dyA = b.rallyPoint.y - bestAnchor.y;
+                  const distA = Math.hypot(dxA, dyA) || 1;
+                  const ux = dxA / distA;
+                  const uy = dyA / distA;
+                  const minOut = Math.max(bestAnchor.tileW, bestAnchor.tileH) * TILE_SIZE * 0.5 + 14;
+                  const edgeDist = Math.max(minOut, Math.min(warpRadius - 10, distA));
+                  directWarpPoint = {
+                    x: clamp(bestAnchor.x + ux * edgeDist, 14, WORLD_WIDTH - 14),
+                    y: clamp(bestAnchor.y + uy * edgeDist, 14, WORLD_HEIGHT - 14),
+                  };
+                  didWarpIn = true;
+                  warpLandedAtRally = false;
+                }
+              } else {
+                const refX = WORLD_WIDTH / 2;
+                const refY = WORLD_HEIGHT / 2;
+                let bestShrine = null;
+                let bestDistSq = Infinity;
+                for (const cand of anchors) {
+                  if (cand.typeId !== 'shrine') continue;
+                  const dSq = (cand.x - refX) ** 2 + (cand.y - refY) ** 2;
+                  if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    bestShrine = cand;
+                  }
+                }
+                if (bestShrine) {
+                  spawnOrigin = bestShrine;
+                  didWarpIn = true;
+                }
+              }
+            }
+
+            const dx = (b.rallyPoint?.x ?? spawnOrigin.x) - spawnOrigin.x;
+            const dy = (b.rallyPoint?.y ?? spawnOrigin.y) - spawnOrigin.y;
             const baseAngle =
-              dx === 0 && dy === 0 ? (b.team === 0 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(dy, dx);
-            const spawnDist = Math.max(b.tileW, b.tileH) * TILE_SIZE * 0.5 + 14;
+              dx === 0 && dy === 0
+                ? b.team === 0
+                  ? -Math.PI / 2
+                  : Math.PI / 2
+                : Math.atan2(dy, dx);
+            const spawnDist = Math.max(spawnOrigin.tileW, spawnOrigin.tileH) * TILE_SIZE * 0.5 + 14;
 
             for (let i = 0; i < count; i++) {
               const offsetAngle = baseAngle + (i - (count - 1) / 2) * 0.35;
-              const sx = b.x + Math.cos(offsetAngle) * spawnDist;
-              const sy = b.y + Math.sin(offsetAngle) * spawnDist;
+              let sx;
+              let sy;
+              if (directWarpPoint) {
+                const spreadX = count > 1 ? (i - (count - 1) / 2) * 14 : 0;
+                sx = clamp(directWarpPoint.x + spreadX, 14, WORLD_WIDTH - 14);
+                sy = clamp(directWarpPoint.y, 14, WORLD_HEIGHT - 14);
+              } else {
+                sx = spawnOrigin.x + Math.cos(offsetAngle) * spawnDist;
+                sy = spawnOrigin.y + Math.sin(offsetAngle) * spawnDist;
+              }
+              if (!def?.isFlying) {
+                const col = clamp(Math.floor(sx / TILE_SIZE), 0, GRID_COLS - 1);
+                const row = clamp(Math.floor(sy / TILE_SIZE), 0, GRID_ROWS - 1);
+                if (!this.pathing.isTileWalkable(b.team, col, row)) {
+                  const grid = this.pathing.teamGrids[b.team === 1 ? 1 : 0];
+                  const [wc, wr] = this.pathing._findNearestWalkableTile(grid, col, row);
+                  sx = (wc + 0.5) * TILE_SIZE;
+                  sy = (wr + 0.5) * TILE_SIZE;
+                }
+              }
               const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);
               this.pathing._pushOutOfObstacles(this, unit);
               this.teams[b.team].stats.unitsTrained += 1;
+
+              if (didWarpIn) {
+                this.addEffect({
+                  team: b.team,
+                  kind: 'warp_in',
+                  x: unit.x,
+                  y: unit.y,
+                  radius: (unit.radius || 10) + 18,
+                  duration: 0.65,
+                  remaining: 0.65,
+                });
+              }
 
               if (unit.isWorker) {
                 const mineral = this._findNearestResource(unit.x, unit.y, 'mineral');
@@ -1399,7 +1579,10 @@ export class GameWorld {
                   unit.targetResourceId = mineral.id;
                   unit.harvestState = 'to_resource';
                 }
-              } else if (b.rallyPoint) {
+              } else if (
+                b.rallyPoint &&
+                (!didWarpIn || (b.hasCustomRally && !warpLandedAtRally))
+              ) {
                 this.commandUnits(b.team, [unit.id], {
                   type: ORDER_TYPES.ATTACK_MOVE,
                   x: b.rallyPoint.x,
@@ -1407,7 +1590,12 @@ export class GameWorld {
                 });
               }
             }
-            this.pushAudioForTeam(b.team, 'unit_ready', b.x, b.y);
+            this.pushAudioForTeam(
+              b.team,
+              didWarpIn ? 'warp_in' : 'unit_ready',
+              directWarpPoint ? directWarpPoint.x : spawnOrigin.x,
+              directWarpPoint ? directWarpPoint.y : spawnOrigin.y
+            );
           } else if (item.kind === 'upgrade') {
             const teamState = this.teams[b.team];
             if (!teamState.upgrades.includes(item.typeId)) {
@@ -1426,6 +1614,23 @@ export class GameWorld {
                 ) {
                   u.maxHp += shieldHp;
                   u.hp += shieldHp;
+                }
+              }
+            } else if (item.typeId === 'harmonic_barrier') {
+              const mult = BALANCE.lotus.upgrades.harmonic_barrier.shieldMultiplier;
+              for (const u of this.entities) {
+                if (
+                  u.kind === ENTITY_KINDS.UNIT &&
+                  !u.isDead &&
+                  u.hp > 0 &&
+                  u.team === b.team &&
+                  u.factionId === 'lotus' &&
+                  u.maxShield > 0
+                ) {
+                  const oldMax = u.maxShield;
+                  const newMax = Math.round(oldMax * mult);
+                  u.maxShield = newMax;
+                  u.shield = Math.min(newMax, u.shield + (newMax - oldMax));
                 }
               }
             }
@@ -1537,10 +1742,10 @@ export class GameWorld {
 
     for (const e of this.entities) {
       if (e.isDead || e.hp <= 0) continue;
-      totalValue[e.team] += e.hp;
+      totalValue[e.team] += e.hp + (e.shield || 0);
       if (e.kind === ENTITY_KINDS.BUILDING && e.isMainBase) {
         mainBases[e.team] += 1;
-        mainBaseHp[e.team] += e.hp;
+        mainBaseHp[e.team] += e.hp + (e.shield || 0);
       }
     }
 
@@ -1633,6 +1838,9 @@ export class GameWorld {
       if (ts.buffs.swarmFrenzyTimer > 0) {
         ts.buffs.swarmFrenzyTimer = Math.max(0, ts.buffs.swarmFrenzyTimer - dt);
       }
+      if (ts.buffs.chronoMeditationTimer > 0) {
+        ts.buffs.chronoMeditationTimer = Math.max(0, ts.buffs.chronoMeditationTimer - dt);
+      }
       for (const abId of Object.keys(ts.commandCooldowns)) {
         if (ts.commandCooldowns[abId] > 0) {
           ts.commandCooldowns[abId] = Math.max(0, ts.commandCooldowns[abId] - dt);
@@ -1695,9 +1903,20 @@ export class GameWorld {
       const drainRate = BALANCE.match.tiebreakerDrainHpPerSec;
       for (const e of this.entities) {
         if (e.kind === ENTITY_KINDS.BUILDING && !e.isDead && e.hp > 0 && e.isMainBase) {
-          e.hp -= drainRate * dt;
+          const drain = drainRate * dt;
+          e.lastDamagedAt = this.time;
+          let rem = drain;
+          if (e.shield > 0) {
+            const sDrain = Math.min(e.shield, rem);
+            e.shield -= sDrain;
+            rem -= sDrain;
+          }
+          if (rem > 0) {
+            e.hp -= rem;
+          }
           if (e.hp <= 0) {
             e.hp = 0;
+            e.shield = 0;
             e.isDead = true;
             this.onEntityDied(e, 1 - e.team);
           }
@@ -1746,9 +1965,12 @@ export class GameWorld {
         radius: e.radius,
         hp: e.hp,
         maxHp: e.maxHp,
+        shield: e.shield || 0,
+        maxShield: e.maxShield || 0,
         armor: e.armor,
         sightRange: e.sightRange,
         isMainBase: e.isMainBase,
+        isWarpAnchor: Boolean(e.isWarpAnchor),
         autoLowersForAllies: e.autoLowersForAllies,
         isGasExtractor: e.isGasExtractor,
         isStaticDefense: e.isStaticDefense,
@@ -1774,6 +1996,8 @@ export class GameWorld {
       radius: e.radius,
       hp: e.hp,
       maxHp: e.maxHp,
+      shield: e.shield || 0,
+      maxShield: e.maxShield || 0,
       armor: this.combat.getEffectiveArmor(this, e),
       sightRange: e.sightRange,
       isWorker: e.isWorker,

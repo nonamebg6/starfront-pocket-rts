@@ -2,6 +2,7 @@ import { BALANCE } from '../../balance.js';
 
 const BV = BALANCE.vanguard;
 const BS = BALANCE.swarm;
+const BL = BALANCE.lotus;
 
 function makeBuilding(def, bal) {
   const supplyProvided = bal.supplyProvided ?? 0;
@@ -17,6 +18,7 @@ function makeBuilding(def, bal) {
 
   return Object.freeze({
     isMainBase: false,
+    isWarpAnchor: false,
     autoLowersForAllies: false,
     isGasExtractor: false,
     isStaticDefense: false,
@@ -30,6 +32,7 @@ function makeBuilding(def, bal) {
     gasCost: bal.gasCost,
     buildTime: bal.buildTime,
     hp: bal.hp,
+    shield: bal.shield ?? 0,
     armor: bal.armor,
     sightRange: bal.sightRange,
     supplyProvided,
@@ -56,6 +59,7 @@ function makeUnit(def, bal) {
     supplyCost: bal.supplyCost,
     buildTime: bal.buildTime,
     hp: bal.hp,
+    shield: bal.shield ?? 0,
     armor: bal.armor,
     moveSpeed: bal.moveSpeed,
     sightRange: bal.sightRange,
@@ -94,6 +98,9 @@ const vanguard = Object.freeze({
   color: '#38bdf8',
   accentColor: '#facc15',
   hasCreep: false,
+  hasShields: false,
+  hasWarpIn: false,
+  warpRadius: 0,
   creepRadius: 0,
   creepSpeedMultiplier: 1,
   creepRegenPerSec: 0,
@@ -412,6 +419,9 @@ const swarm = Object.freeze({
   color: '#a855f7',
   accentColor: '#84cc16',
   hasCreep: true,
+  hasShields: false,
+  hasWarpIn: false,
+  warpRadius: 0,
   creepRadius: BS.creep.radius,
   creepSpeedMultiplier: BS.creep.speedMultiplier,
   creepRegenPerSec: BS.creep.regenPerSec,
@@ -724,12 +734,324 @@ const swarm = Object.freeze({
   }),
 });
 
+const lotus = Object.freeze({
+  id: 'lotus',
+  name: 'Lotus Covenant',
+  shortName: 'Lotus',
+  tagline: 'Elite energy-bending monks, regenerating Chi Shields, and frontline Spirit Warp-In.',
+  color: '#f5cba7',
+  accentColor: '#ff2e93',
+  hasCreep: false,
+  hasShields: true,
+  hasWarpIn: true,
+  warpRadius: BL.warpRadius,
+  creepRadius: 0,
+  creepSpeedMultiplier: 1,
+  creepRegenPerSec: 0,
+  startingBuilding: 'monastery',
+  workerUnit: 'initiate',
+  supplyBuilding: 'shrine',
+  gasBuilding: 'chiwell',
+  defenseBuilding: 'obelisk',
+  buildings: Object.freeze({
+    monastery: makeBuilding(
+      {
+        id: 'monastery',
+        name: 'Monastery',
+        icon: 'monastery',
+        role: 'Sanctuary Core & Warp Field',
+        tileW: 3,
+        tileH: 3,
+        isMainBase: true,
+        isWarpAnchor: true,
+        trains: Object.freeze(['initiate']),
+      },
+      BL.buildings.monastery
+    ),
+    shrine: makeBuilding(
+      {
+        id: 'shrine',
+        name: 'Spirit Shrine',
+        icon: 'shrine',
+        role: 'Capacity & Warp Field',
+        tileW: 2,
+        tileH: 2,
+        isWarpAnchor: true,
+      },
+      BL.buildings.shrine
+    ),
+    chiwell: makeBuilding(
+      {
+        id: 'chiwell',
+        name: 'Chi Well',
+        icon: 'chiwell',
+        role: 'Gas Extractor',
+        tileW: 2,
+        tileH: 2,
+        isGasExtractor: true,
+      },
+      BL.buildings.chiwell
+    ),
+    sanctum: makeBuilding(
+      {
+        id: 'sanctum',
+        name: 'Lotus Sanctum',
+        icon: 'sanctum',
+        role: 'Martial & Energy Adepts',
+        tileW: 3,
+        tileH: 3,
+        trains: Object.freeze(['acolyte', 'channeler']),
+      },
+      BL.buildings.sanctum
+    ),
+    meditation: makeBuilding(
+      {
+        id: 'meditation',
+        name: 'Meditation Hall',
+        icon: 'meditation',
+        role: 'Chi Disciplines & Upgrades',
+        tileW: 2,
+        tileH: 2,
+        requires: Object.freeze(['sanctum']),
+        researches: Object.freeze(['focused_chi', 'harmonic_barrier', 'astral_resonance']),
+      },
+      BL.buildings.meditation
+    ),
+    astralhall: makeBuilding(
+      {
+        id: 'astralhall',
+        name: 'Astral Hall',
+        icon: 'astralhall',
+        role: 'Chi-Wave Masters',
+        tileW: 3,
+        tileH: 3,
+        requires: Object.freeze(['sanctum']),
+        trains: Object.freeze(['sage']),
+      },
+      BL.buildings.astralhall
+    ),
+    pagoda: makeBuilding(
+      {
+        id: 'pagoda',
+        name: 'Sky Pagoda',
+        icon: 'pagoda',
+        role: 'Levitating Apex Order',
+        tileW: 3,
+        tileH: 3,
+        requires: Object.freeze(['astralhall']),
+        trains: Object.freeze(['skymonk', 'avatar']),
+      },
+      BL.buildings.pagoda
+    ),
+    obelisk: makeBuilding(
+      {
+        id: 'obelisk',
+        name: 'Lotus Obelisk',
+        icon: 'obelisk',
+        role: 'Static Defense',
+        tileW: 2,
+        tileH: 2,
+        isStaticDefense: true,
+        requires: Object.freeze(['sanctum']),
+        attack: {
+          canTargetAir: true,
+          canTargetGround: true,
+          splashRadius: 0,
+          projectileType: 'chi_orb',
+        },
+      },
+      BL.buildings.obelisk
+    ),
+  }),
+  units: Object.freeze({
+    initiate: makeUnit(
+      {
+        id: 'initiate',
+        name: 'Initiate',
+        icon: 'initiate',
+        role: 'Worker / Builder',
+        isWorker: true,
+        isBiological: false,
+        radius: 9,
+      },
+      BL.units.initiate
+    ),
+    acolyte: makeUnit(
+      {
+        id: 'acolyte',
+        name: 'Acolyte',
+        icon: 'acolyte',
+        role: 'Elite Blink Martialist',
+        isBiological: false,
+        radius: 10,
+        attack: {
+          canTargetAir: false,
+          canTargetGround: true,
+          splashRadius: 0,
+          projectileType: 'chi_strike',
+        },
+        ability: {
+          id: 'chi_blink',
+          name: 'Chi Blink',
+          icon: 'chi_blink',
+          targetType: 'point',
+          description: `Teleports up to ${BL.units.acolyte.ability.range}px toward target point, crossing chasms & gaps`,
+        },
+      },
+      BL.units.acolyte
+    ),
+    channeler: makeUnit(
+      {
+        id: 'channeler',
+        name: 'Channeler',
+        icon: 'channeler',
+        role: 'Ranged Chi Striker',
+        isBiological: false,
+        radius: 10,
+        attack: {
+          canTargetAir: true,
+          canTargetGround: true,
+          splashRadius: 0,
+          projectileType: 'chi_orb',
+        },
+      },
+      BL.units.channeler
+    ),
+    sage: makeUnit(
+      {
+        id: 'sage',
+        name: 'Lotus Sage',
+        icon: 'sage',
+        role: 'AoE Chi-Wave Caster',
+        isBiological: false,
+        radius: 12,
+        attack: {
+          canTargetAir: false,
+          canTargetGround: true,
+          projectileType: 'chi_wave',
+        },
+      },
+      BL.units.sage
+    ),
+    skymonk: makeUnit(
+      {
+        id: 'skymonk',
+        name: 'Sky Monk',
+        icon: 'skymonk',
+        role: 'Levitating Air Raider',
+        isBiological: false,
+        isFlying: true,
+        radius: 12,
+        attack: {
+          canTargetAir: true,
+          canTargetGround: true,
+          splashRadius: 0,
+          projectileType: 'chi_orb',
+        },
+      },
+      BL.units.skymonk
+    ),
+    avatar: makeUnit(
+      {
+        id: 'avatar',
+        name: 'Astral Avatar',
+        icon: 'avatar',
+        role: 'Colossal Energy Titan',
+        isBiological: false,
+        isFlying: true,
+        isArmored: true,
+        radius: 17,
+        attack: {
+          canTargetAir: true,
+          canTargetGround: true,
+          projectileType: 'astral_beam',
+        },
+        ability: {
+          id: 'astral_storm',
+          name: 'Astral Storm',
+          icon: 'astral_storm',
+          targetType: 'point',
+          description: `Summons a ${BL.units.avatar.ability.duration}s storm dealing ${BL.units.avatar.ability.damage} AoE damage to Ground & Air`,
+        },
+      },
+      BL.units.avatar
+    ),
+  }),
+  upgrades: Object.freeze({
+    focused_chi: Object.freeze({
+      id: 'focused_chi',
+      name: 'Focused Chi',
+      icon: 'focused_chi',
+      mineralCost: BL.upgrades.focused_chi.mineralCost,
+      gasCost: BL.upgrades.focused_chi.gasCost,
+      researchTime: BL.upgrades.focused_chi.researchTime,
+      buildTime: BL.upgrades.focused_chi.researchTime,
+      description: `+${BL.upgrades.focused_chi.damageBonus} attack damage to all Lotus units`,
+      effect: Object.freeze({ type: 'damage_bonus', amount: BL.upgrades.focused_chi.damageBonus }),
+    }),
+    harmonic_barrier: Object.freeze({
+      id: 'harmonic_barrier',
+      name: 'Harmonic Barrier',
+      icon: 'harmonic_barrier',
+      mineralCost: BL.upgrades.harmonic_barrier.mineralCost,
+      gasCost: BL.upgrades.harmonic_barrier.gasCost,
+      researchTime: BL.upgrades.harmonic_barrier.researchTime,
+      buildTime: BL.upgrades.harmonic_barrier.researchTime,
+      description: `+${Math.round((BL.upgrades.harmonic_barrier.shieldMultiplier - 1) * 100)}% max Chi Shields & +${BL.upgrades.harmonic_barrier.shieldArmorBonus} shield armor`,
+      effect: Object.freeze({
+        type: 'shield_bonus',
+        shieldMultiplier: BL.upgrades.harmonic_barrier.shieldMultiplier,
+        shieldArmorBonus: BL.upgrades.harmonic_barrier.shieldArmorBonus,
+      }),
+    }),
+    astral_resonance: Object.freeze({
+      id: 'astral_resonance',
+      name: 'Astral Resonance',
+      icon: 'astral_resonance',
+      mineralCost: BL.upgrades.astral_resonance.mineralCost,
+      gasCost: BL.upgrades.astral_resonance.gasCost,
+      researchTime: BL.upgrades.astral_resonance.researchTime,
+      buildTime: BL.upgrades.astral_resonance.researchTime,
+      description: `-${Math.round((1 - BL.upgrades.astral_resonance.cooldownMultiplier) * 100)}% ability cooldown & +${Math.round((BL.upgrades.astral_resonance.shieldRegenMultiplier - 1) * 100)}% shield recharge`,
+      effect: Object.freeze({
+        type: 'resonance_bonus',
+        cooldownMultiplier: BL.upgrades.astral_resonance.cooldownMultiplier,
+        shieldRegenMultiplier: BL.upgrades.astral_resonance.shieldRegenMultiplier,
+      }),
+    }),
+  }),
+  commandAbilities: Object.freeze({
+    third_eye: Object.freeze({
+      id: 'third_eye',
+      name: 'Third Eye',
+      icon: 'third_eye',
+      energyCost: BL.commandAbilities.third_eye.energyCost,
+      cooldown: BL.commandAbilities.third_eye.cooldown,
+      targetType: 'point',
+      radius: BL.commandAbilities.third_eye.radius,
+      duration: BL.commandAbilities.third_eye.duration,
+      description: `Reveals Fog of War at target point for ${BL.commandAbilities.third_eye.duration}s`,
+    }),
+    chrono_meditation: Object.freeze({
+      id: 'chrono_meditation',
+      name: 'Chrono Focus',
+      icon: 'chrono_meditation',
+      energyCost: BL.commandAbilities.chrono_meditation.energyCost,
+      cooldown: BL.commandAbilities.chrono_meditation.cooldown,
+      targetType: 'instant',
+      duration: BL.commandAbilities.chrono_meditation.duration,
+      description: `Boosts all Lotus training & research speed by +${Math.round((BALANCE.combat.chronoMeditationSpeedMultiplier - 1) * 100)}% for ${BL.commandAbilities.chrono_meditation.duration}s`,
+    }),
+  }),
+});
+
 export const FACTIONS = Object.freeze({
   vanguard,
   swarm,
+  lotus,
 });
 
-export const FACTION_LIST = Object.freeze([vanguard, swarm]);
+export const FACTION_LIST = Object.freeze([vanguard, swarm, lotus]);
 
 export function getFaction(factionId) {
   return FACTIONS[factionId] ?? null;

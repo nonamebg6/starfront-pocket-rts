@@ -248,6 +248,7 @@ export class ArenaRenderer {
     }
 
     this._drawBioCreep(ctx, buildings, viewerTeam, now);
+    this._drawLotusWarpFields(ctx, buildings, viewerTeam, uiState, now);
 
     // 4. Watchtower dais & capture ring
     this._drawWatchtower(ctx, viewSnapshot?.watchtower || map.watchtower, viewerTeam, now);
@@ -709,6 +710,49 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
+  _drawLotusWarpFields(ctx, buildings, viewerTeam, uiState, now) {
+    const anchors = buildings.filter(
+      (b) =>
+        b.team === viewerTeam &&
+        b.factionId === 'lotus' &&
+        b.isConstructed &&
+        (b.isWarpAnchor || b.typeId === 'shrine' || b.typeId === 'monastery')
+    );
+    if (anchors.length === 0) return;
+
+    const warpR = getFaction('lotus')?.warpRadius || 130;
+    const highlight = Boolean(
+      uiState?.settingRally ||
+        (uiState?.selectedBuildingId &&
+          buildings.some(
+            (b) => b.id === uiState.selectedBuildingId && b.factionId === 'lotus'
+          ))
+    );
+
+    ctx.save();
+    for (const b of anchors) {
+      const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
+      const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
+
+      ctx.fillStyle = `rgba(255, 46, 147, ${highlight ? 0.12 : 0.05})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, warpR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.globalAlpha = highlight ? 0.85 : 0.45;
+      ctx.strokeStyle = '#ff2e93';
+      ctx.lineWidth = highlight ? 2.5 : 1.5;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -now * 16;
+      ctx.beginPath();
+      ctx.arc(cx, cy, warpR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   _drawWatchtower(ctx, wt, viewerTeam, now) {
     if (!wt) return;
     const x = wt.x;
@@ -779,7 +823,7 @@ export class ArenaRenderer {
   _drawResources(ctx, resources, buildings, viewerTeam, now) {
     const extractorCoords = new Set();
     for (const b of buildings) {
-      if (b.typeId === 'refinery' || b.typeId === 'extractor') {
+      if (b.isGasExtractor || b.typeId === 'refinery' || b.typeId === 'extractor' || b.typeId === 'chiwell') {
         extractorCoords.add(`${b.tileX}_${b.tileY}`);
       }
     }
@@ -1043,6 +1087,30 @@ export class ArenaRenderer {
       case 'spore':
         this._spriteSpore(ctx, r, teamAccent, now, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
         break;
+      case 'monastery':
+        this._spriteMonastery(ctx, r, teamAccent, now);
+        break;
+      case 'shrine':
+        this._spriteShrine(ctx, r, teamAccent, now);
+        break;
+      case 'chiwell':
+        this._spriteChiWell(ctx, r, teamAccent, now);
+        break;
+      case 'sanctum':
+        this._spriteSanctum(ctx, r, teamAccent, now);
+        break;
+      case 'meditation':
+        this._spriteMeditation(ctx, r, teamAccent, now);
+        break;
+      case 'astralhall':
+        this._spriteAstralHall(ctx, r, teamAccent, now);
+        break;
+      case 'pagoda':
+        this._spritePagoda(ctx, r, teamAccent, now);
+        break;
+      case 'obelisk':
+        this._spriteObelisk(ctx, r, teamAccent, now, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        break;
       default:
         ctx.fillStyle = teamAccent;
         ctx.strokeStyle = INK;
@@ -1056,7 +1124,8 @@ export class ArenaRenderer {
     if (isConstructing) {
       // Cartoon construction scaffold / egg aura
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = b.factionId === 'swarm' ? '#a3e635' : '#facc15';
+      ctx.strokeStyle =
+        b.factionId === 'swarm' ? '#a3e635' : b.factionId === 'lotus' ? '#ff2e93' : '#facc15';
       ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 4]);
       drawRoundedRectPath(ctx, r.x + 2, r.y + 2, r.w - 4, r.h - 4, 8);
@@ -1084,17 +1153,26 @@ export class ArenaRenderer {
       }
 
       const maxHp = b.maxHp || getBuildingDef(b.factionId, b.typeId)?.hp || 500;
-      const showHp = isSelected || b.hp < maxHp || (b.buildProgress != null && b.buildProgress < 1);
+      const maxShield = b.maxShield || 0;
+      const showHp =
+        isSelected ||
+        b.hp < maxHp ||
+        (maxShield > 0 && (b.shield || 0) < maxShield) ||
+        (b.buildProgress != null && b.buildProgress < 1);
       if (showHp) {
+        const barW = Math.max(28, r.w - 10);
         this._drawHealthBar(
           ctx,
           r.cx,
           r.y - 7,
-          Math.max(28, r.w - 10),
+          barW,
           b.hp,
           maxHp,
           isFriendly ? '#22c55e' : '#ef4444'
         );
+        if (maxShield > 0) {
+          this._drawHealthBar(ctx, r.cx, r.y - 12, barW, b.shield || 0, maxShield, '#ff2e93');
+        }
       }
 
       if (b.buildProgress != null && b.buildProgress < 1) {
@@ -1105,6 +1183,211 @@ export class ArenaRenderer {
         this._drawProgressBar(ctx, r.cx, r.y + r.h + 5, r.w - 14, clamp(p, 0, 1), '#38bdf8');
       }
     }
+  }
+
+  // ---- LOTUS COVENANT BUILDING SPRITES ----
+  _spriteMonastery(ctx, r, teamAccent, now) {
+    const pad = 4;
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner pagoda roof
+    ctx.fillStyle = '#ff2e93';
+    drawRoundedRectPath(ctx, r.x + 11, r.y + 11, r.w - 22, r.h - 22, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing lotus core
+    const pulse = 1 + Math.sin(now * 4) * 0.12;
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 8 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteShrine(ctx, r, teamAccent, now) {
+    // Subtle pulsing warp-in aura ring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 46, 147, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.56 + Math.sin(now * 4) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Base stone pedestal
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Floating Hot Magenta warp diamond
+    const bob = Math.sin(now * 5) * 2;
+    ctx.fillStyle = '#ff2e93';
+    ctx.beginPath();
+    ctx.moveTo(r.cx, r.cy - 11 + bob);
+    ctx.lineTo(r.cx + 9, r.cy + bob);
+    ctx.lineTo(r.cx, r.cy + 11 + bob);
+    ctx.lineTo(r.cx - 9, r.cy + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy + bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteChiWell(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff2e93';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.25 + Math.sin(now * 6) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(r.cx - 2, r.cy - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteSanctum(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 5, r.y + 5, r.w - 10, r.h - 10, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ec4899';
+    drawRoundedRectPath(ctx, r.x + 12, r.y + 10, r.w - 24, r.h - 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Dojo threshold emblem
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 6 + Math.sin(now * 3) * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  _spriteMeditation(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Orbiting chi beads
+    for (let i = 0; i < 3; i++) {
+      const a = now * 2.5 + (i * Math.PI * 2) / 3;
+      const bx = r.cx + Math.cos(a) * 10;
+      const by = r.cy + Math.sin(a) * 10;
+      ctx.fillStyle = '#ff2e93';
+      ctx.beginPath();
+      ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteAstralHall(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawStarPolygonPath(ctx, r.cx, r.cy, r.w * 0.46, r.w * 0.36, 8, Math.PI / 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff2e93';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 12 + Math.sin(now * 5) * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spritePagoda(ctx, r, teamAccent, now) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, r.x + 5, r.y + 5, r.w - 10, r.h - 10, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff2e93';
+    drawRoundedRectPath(ctx, r.x + 12, r.y + 12, r.w - 24, r.h - 24, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f5cba7';
+    drawStarPolygonPath(ctx, r.cx, r.cy, 11, 6, 6, now * 0.8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _spriteObelisk(ctx, r, teamAccent, now, angle) {
+    ctx.fillStyle = '#f5cba7';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, r.w * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(r.cx, r.cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#ff2e93';
+    drawStarPolygonPath(ctx, 0, 0, 10 + Math.sin(now * 6) * 1.2, 5, 4, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // ---- VANGUARD BUILDING SPRITES ----
@@ -1768,6 +2051,24 @@ export class ArenaRenderer {
       case 'ultralisk':
         this._spriteUltralisk(ctx, teamAccent, angle, now);
         break;
+      case 'initiate':
+        this._spriteInitiate(ctx, u, teamAccent, angle, now);
+        break;
+      case 'acolyte':
+        this._spriteAcolyte(ctx, teamAccent, angle, now);
+        break;
+      case 'channeler':
+        this._spriteChanneler(ctx, teamAccent, angle, now);
+        break;
+      case 'sage':
+        this._spriteSage(ctx, teamAccent, angle, now);
+        break;
+      case 'skymonk':
+        this._spriteSkyMonk(ctx, teamAccent, angle, now);
+        break;
+      case 'avatar':
+        this._spriteAvatar(ctx, teamAccent, angle, now);
+        break;
       default:
         ctx.fillStyle = teamAccent;
         ctx.strokeStyle = INK;
@@ -2365,6 +2666,204 @@ export class ArenaRenderer {
   }
 
   // ---- OVERLAYS: SELECTION, HP, SQUADS, HEAL BEAMS, PROJECTILES, VFX ----
+  // ---- LOTUS COVENANT UNIT SPRITES ----
+  _spriteInitiate(ctx, u, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = '#ff2e93';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory monk head
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(1.5, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Floating chi orb in front
+    ctx.fillStyle = u.cargoAmount > 0 ? '#facc15' : teamAccent;
+    ctx.beginPath();
+    ctx.arc(9, Math.sin(now * 8) * 1.5, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _spriteAcolyte(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    // Magenta robe shoulders
+    ctx.fillStyle = '#ff2e93';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 8, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing chi fists
+    const punch = Math.sin(now * 10) * 1.5;
+    ctx.fillStyle = '#f9a8d4';
+    ctx.beginPath();
+    ctx.arc(7 + punch, -6, 3.4, 0, Math.PI * 2);
+    ctx.arc(7 - punch, 6, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory monk head + headband
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(1, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.fillRect(-1, -5, 2.5, 10);
+    ctx.restore();
+  }
+
+  _spriteChanneler(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillStyle = '#ec4899';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-7, -8);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-7, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory head
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Orbiting energy orb
+    const ox = 8 + Math.cos(now * 7) * 2;
+    const oy = Math.sin(now * 7) * 5;
+    ctx.fillStyle = '#ff2e93';
+    ctx.beginPath();
+    ctx.arc(ox, oy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _spriteSage(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    // Floating chi aura ring
+    ctx.strokeStyle = '#ff2e93';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12 + Math.sin(now * 6) * 1.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Robes
+    ctx.fillStyle = '#ff2e93';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory head & team crown
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(1.5, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(3.5, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _spriteSkyMonk(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    const flap = Math.sin(now * 12) * 3;
+    // Sweeping Hot Magenta energy wings
+    ctx.fillStyle = '#ff2e93';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(4, 0);
+    ctx.lineTo(-9, -13 - flap);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-9, 13 + flap);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory levitating monk core
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(2, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(4, 0, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _spriteAvatar(ctx, teamAccent, angle, now) {
+    ctx.save();
+    ctx.rotate(angle);
+    // Spinning outer lotus energy halo
+    ctx.save();
+    ctx.rotate(now * 2.2);
+    ctx.fillStyle = 'rgba(255, 46, 147, 0.35)';
+    ctx.strokeStyle = '#ff2e93';
+    ctx.lineWidth = 2.2;
+    drawStarPolygonPath(ctx, 0, 0, 20, 12, 6, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Colossal radiant body
+    ctx.fillStyle = '#ff2e93';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    drawStarPolygonPath(ctx, 0, 0, 15, 9, 4, Math.PI / 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Peach-ivory celestial head & glowing third eye
+    ctx.fillStyle = '#f5cba7';
+    ctx.beginPath();
+    ctx.arc(2, 0, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(4.5, 0, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(4.5, 0, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   _drawUnitOverlays(ctx, units, viewerTeam, selectedUnitIds, uiState) {
     const squadASet = this._toIdSet(uiState?.squads?.A);
     const squadBSet = this._toIdSet(uiState?.squads?.B);
@@ -2387,16 +2886,21 @@ export class ArenaRenderer {
       }
 
       const maxHp = u.maxHp || 65;
-      if (isSelected || u.hp < maxHp) {
+      const maxShield = u.maxShield || 0;
+      if (isSelected || u.hp < maxHp || (maxShield > 0 && (u.shield || 0) < maxShield)) {
+        const barW = Math.max(18, rad * 2);
         this._drawHealthBar(
           ctx,
           x,
           y - rad - 7,
-          Math.max(18, rad * 2),
+          barW,
           u.hp,
           maxHp,
           isFriendly ? '#22c55e' : '#ef4444'
         );
+        if (maxShield > 0) {
+          this._drawHealthBar(ctx, x, y - rad - 12, barW, u.shield || 0, maxShield, '#ff2e93');
+        }
       }
 
       const squadLabel = u.squad || (squadASet.has(u.id) ? 'A' : squadBSet.has(u.id) ? 'B' : null);
@@ -2491,7 +2995,7 @@ export class ArenaRenderer {
       const sx = p.startX ?? p.x;
       const sy = this._mapY(p.startY ?? p.y, viewerTeam);
       const ang = Math.atan2(ty - sy, tx - sx);
-      const kind = p.projectileType || p.type || 'laser';
+      const kind = p.projectileType || p.kind || p.type || 'laser';
 
       ctx.save();
       ctx.translate(px, py);
@@ -2550,6 +3054,40 @@ export class ArenaRenderer {
         ctx.strokeStyle = '#d946ef';
         ctx.lineWidth = 2;
         ctx.stroke();
+      } else if (kind === 'chi_orb' || kind === 'chi_strike') {
+        ctx.fillStyle = '#ff2e93';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, kind === 'chi_strike' ? 4 : 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f5cba7';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'chi_wave') {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, -0.9, 0.9);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      } else if (kind === 'astral_beam') {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(-10, 0);
+        ctx.lineTo(10, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
       } else {
         ctx.fillStyle = p.color || '#22d3ee';
         ctx.strokeStyle = INK;
@@ -2606,6 +3144,28 @@ export class ArenaRenderer {
         ctx.beginPath();
         ctx.arc(x + Math.cos(now * 2) * 2, y + bob + Math.sin(now * 2) * 1.5, 3.5, 0, Math.PI * 2);
         ctx.fill();
+      } else if (kind === 'third_eye') {
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const bob = Math.sin(now * 4) * 3;
+        ctx.fillStyle = '#f5cba7';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(x, y + bob, 13, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff2e93';
+        ctx.beginPath();
+        ctx.arc(x, y + bob, 4.5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // Radar Scanner Sweep reticle
         ctx.strokeStyle = '#38bdf8';
@@ -2641,6 +3201,10 @@ export class ArenaRenderer {
       stimpack: '#22c55e',
       siege_toggle: '#facc15',
       burrow: '#a855f7',
+      third_eye: '#ff2e93',
+      chrono_meditation: '#f5cba7',
+      chi_blink: '#ff2e93',
+      warp_in: '#ff2e93',
     };
 
     for (const fx of effects) {
@@ -2678,6 +3242,44 @@ export class ArenaRenderer {
         ctx.fillStyle = '#ffffff';
         drawStarPolygonPath(ctx, x, y, radius * 0.5, radius * 0.25, 7, -prog);
         ctx.fill();
+      } else if (kind === 'astral_storm') {
+        const radius = fx.radius || 48;
+        ctx.globalAlpha = 0.85 * (1 - prog * 0.35);
+        ctx.fillStyle = 'rgba(255, 46, 147, 0.22)';
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f5cba7';
+        ctx.lineWidth = 2.2;
+        drawStarPolygonPath(ctx, x, y, radius * 0.78, radius * 0.42, 6, now * 5);
+        ctx.stroke();
+      } else if (kind === 'warp_in') {
+        const radius = (fx.radius || 28) * (0.4 + prog * 0.85);
+        const beamW = Math.max(4, 18 * (1 - prog * 0.7));
+        const beamH = 52 * (1 - prog * 0.4);
+
+        ctx.fillStyle = 'rgba(255, 46, 147, 0.45)';
+        ctx.fillRect(x - beamW * 0.5, y - beamH, beamW, beamH);
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.75)';
+        ctx.fillRect(x - beamW * 0.22, y - beamH * 0.9, beamW * 0.44, beamH * 0.9);
+
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f5cba7';
+        ctx.lineWidth = 2;
+        drawStarPolygonPath(ctx, x, y, radius * 0.65, radius * 0.3, 6, prog * 4);
+        ctx.stroke();
       } else if (kind === 'ring' || pulseColors[kind]) {
         const ringColor = fx.color || pulseColors[kind] || '#a3e635';
         const r = (fx.radius || 26) * (0.35 + prog * 0.65);
@@ -2758,7 +3360,156 @@ export class ArenaRenderer {
     const rx = b.rallyX;
     const ry = this._mapY(b.rallyY, viewerTeam);
 
+    const drawPill = (px, py, label, bgColor, textColor) => {
+      const w = 36;
+      const h = 14;
+      const cx = clamp(px, w * 0.5 + 4, WORLD_WIDTH - w * 0.5 - 4);
+      const cy = clamp(py, h * 0.5 + 4, WORLD_HEIGHT - h * 0.5 - 4);
+      ctx.fillStyle = bgColor;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      drawRoundedRectPath(ctx, cx - w * 0.5, cy - h * 0.5, w, h, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = textColor;
+      ctx.font = '900 8.5px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx, cy + 0.5);
+    };
+
+    const drawWarpBeacon = (bx, by) => {
+      const pulse = 1 + Math.sin(now * 6) * 0.14;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(bx, by, 10 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ff2e93';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff2e93';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 8);
+      ctx.lineTo(bx + 6, by);
+      ctx.lineTo(bx, by + 8);
+      ctx.lineTo(bx - 6, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    const drawWalkFlag = (fx, fy) => {
+      const wave = Math.sin(now * 7) * 1.5;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx, fy - 18);
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(fx, fy - 18);
+      ctx.lineTo(fx + 12, fy - 14 + wave);
+      ctx.lineTo(fx, fy - 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+
     ctx.save();
+    if (b.factionId === 'lotus' && !b.isMainBase) {
+      const warpR = getFaction('lotus')?.warpRadius || 130;
+      const anchors = buildings.filter(
+        (cand) =>
+          cand.team === viewerTeam &&
+          cand.factionId === 'lotus' &&
+          cand.isConstructed &&
+          (cand.isWarpAnchor || cand.typeId === 'shrine' || cand.typeId === 'monastery')
+      );
+
+      if (anchors.length > 0) {
+        const insideAnchor = anchors.find((cand) => {
+          const ax = cand.x ?? (cand.tileX + (cand.tileW || 2) / 2) * TILE_SIZE;
+          const ay = cand.y ?? (cand.tileY + (cand.tileH || 2) / 2) * TILE_SIZE;
+          return Math.hypot(b.rallyX - ax, b.rallyY - ay) <= warpR;
+        });
+
+        if (insideAnchor) {
+          ctx.strokeStyle = '#ff2e93';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(r.cx, r.cy);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          drawWarpBeacon(rx, ry);
+          drawPill(rx, ry - 20, 'WARP', '#ff2e93', '#ffffff');
+          ctx.restore();
+          return;
+        }
+
+        // Outside all Warp Fields -> edge-warp at closest anchor edge, then walk to rally
+        let bestAnchor = anchors[0];
+        let bestDistSq = Infinity;
+        for (const cand of anchors) {
+          const ax = cand.x ?? (cand.tileX + (cand.tileW || 2) / 2) * TILE_SIZE;
+          const ay = cand.y ?? (cand.tileY + (cand.tileH || 2) / 2) * TILE_SIZE;
+          const dSq = (ax - b.rallyX) ** 2 + (ay - b.rallyY) ** 2;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestAnchor = cand;
+          }
+        }
+        const ax = bestAnchor.x ?? (bestAnchor.tileX + (bestAnchor.tileW || 2) / 2) * TILE_SIZE;
+        const ay = bestAnchor.y ?? (bestAnchor.tileY + (bestAnchor.tileH || 2) / 2) * TILE_SIZE;
+        const dxA = b.rallyX - ax;
+        const dyA = b.rallyY - ay;
+        const distA = Math.hypot(dxA, dyA) || 1;
+        const ux = dxA / distA;
+        const uy = dyA / distA;
+        const minOut = Math.max(bestAnchor.tileW || 2, bestAnchor.tileH || 2) * TILE_SIZE * 0.5 + 14;
+        const edgeDist = Math.max(minOut, Math.min(warpR - 10, distA));
+        const edgeWorldX = clamp(ax + ux * edgeDist, 14, WORLD_WIDTH - 14);
+        const edgeWorldY = clamp(ay + uy * edgeDist, 14, WORLD_HEIGHT - 14);
+        const ex = edgeWorldX;
+        const ey = this._mapY(edgeWorldY, viewerTeam);
+
+        // 1. Warp segment (magenta)
+        ctx.strokeStyle = '#ff2e93';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(r.cx, r.cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 2. Walk segment (yellow)
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawWarpBeacon(ex, ey);
+        drawPill(ex, ey - 20, 'WARP', '#ff2e93', '#ffffff');
+        drawWalkFlag(rx, ry);
+        drawPill(rx, ry - 26, 'WALK', '#facc15', INK);
+        ctx.restore();
+        return;
+      }
+    }
+
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([6, 5]);
@@ -2768,23 +3519,7 @@ export class ArenaRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Rally flag
-    const wave = Math.sin(now * 7) * 1.5;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx, ry - 18);
-    ctx.stroke();
-
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.moveTo(rx, ry - 18);
-    ctx.lineTo(rx + 12, ry - 14 + wave);
-    ctx.lineTo(rx, ry - 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    drawWalkFlag(rx, ry);
     ctx.restore();
   }
 
@@ -2902,7 +3637,7 @@ export class ArenaRenderer {
     const bz = map.buildZones?.[viewerTeam];
     const expRadius = map.buildZones?.expansionRadiusTiles ?? 6;
     const mainBases = buildings.filter(
-      (b) => b.team === viewerTeam && (b.typeId === 'cc' || b.typeId === 'hatchery')
+      (b) => b.team === viewerTeam && (b.isMainBase || b.typeId === 'cc' || b.typeId === 'hatchery' || b.typeId === 'monastery')
     );
 
     // Subtle tile grid lines in buildable rows/radii

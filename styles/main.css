@@ -54,6 +54,7 @@ button {
   display: inline-block;
   vertical-align: -0.18em;
   flex-shrink: 0;
+  pointer-events: none;
 }
 
 .ui-ico.ico-sm {
@@ -422,6 +423,10 @@ body {
   box-shadow: 0 0 0 2px #0284c7, 0 2px 0 var(--ink);
 }
 
+.tut-part-card.tut-part-wide {
+  grid-column: 1 / -1;
+}
+
 .tut-part-top {
   display: flex;
   align-items: center;
@@ -603,6 +608,26 @@ body {
   outline: 3px solid var(--purple);
 }
 
+.faction-card.active[data-faction="lotus"] {
+  background: linear-gradient(180deg, #fff1e6 0%, #fbcfe8 100%);
+  box-shadow: 0 4px 0 var(--ink);
+  outline: 3px solid #ff2e93;
+}
+
+.card-grid.three-col .faction-card {
+  padding: 6px;
+}
+
+.card-grid.three-col .faction-card .card-title {
+  font-size: 11px;
+  gap: 3px;
+}
+
+.card-grid.three-col .faction-card .card-desc {
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
 .arena-card {
   align-items: center;
   text-align: center;
@@ -631,6 +656,11 @@ body {
 
 .badge-purple {
   background: var(--purple);
+  color: var(--white);
+}
+
+.badge-magenta {
+  background: #ff2e93;
   color: var(--white);
 }
 
@@ -842,6 +872,11 @@ body {
   color: #fff;
 }
 
+.power-btn.lotus-pwr {
+  background: linear-gradient(180deg, #f9a8d4 0%, #ff2e93 100%);
+  color: #fff;
+}
+
 .power-btn.targeting {
   background: var(--yellow);
   color: var(--ink);
@@ -867,6 +902,7 @@ body {
   align-items: center;
   justify-content: center;
   line-height: 1;
+  pointer-events: none;
 }
 
 .pwr-ico .ui-ico {
@@ -878,6 +914,7 @@ body {
   font-size: 9px;
   font-weight: 900;
   line-height: 1.1;
+  pointer-events: none;
 }
 
 .hud-right {
@@ -1611,12 +1648,31 @@ body {
   flex-shrink: 0;
 }
 
-.army-subset-group,
-.army-order-group {
+.army-subset-group {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+.army-order-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.army-order-group::-webkit-scrollbar {
+  display: none;
+}
+
+.unit-abilities-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .mini-chip {
@@ -1631,6 +1687,7 @@ body {
   color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .mini-chip.active {
@@ -1647,6 +1704,9 @@ body {
 }
 
 .chip-ability {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   background: var(--orange);
   color: #fff;
   text-shadow: 1px 1px 0 var(--ink);
@@ -1845,6 +1905,18 @@ body {
   gap: 8px;
 }
 
+.guide-version-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #fef08a;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
 .modal-title {
   margin: 0;
   font-size: 15px;
@@ -1862,7 +1934,7 @@ body {
 
 .guide-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 5px;
 }
 
