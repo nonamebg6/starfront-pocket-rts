@@ -1,10 +1,19 @@
 import http from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { upgradeWebSocket } from './src/net/WsProtocol.js';
 import { MultiplayerRooms } from './src/net/MultiplayerRooms.js';
+
+const SECURITY_HEADERS = Object.freeze({
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+});
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -69,21 +78,26 @@ function resolveSafePath(rootDir, pathname) {
   return resolvedFile;
 }
 
-export function createAppServer({ rootDir } = {}) {
+export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
   const baseDir = rootDir
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
-  const rooms = new MultiplayerRooms();
+  const rooms = new MultiplayerRooms(roomLimits);
 
   const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
     if (method !== 'GET' && method !== 'HEAD') {
-      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
       res.end('Method Not Allowed');
       return;
     }
 
     const rawUrl = req.url || '/';
+    if (rawUrl.length > 2048) {
+      res.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+      res.end('URI Too Long');
+      return;
+    }
     const qIdx = rawUrl.indexOf('?');
     const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
 
@@ -101,6 +115,7 @@ export function createAppServer({ rootDir } = {}) {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': payload.length,
         'Cache-Control': 'no-store',
+        ...SECURITY_HEADERS,
       });
       res.end(method === 'HEAD' ? undefined : payload);
       return;
@@ -108,40 +123,52 @@ export function createAppServer({ rootDir } = {}) {
 
     const filePath = resolveSafePath(baseDir, rawPathname);
     if (!filePath) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
       res.end('Not Found');
       return;
     }
 
     try {
-      const info = await stat(filePath);
-      if (!info.isFile()) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      const [baseReal, fileReal] = await Promise.all([realpath(baseDir), realpath(filePath)]);
+      const relReal = path.relative(baseReal, fileReal);
+      if (!relReal || relReal.startsWith('..') || path.isAbsolute(relReal)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
         res.end('Not Found');
         return;
       }
 
-      const ext = path.extname(filePath).toLowerCase();
+      const info = await stat(fileReal);
+      if (!info.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+        res.end('Not Found');
+        return;
+      }
+
+      const ext = path.extname(fileReal).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      const body = await readFile(filePath);
+      const body = await readFile(fileReal);
 
       res.writeHead(200, {
         'Content-Type': contentType,
         'Content-Length': body.length,
         'Cache-Control': 'no-cache',
-        'X-Content-Type-Options': 'nosniff',
+        ...SECURITY_HEADERS,
       });
       res.end(method === 'HEAD' ? undefined : body);
     } catch (err) {
       if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
         res.end('Not Found');
         return;
       }
-      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
       res.end('Internal Server Error');
     }
   });
+
+  server.headersTimeout = 10000;
+  server.requestTimeout = 15000;
+  server.keepAliveTimeout = 5000;
 
   server.on('upgrade', (req, socket, head) => {
     const rawUrl = req.url || '/';
@@ -153,9 +180,19 @@ export function createAppServer({ rootDir } = {}) {
       return;
     }
 
-    const ws = upgradeWebSocket(req, socket, head);
+    const remoteIp = req.socket?.remoteAddress || 'unknown';
+    if (!rooms.canAcceptConnection(remoteIp)) {
+      if (socket.writable) {
+        socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+      } else {
+        socket.destroy();
+      }
+      return;
+    }
+
+    const ws = upgradeWebSocket(req, socket, head, { allowedOrigins });
     if (ws) {
-      rooms.handleConnection(ws);
+      rooms.handleConnection(ws, remoteIp);
     }
   });
 

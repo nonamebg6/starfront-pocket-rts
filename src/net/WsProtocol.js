@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 
 export const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-export const MAX_FRAME_PAYLOAD = 2 * 1024 * 1024; // 2 MiB safety cap
+export const MAX_FRAME_PAYLOAD = 64 * 1024; // 64 KiB safety cap
+export const MAX_FRAGMENTS = 32;
+export const MAX_SEND_BUFFER = 512 * 1024;
 
 export const OPCODE = Object.freeze({
   CONTINUATION: 0x0,
@@ -93,8 +95,20 @@ export function encodePingFrame(payload = Buffer.alloc(0)) {
  * 126/127 extended payload lengths, fragmented messages, and control frames.
  */
 export class WsFrameParser {
-  constructor({ maxPayload = MAX_FRAME_PAYLOAD, onText, onBinary, onClose, onPing, onPong, onError } = {}) {
+  constructor({
+    maxPayload = MAX_FRAME_PAYLOAD,
+    maxFragments = MAX_FRAGMENTS,
+    requireMasked = true,
+    onText,
+    onBinary,
+    onClose,
+    onPing,
+    onPong,
+    onError,
+  } = {}) {
     this.maxPayload = maxPayload;
+    this.maxFragments = maxFragments;
+    this.requireMasked = Boolean(requireMasked);
     this.onText = onText || (() => {});
     this.onBinary = onBinary || (() => {});
     this.onClose = onClose || (() => {});
@@ -111,6 +125,10 @@ export class WsFrameParser {
   push(chunk) {
     if (!chunk || chunk.length === 0) return;
     const incoming = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    if (this._buffer.length + incoming.length > this.maxPayload + 16) {
+      this._fail(new Error('WebSocket buffer exceeds maxPayload'));
+      return;
+    }
     this._buffer = this._buffer.length === 0 ? incoming : Buffer.concat([this._buffer, incoming]);
 
     while (this._buffer.length >= 2) {
@@ -145,6 +163,11 @@ export class WsFrameParser {
       // Control frames (0x8..0xF) must not be fragmented and have payload <= 125
       if (opcode >= 0x8 && (!fin || payloadLen > 125)) {
         this._fail(new Error('Invalid WebSocket control frame'));
+        return;
+      }
+
+      if (this.requireMasked && !masked) {
+        this._fail(new Error('Client WebSocket frames must be masked'));
         return;
       }
 
@@ -213,6 +236,10 @@ export class WsFrameParser {
         this._fail(new Error('Unexpected continuation frame'));
         return;
       }
+      if (this._fragments.length >= this.maxFragments) {
+        this._fail(new Error('Too many fragmented WebSocket frames'));
+        return;
+      }
       this._fragmentTotalLen += payload.length;
       if (this._fragmentTotalLen > this.maxPayload) {
         this._fail(new Error('Fragmented WebSocket message exceeds maxPayload'));
@@ -262,6 +289,9 @@ export class WsConnection {
     };
 
     this.parser = new WsFrameParser({
+      maxPayload: MAX_FRAME_PAYLOAD,
+      maxFragments: MAX_FRAGMENTS,
+      requireMasked: true,
       onText: (text) => this._emit('message', text),
       onPing: (payload) => {
         if (!this.closed && this.socket.writable) {
@@ -328,6 +358,10 @@ export class WsConnection {
 
   send(text) {
     if (this.closed || !this.socket.writable) return false;
+    if ((this.socket.writableLength || 0) > MAX_SEND_BUFFER) {
+      this.close(1008, 'Backpressure limit exceeded');
+      return false;
+    }
     this.socket.write(encodeTextFrame(text));
     return true;
   }
@@ -365,16 +399,63 @@ export class WsConnection {
 }
 
 /**
- * Performs the RFC-6455 HTTP 101 Switching Protocols handshake and returns a WsConnection,
- * or null if the upgrade request is invalid.
+ * Checks whether a WebSocket Origin header matches the server Host or an explicit allowlist.
  */
-export function upgradeWebSocket(req, socket, head = Buffer.alloc(0)) {
-  const upgrade = String(req.headers?.upgrade || '').toLowerCase();
-  const key = req.headers?.['sec-websocket-key'];
+function isAllowedWsOrigin(req, allowedOrigins = null) {
+  const rawOrigin = req.headers?.origin;
+  if (!rawOrigin) return true; // Non-browser clients / same-host CLI tests omit Origin
 
-  if (upgrade !== 'websocket' || typeof key !== 'string' || key.trim().length === 0) {
+  let originUrl;
+  try {
+    originUrl = new URL(String(rawOrigin));
+  } catch {
+    return false;
+  }
+
+  const normalizedOrigin = originUrl.origin;
+  const hostHeader = String(req.headers?.host || '').trim().toLowerCase();
+  if (hostHeader && originUrl.host.toLowerCase() === hostHeader) {
+    return true;
+  }
+
+  const allowList = [];
+  if (Array.isArray(allowedOrigins)) {
+    allowList.push(...allowedOrigins);
+  }
+  if (typeof process !== 'undefined' && process.env?.ALLOWED_ORIGINS) {
+    allowList.push(...process.env.ALLOWED_ORIGINS.split(','));
+  }
+
+  return allowList.some((entry) => String(entry).trim() === normalizedOrigin);
+}
+
+/**
+ * Performs the RFC-6455 HTTP 101 Switching Protocols handshake and returns a WsConnection,
+ * or null if the upgrade request is invalid or fails Origin checks.
+ */
+export function upgradeWebSocket(req, socket, head = Buffer.alloc(0), { allowedOrigins } = {}) {
+  const upgrade = String(req.headers?.upgrade || '').toLowerCase();
+  const connection = String(req.headers?.connection || '').toLowerCase();
+  const version = String(req.headers?.['sec-websocket-version'] || '').trim();
+  const key = String(req.headers?.['sec-websocket-key'] || '').trim();
+
+  if (
+    upgrade !== 'websocket' ||
+    !connection.includes('upgrade') ||
+    version !== '13' ||
+    !/^[A-Za-z0-9+/]{22}==$/.test(key)
+  ) {
     if (socket.writable) {
       socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+    } else {
+      socket.destroy();
+    }
+    return null;
+  }
+
+  if (!isAllowedWsOrigin(req, allowedOrigins)) {
+    if (socket.writable) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     } else {
       socket.destroy();
     }

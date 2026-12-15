@@ -391,3 +391,104 @@ test('WebSocket RFC-6455 multiplayer room lifecycle, dual-team commands, and str
     'Team 1 must still not see Team 0 buildings/units after build commands'
   );
 });
+
+function rawWsUpgradeRequest(port, extraHeaders = []) {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port });
+    const key = crypto.randomBytes(16).toString('base64');
+    let raw = '';
+    socket.on('connect', () => {
+      const req = [
+        'GET /ws HTTP/1.1',
+        `Host: 127.0.0.1:${port}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Key: ${key}`,
+        'Sec-WebSocket-Version: 13',
+        ...extraHeaders,
+        '',
+        '',
+      ].join('\r\n');
+      socket.write(req);
+    });
+    socket.on('data', (chunk) => {
+      raw += chunk.toString('utf8');
+      if (raw.includes('\r\n\r\n')) {
+        socket.destroy();
+        resolve(raw);
+      }
+    });
+    socket.on('error', reject);
+  });
+}
+
+test('Security hardening: HTTP headers, URL length cap, CSWSH Origin check, WS mask/payload limits, and rate limiting', async (t) => {
+  const { server, rooms } = createAppServer({
+    rootDir: ROOT_DIR,
+    roomLimits: { maxRoomActionsPer10s: 3 },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  const cleanupSockets = [];
+  t.after(async () => {
+    for (const s of cleanupSockets) {
+      try {
+        s.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  // 1. HTTP security headers & overly long URL cap
+  const indexRes = await httpGet(port, '/');
+  assert.equal(indexRes.status, 200);
+  assert.ok(String(indexRes.headers['content-security-policy'] || '').includes("script-src 'self'"));
+  assert.equal(indexRes.headers['x-frame-options'], 'DENY');
+  assert.equal(indexRes.headers['x-content-type-options'], 'nosniff');
+  assert.equal(indexRes.headers['referrer-policy'], 'no-referrer');
+
+  const longRes = await httpGet(port, `/${'a'.repeat(2100)}`);
+  assert.equal(longRes.status, 414);
+
+  // 2. CSWSH protection: cross-origin WebSocket upgrade rejected with 403, matching Origin accepted with 101
+  const evilUpgrade = await rawWsUpgradeRequest(port, ['Origin: https://evil.example']);
+  assert.ok(evilUpgrade.startsWith('HTTP/1.1 403'), `Expected 403 for evil Origin, got:\n${evilUpgrade}`);
+
+  const goodUpgrade = await rawWsUpgradeRequest(port, [`Origin: http://127.0.0.1:${port}`]);
+  assert.ok(goodUpgrade.startsWith('HTTP/1.1 101'), `Expected 101 for same-host Origin, got:\n${goodUpgrade}`);
+
+  // 3. Unmasked client WebSocket frame must fail with protocol close
+  const wsUnmasked = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsUnmasked.socket);
+  const unmaskedClose = new Promise((resolve) => wsUnmasked.socket.once('close', () => resolve(true)));
+  const unmaskedPayload = Buffer.from(JSON.stringify({ type: 'ping' }), 'utf8');
+  wsUnmasked.socket.write(Buffer.concat([Buffer.from([0x81, unmaskedPayload.length]), unmaskedPayload]));
+  assert.equal(await unmaskedClose, true, 'Unmasked client frame must close WebSocket');
+
+  // 4. Oversized frame (> 64 KiB) must close connection instead of buffering unbounded payloads
+  const wsBig = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsBig.socket);
+  const bigClose = new Promise((resolve) => wsBig.socket.once('close', () => resolve(true)));
+  wsBig.sendJson({ type: 'ping', pad: 'x'.repeat(70 * 1024) });
+  assert.equal(await bigClose, true, 'Oversized frame > 64 KiB must close WebSocket');
+
+  // 5. Prototype keys normalize safely & room action rate limit triggers RATE_LIMITED
+  const wsClient = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsClient.socket);
+  wsClient.sendJson({ type: 'create_room', faction: 'constructor', mapId: 'toString' });
+  const roomMsg = await wsClient.waitForMessage((m) => m.type === 'room_created');
+  assert.equal(roomMsg.faction, 'vanguard');
+  assert.equal(roomMsg.mapId, 'twin_bridges');
+
+  wsClient.sendJson({ type: 'join_room', code: 'ZZZZ' });
+  await wsClient.waitForMessage((m) => m.type === 'error' && m.code === 'ROOM_NOT_FOUND');
+  wsClient.sendJson({ type: 'join_room', code: 'ZZZZ' });
+  await wsClient.waitForMessage((m) => m.type === 'error' && m.code === 'ROOM_NOT_FOUND');
+  wsClient.sendJson({ type: 'join_room', code: 'ZZZZ' }); // 4th room action exceeds limit=3
+  const rateMsg = await wsClient.waitForMessage((m) => m.type === 'error');
+  assert.equal(rateMsg.code, 'RATE_LIMITED');
+});

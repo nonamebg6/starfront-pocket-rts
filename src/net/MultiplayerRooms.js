@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { GameWorld } from '../sim/GameWorld.js';
 import { FACTIONS } from '../data/factions.js';
 import { MAPS } from '../data/maps.js';
@@ -8,22 +9,24 @@ const TICK_DT = 0.05;
 const PING_INTERVAL_MS = 25000; // Keep WebSocket connections alive through cloud reverse proxies
 
 function normalizeFaction(factionId) {
-  return factionId && FACTIONS[factionId] ? factionId : 'vanguard';
+  return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
+    ? factionId
+    : 'vanguard';
 }
 
 function normalizeMap(mapId) {
-  return mapId && MAPS[mapId] ? mapId : 'twin_bridges';
+  return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? mapId : 'twin_bridges';
 }
 
 function normalizeCode(code) {
-  return String(code ?? '').trim().toUpperCase();
+  return String(code ?? '').trim().toUpperCase().slice(0, 12);
 }
 
 function generateRoomCode(existingRooms) {
   for (let attempt = 0; attempt < 256; attempt++) {
     let code = '';
     for (let i = 0; i < 4; i++) {
-      code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+      code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
     }
     if (!existingRooms.has(code)) {
       return code;
@@ -33,18 +36,54 @@ function generateRoomCode(existingRooms) {
 }
 
 export class MultiplayerRooms {
-  constructor() {
+  constructor(opts = {}) {
     this.rooms = new Map(); // code -> room
     this.clients = new Set(); // active client states
     this.quickMatchQueue = []; // array of clientState
+    this._ipCounts = new Map();
+
+    this.maxClients = opts.maxClients ?? 200;
+    this.maxRooms = opts.maxRooms ?? 100;
+    this.maxClientsPerIp = opts.maxClientsPerIp ?? 16;
+    this.maxQueueSize = opts.maxQueueSize ?? 100;
+    this.maxMessagesPerSec = opts.maxMessagesPerSec ?? 60;
+    this.maxRoomActionsPer10s = opts.maxRoomActionsPer10s ?? 12;
+    this.idleRoomTimeoutMs = opts.idleRoomTimeoutMs ?? 15 * 60 * 1000;
+    this.pongTimeoutMs = opts.pongTimeoutMs ?? 60 * 1000;
 
     this._pingInterval = setInterval(() => {
-      for (const client of this.clients) {
-        if (!client.closed && !client.ws.closed) {
+      const now = Date.now();
+      for (const client of Array.from(this.clients)) {
+        if (client.closed || client.ws.closed) continue;
+        if (client.awaitingPong && now - client.lastPongAt > this.pongTimeoutMs) {
+          this._handleDisconnect(client);
           try {
-            client.ws.ping();
+            client.ws.close(1001, 'Ping timeout');
           } catch {
-            this._handleDisconnect(client);
+            // ignore
+          }
+          continue;
+        }
+        try {
+          client.awaitingPong = true;
+          client.ws.ping();
+        } catch {
+          this._handleDisconnect(client);
+        }
+      }
+
+      for (const room of Array.from(this.rooms.values())) {
+        if (!room.world && now - room.createdAt > this.idleRoomTimeoutMs) {
+          const waiter = room.clients[0];
+          if (waiter) {
+            this._send(waiter, {
+              type: 'error',
+              code: 'ROOM_EXPIRED',
+              message: 'Waiting room timed out due to inactivity',
+            });
+            this._leaveCurrentRoom(waiter, false);
+          } else {
+            this.rooms.delete(room.code);
           }
         }
       }
@@ -52,19 +91,66 @@ export class MultiplayerRooms {
     this._pingInterval.unref?.();
   }
 
-  handleConnection(ws) {
+  canAcceptConnection(remoteIp = 'unknown') {
+    if (this.clients.size >= this.maxClients) return false;
+    const ipCount = this._ipCounts.get(remoteIp) || 0;
+    return ipCount < this.maxClientsPerIp;
+  }
+
+  handleConnection(ws, remoteIp = 'unknown') {
+    if (!this.canAcceptConnection(remoteIp)) {
+      try {
+        ws.close(1008, 'Server capacity limit reached');
+      } catch {
+        // ignore
+      }
+      return null;
+    }
+
+    const now = Date.now();
+    this._ipCounts.set(remoteIp, (this._ipCounts.get(remoteIp) || 0) + 1);
+
     const client = {
       ws,
+      remoteIp,
       roomCode: null,
       team: null,
       faction: 'vanguard',
       inQueue: false,
       closed: false,
+      msgWindowStart: now,
+      msgCount: 0,
+      roomActionWindowStart: now,
+      roomActionCount: 0,
+      lastPongAt: now,
+      awaitingPong: false,
     };
     this.clients.add(client);
 
+    ws.on('pong', () => {
+      client.lastPongAt = Date.now();
+      client.awaitingPong = false;
+    });
+
     ws.on('message', (raw) => {
       if (client.closed) return;
+      const msgNow = Date.now();
+      if (msgNow - client.msgWindowStart >= 1000) {
+        client.msgWindowStart = msgNow;
+        client.msgCount = 0;
+      }
+      client.msgCount += 1;
+      if (client.msgCount > this.maxMessagesPerSec) {
+        if (client.msgCount === this.maxMessagesPerSec + 1) {
+          this._send(client, { type: 'error', code: 'RATE_LIMITED', message: 'Too many messages' });
+        }
+        if (client.msgCount > this.maxMessagesPerSec * 2) {
+          this._handleDisconnect(client);
+          ws.close(1008, 'Rate limit exceeded');
+        }
+        return;
+      }
+
       let msg;
       try {
         msg = JSON.parse(raw);
@@ -72,7 +158,7 @@ export class MultiplayerRooms {
         this._send(client, { type: 'error', code: 'BAD_JSON', message: 'Invalid JSON payload' });
         return;
       }
-      if (!msg || typeof msg !== 'object') {
+      if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
         this._send(client, { type: 'error', code: 'BAD_MESSAGE', message: 'Message must be a JSON object' });
         return;
       }
@@ -122,18 +208,56 @@ export class MultiplayerRooms {
         this._send(client, {
           type: 'error',
           code: 'UNKNOWN_TYPE',
-          message: `Unknown message type: ${String(msg.type)}`,
+          message: `Unknown message type: ${String(msg.type).slice(0, 32)}`,
         });
     }
   }
 
+  _checkRoomActionLimit(client) {
+    const now = Date.now();
+    if (now - client.roomActionWindowStart >= 10000) {
+      client.roomActionWindowStart = now;
+      client.roomActionCount = 0;
+    }
+    client.roomActionCount += 1;
+    if (client.roomActionCount > this.maxRoomActionsPer10s) {
+      this._send(client, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Too many room requests; please wait a few seconds',
+      });
+      return false;
+    }
+    return true;
+  }
+
   _onCreateRoom(client, msg) {
+    if (!this._checkRoomActionLimit(client)) return;
     this._leaveCurrentRoom(client, true);
     this._removeFromQueue(client);
 
+    if (this.rooms.size >= this.maxRooms) {
+      this._send(client, {
+        type: 'error',
+        code: 'SERVER_BUSY',
+        message: 'Server room capacity reached; try again shortly',
+      });
+      return;
+    }
+
     const faction = normalizeFaction(msg.faction);
     const mapId = normalizeMap(msg.mapId);
-    const code = generateRoomCode(this.rooms);
+    let code;
+    try {
+      code = generateRoomCode(this.rooms);
+    } catch {
+      this._send(client, {
+        type: 'error',
+        code: 'SERVER_BUSY',
+        message: 'Server room capacity reached; try again shortly',
+      });
+      return;
+    }
 
     const room = {
       code,
@@ -143,6 +267,7 @@ export class MultiplayerRooms {
       interval: null,
       rematchVotes: new Set(),
       isQuickMatch: false,
+      createdAt: Date.now(),
     };
 
     this.rooms.set(code, room);
@@ -160,7 +285,16 @@ export class MultiplayerRooms {
   }
 
   _onJoinRoom(client, msg) {
+    if (!this._checkRoomActionLimit(client)) return;
     const code = normalizeCode(msg.code);
+    if (!/^[A-Z]{4}$/.test(code)) {
+      this._send(client, {
+        type: 'error',
+        code: 'ROOM_NOT_FOUND',
+        message: 'Invalid room code',
+      });
+      return;
+    }
     const room = this.rooms.get(code);
     if (!room) {
       this._send(client, {
@@ -203,6 +337,7 @@ export class MultiplayerRooms {
   }
 
   _onQuickMatch(client, msg) {
+    if (!this._checkRoomActionLimit(client)) return;
     this._leaveCurrentRoom(client, true);
     this._removeFromQueue(client);
 
@@ -222,6 +357,14 @@ export class MultiplayerRooms {
     }
 
     if (!opponent) {
+      if (this.quickMatchQueue.length >= this.maxQueueSize) {
+        this._send(client, {
+          type: 'error',
+          code: 'SERVER_BUSY',
+          message: 'Matchmaking queue is full; try again shortly',
+        });
+        return;
+      }
       client.inQueue = true;
       client.queuedMapId = mapId;
       this.quickMatchQueue.push(client);
@@ -233,8 +376,27 @@ export class MultiplayerRooms {
       return;
     }
 
+    if (this.rooms.size >= this.maxRooms) {
+      this._send(client, {
+        type: 'error',
+        code: 'SERVER_BUSY',
+        message: 'Server room capacity reached; try again shortly',
+      });
+      return;
+    }
+
     const chosenMapId = opponent.queuedMapId || mapId;
-    const code = generateRoomCode(this.rooms);
+    let code;
+    try {
+      code = generateRoomCode(this.rooms);
+    } catch {
+      this._send(client, {
+        type: 'error',
+        code: 'SERVER_BUSY',
+        message: 'Server room capacity reached; try again shortly',
+      });
+      return;
+    }
     const room = {
       code,
       mapId: chosenMapId,
@@ -243,6 +405,7 @@ export class MultiplayerRooms {
       interval: null,
       rematchVotes: new Set(),
       isQuickMatch: true,
+      createdAt: Date.now(),
     };
 
     this.rooms.set(code, room);
@@ -433,6 +596,13 @@ export class MultiplayerRooms {
     if (client.closed) return;
     client.closed = true;
     this.clients.delete(client);
+    const ip = client.remoteIp || 'unknown';
+    const nextIpCount = (this._ipCounts.get(ip) || 1) - 1;
+    if (nextIpCount <= 0) {
+      this._ipCounts.delete(ip);
+    } else {
+      this._ipCounts.set(ip, nextIpCount);
+    }
     this._removeFromQueue(client);
     this._leaveCurrentRoom(client, true);
   }
@@ -447,6 +617,7 @@ export class MultiplayerRooms {
     }
     this.rooms.clear();
     this.quickMatchQueue = [];
+    this._ipCounts.clear();
 
     for (const client of Array.from(this.clients)) {
       client.closed = true;

@@ -1568,3 +1568,62 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
     'Monastery and CC must drain at identical total rate during Tiebreaker'
   );
 });
+
+test('Security hardening: GameWorld rejects prototype keys, NaN coordinates, invalid orders, and hidden Fog targets', () => {
+  const world = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  const startMinerals = world.teams[0].minerals;
+
+  // 1. Prototype-chain lookup safety on data helpers & GameWorld commands
+  assert.equal(getFaction('constructor'), null);
+  assert.equal(getFaction('toString'), null);
+  assert.equal(world.applyPlayerCommand(0, { type: 'build', buildingTypeId: 'toString', tileX: 10, tileY: 36 }).ok, false);
+  const cc0 = world.entities.find((e) => e.team === 0 && e.isMainBase);
+  assert.equal(world.applyPlayerCommand(0, { type: 'train', buildingId: cc0.id, unitTypeId: 'constructor' }).ok, false);
+  assert.equal(world.applyPlayerCommand(0, { type: 'research', buildingId: cc0.id, upgradeId: '__proto__' }).ok, false);
+  assert.equal(world.applyPlayerCommand(0, { type: 'command_ability', abilityId: 'valueOf' }).ok, false);
+  assert.equal(Number.isFinite(world.teams[0].minerals), true);
+  assert.equal(world.teams[0].minerals, startMinerals);
+
+  // 2. NaN / Infinity coordinates & invalid order types never corrupt unit state
+  const marine = world._createUnitEntity(0, 'marine', 220, 740);
+  const badOrder = world.applyPlayerCommand(0, {
+    type: 'command_units',
+    unitIds: [marine.id],
+    order: { type: 'teleport_hack', x: 10, y: 10 },
+  });
+  assert.equal(badOrder.ok, false);
+
+  const nanMove = world.applyPlayerCommand(0, {
+    type: 'command_units',
+    unitIds: [marine.id],
+    order: { type: ORDER_TYPES.MOVE, x: Number.NaN, y: Infinity },
+  });
+  assert.equal(nanMove.ok, true);
+  assert.equal(Number.isFinite(marine.targetX), true);
+  assert.equal(Number.isFinite(marine.targetY), true);
+
+  const nanRally = world.applyPlayerCommand(0, {
+    type: 'set_rally',
+    buildingId: cc0.id,
+    x: 'not-a-number',
+    y: Number.NaN,
+  });
+  assert.equal(nanRally.ok, true);
+  assert.equal(Number.isFinite(cc0.rallyPoint.x), true);
+  assert.equal(Number.isFinite(cc0.rallyPoint.y), true);
+
+  // 3. ATTACK_TARGET against an enemy hidden in Fog of War must be ignored and must not leak coordinates
+  const enemyHq = world.entities.find((e) => e.team === 1 && e.isMainBase);
+  assert.equal(world.isWorldVisibleToTeam(0, enemyHq.x, enemyHq.y), false);
+  const hiddenAttack = world.applyPlayerCommand(0, {
+    type: 'command_units',
+    unitIds: [marine.id],
+    order: { type: ORDER_TYPES.ATTACK_TARGET, targetId: enemyHq.id },
+  });
+  assert.equal(hiddenAttack.ok, false);
+  assert.notEqual(marine.targetEntityId, enemyHq.id);
+});

@@ -30,7 +30,8 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function getConstructOrderForFaction(faction) {
@@ -2704,12 +2705,12 @@ export class HUDController {
       const myStats = endStats?.teams?.[viewerTeam] || snapshot.teamState?.stats || {};
       const enStats = endStats?.teams?.[1 - viewerTeam] || {};
       const rows = [
-        [`${renderIcon('minerals', 'ico-sm')}<span>Minerals</span>`, myStats.mineralsHarvested || 0, enStats.mineralsHarvested || 0],
-        [`${renderIcon('gas', 'ico-sm')}<span>Gas</span>`, myStats.gasHarvested || 0, enStats.gasHarvested || 0],
-        [`${renderIcon('barracks', 'ico-sm')}<span>Trained</span>`, myStats.unitsTrained || 0, enStats.unitsTrained || 0],
-        [`${renderIcon('skull', 'ico-sm')}<span>Lost</span>`, myStats.unitsLost || 0, enStats.unitsLost || 0],
-        [`${renderIcon('tab_base', 'ico-sm')}<span>Built</span>`, myStats.buildingsBuilt || 0, enStats.buildingsBuilt || 0],
-        [`${renderIcon('yamato', 'ico-sm')}<span>Damage</span>`, Math.round(myStats.damageDealt || 0), Math.round(enStats.damageDealt || 0)],
+        [`${renderIcon('minerals', 'ico-sm')}<span>Minerals</span>`, Math.round(Number(myStats.mineralsHarvested) || 0), Math.round(Number(enStats.mineralsHarvested) || 0)],
+        [`${renderIcon('gas', 'ico-sm')}<span>Gas</span>`, Math.round(Number(myStats.gasHarvested) || 0), Math.round(Number(enStats.gasHarvested) || 0)],
+        [`${renderIcon('barracks', 'ico-sm')}<span>Trained</span>`, Math.round(Number(myStats.unitsTrained) || 0), Math.round(Number(enStats.unitsTrained) || 0)],
+        [`${renderIcon('skull', 'ico-sm')}<span>Lost</span>`, Math.round(Number(myStats.unitsLost) || 0), Math.round(Number(enStats.unitsLost) || 0)],
+        [`${renderIcon('tab_base', 'ico-sm')}<span>Built</span>`, Math.round(Number(myStats.buildingsBuilt) || 0), Math.round(Number(enStats.buildingsBuilt) || 0)],
+        [`${renderIcon('yamato', 'ico-sm')}<span>Damage</span>`, Math.round(Number(myStats.damageDealt) || 0), Math.round(Number(enStats.damageDealt) || 0)],
       ];
       el.postmatchStats.innerHTML = rows
         .map(

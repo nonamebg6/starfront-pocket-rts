@@ -1054,21 +1054,35 @@ export const FACTIONS = Object.freeze({
 export const FACTION_LIST = Object.freeze([vanguard, swarm, lotus]);
 
 export function getFaction(factionId) {
-  return FACTIONS[factionId] ?? null;
+  return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
+    ? FACTIONS[factionId]
+    : null;
 }
 
 export function getUnitDef(factionId, unitTypeId) {
-  return FACTIONS[factionId]?.units?.[unitTypeId] ?? null;
+  const units = getFaction(factionId)?.units;
+  return units && typeof unitTypeId === 'string' && Object.hasOwn(units, unitTypeId)
+    ? units[unitTypeId]
+    : null;
 }
 
 export function getBuildingDef(factionId, buildingTypeId) {
-  return FACTIONS[factionId]?.buildings?.[buildingTypeId] ?? null;
+  const buildings = getFaction(factionId)?.buildings;
+  return buildings && typeof buildingTypeId === 'string' && Object.hasOwn(buildings, buildingTypeId)
+    ? buildings[buildingTypeId]
+    : null;
 }
 
 export function getUpgradeDef(factionId, upgradeId) {
-  return FACTIONS[factionId]?.upgrades?.[upgradeId] ?? null;
+  const upgrades = getFaction(factionId)?.upgrades;
+  return upgrades && typeof upgradeId === 'string' && Object.hasOwn(upgrades, upgradeId)
+    ? upgrades[upgradeId]
+    : null;
 }
 
 export function getCommandAbilityDef(factionId, abilityId) {
-  return FACTIONS[factionId]?.commandAbilities?.[abilityId] ?? null;
+  const abilities = getFaction(factionId)?.commandAbilities;
+  return abilities && typeof abilityId === 'string' && Object.hasOwn(abilities, abilityId)
+    ? abilities[abilityId]
+    : null;
 }

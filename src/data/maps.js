@@ -363,5 +363,5 @@ export const MAPS = Object.freeze({
 export const MAP_LIST = Object.freeze([twin_bridges, volcano_basin, astro_deck]);
 
 export function getMap(mapId) {
-  return MAPS[mapId] ?? null;
+  return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? MAPS[mapId] : null;
 }

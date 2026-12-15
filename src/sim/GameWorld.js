@@ -23,8 +23,28 @@ import { CombatSystem } from './CombatSystem.js';
 import { FogOfWar } from './FogOfWar.js';
 import { Pathing } from './Pathing.js';
 
+const VALID_ORDER_TYPES = new Set(Object.values(ORDER_TYPES));
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function safeCoord(value, fallback, min, max) {
+  const num = Number(value);
+  return Number.isFinite(num) ? clamp(num, min, max) : clamp(fallback, min, max);
+}
+
+function normalizeIdList(ids, maxCount = 200) {
+  const raw = Array.isArray(ids) ? ids : ids != null ? [ids] : [];
+  const out = [];
+  const seen = new Set();
+  for (const id of raw) {
+    if ((typeof id !== 'string' && typeof id !== 'number') || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+    if (out.length >= maxCount) break;
+  }
+  return out;
 }
 
 export class GameWorld {
@@ -735,6 +755,9 @@ export class GameWorld {
   }
 
   cancelQueueItem(team, buildingId, idx) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
     const t = team === 1 ? 1 : 0;
     const building = this.getEntityById(buildingId);
     if (
@@ -757,6 +780,9 @@ export class GameWorld {
   }
 
   salvageStructure(team, buildingId) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
     const t = team === 1 ? 1 : 0;
     const building = this.getEntityById(buildingId);
     if (
@@ -811,9 +837,9 @@ export class GameWorld {
 
   setRallyPoint(team, buildingIds, x, y) {
     const t = team === 1 ? 1 : 0;
-    const ids = Array.isArray(buildingIds) ? buildingIds : [buildingIds];
-    const rx = clamp(Number(x) || 0, 12, WORLD_WIDTH - 12);
-    const ry = clamp(Number(y) || 0, 12, WORLD_HEIGHT - 12);
+    const ids = normalizeIdList(buildingIds, 50);
+    const rx = safeCoord(x, WORLD_WIDTH * 0.5, 12, WORLD_WIDTH - 12);
+    const ry = safeCoord(y, WORLD_HEIGHT * 0.5, 12, WORLD_HEIGHT - 12);
     let updated = 0;
 
     for (const id of ids) {
@@ -829,7 +855,7 @@ export class GameWorld {
 
   assignSquad(team, unitIds, squadName) {
     const t = team === 1 ? 1 : 0;
-    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+    const ids = normalizeIdList(unitIds, 200);
     const normalized = squadName === 'A' || squadName === 'B' ? squadName : null;
     let updated = 0;
 
@@ -861,8 +887,8 @@ export class GameWorld {
 
   commandUnits(team, unitIds, order) {
     const t = team === 1 ? 1 : 0;
-    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
-    if (!order || !order.type) {
+    const ids = normalizeIdList(unitIds, 200);
+    if (!order || !VALID_ORDER_TYPES.has(order.type)) {
       return { ok: false, reason: 'Invalid order' };
     }
 
@@ -881,7 +907,11 @@ export class GameWorld {
       if (order.type === ORDER_TYPES.HARVEST && u.isWorker) {
         let res = order.targetResourceId ? this.getResourceById(order.targetResourceId) : null;
         if (!res && order.x != null && order.y != null) {
-          res = this._findNearestResource(order.x, order.y, null);
+          res = this._findNearestResource(
+            safeCoord(order.x, u.x, 0, WORLD_WIDTH),
+            safeCoord(order.y, u.y, 0, WORLD_HEIGHT),
+            null
+          );
         }
         if (!res) {
           res = this._findNearestResource(u.x, u.y, 'mineral');
@@ -920,10 +950,21 @@ export class GameWorld {
 
       if (order.type === ORDER_TYPES.ATTACK_TARGET && order.targetId) {
         const target = this.getEntityById(order.targetId);
+        const visible =
+          target &&
+          !target.isDead &&
+          target.hp > 0 &&
+          target.team !== t &&
+          (target.kind === ENTITY_KINDS.BUILDING
+            ? this.fog?._isBuildingSeen(t, target)
+            : this.isWorldVisibleToTeam(t, target.x, target.y));
+        if (!visible) {
+          continue;
+        }
         u.order = ORDER_TYPES.ATTACK_TARGET;
-        u.targetEntityId = order.targetId;
-        u.targetX = clamp(target ? target.x : order.x ?? u.x, 10, WORLD_WIDTH - 10);
-        u.targetY = clamp(target ? target.y : order.y ?? u.y, 10, WORLD_HEIGHT - 10);
+        u.targetEntityId = target.id;
+        u.targetX = safeCoord(target.x, u.x, 10, WORLD_WIDTH - 10);
+        u.targetY = safeCoord(target.y, u.y, 10, WORLD_HEIGHT - 10);
         u.moveTarget = { x: u.targetX, y: u.targetY };
         u.wantsMove = true;
         u.path = [];
@@ -933,8 +974,8 @@ export class GameWorld {
       }
 
       // MOVE, ATTACK_MOVE, RETREAT
-      const tx = clamp(Number(order.x ?? u.x), 10, WORLD_WIDTH - 10);
-      const ty = clamp(Number(order.y ?? u.y), 10, WORLD_HEIGHT - 10);
+      const tx = safeCoord(order.x, u.x, 10, WORLD_WIDTH - 10);
+      const ty = safeCoord(order.y, u.y, 10, WORLD_HEIGHT - 10);
       u.order = order.type;
       u.targetEntityId = null;
       u.targetX = tx;
@@ -954,7 +995,7 @@ export class GameWorld {
       return { ok: false, reason: 'Match has ended' };
     }
     const t = team === 1 ? 1 : 0;
-    const ids = Array.isArray(unitIds) ? unitIds : [unitIds];
+    const ids = normalizeIdList(unitIds, 200);
     let activated = 0;
 
     for (const id of ids) {
@@ -1001,8 +1042,8 @@ export class GameWorld {
         });
         this.pushAudioForTeam(t, 'siege_toggle', u.x, u.y);
       } else if (abilityId === 'yamato') {
-        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
-        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const tx = safeCoord(target?.x, u.x, 8, WORLD_WIDTH - 8);
+        const ty = safeCoord(target?.y, u.y, 8, WORLD_HEIGHT - 8);
         const range = def.ability.range || 210;
         if (Math.hypot(tx - u.x, ty - u.y) <= range) {
           u.abilityCooldown = def.ability.cooldown || 16;
@@ -1045,8 +1086,8 @@ export class GameWorld {
         });
         this.pushAudioForTeam(t, 'frenzy_roar', u.x, u.y);
       } else if (abilityId === 'chi_blink') {
-        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
-        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const tx = safeCoord(target?.x, u.x, 8, WORLD_WIDTH - 8);
+        const ty = safeCoord(target?.y, u.y, 8, WORLD_HEIGHT - 8);
         const cdMult = this.hasUpgrade(t, 'astral_resonance')
           ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
           : 1;
@@ -1054,8 +1095,8 @@ export class GameWorld {
         this.combat.executeChiBlink(this, u, tx, ty);
         activated += 1;
       } else if (abilityId === 'astral_storm') {
-        const tx = clamp(Number(target?.x ?? u.x), 8, WORLD_WIDTH - 8);
-        const ty = clamp(Number(target?.y ?? u.y), 8, WORLD_HEIGHT - 8);
+        const tx = safeCoord(target?.x, u.x, 8, WORLD_WIDTH - 8);
+        const ty = safeCoord(target?.y, u.y, 8, WORLD_HEIGHT - 8);
         const range = def.ability.range || 195;
         const cdMult = this.hasUpgrade(t, 'astral_resonance')
           ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
@@ -1095,8 +1136,8 @@ export class GameWorld {
     teamState.energy -= def.energyCost;
     teamState.commandCooldowns[abilityId] = def.cooldown;
 
-    const tx = clamp(Number(target?.x ?? WORLD_WIDTH / 2), 16, WORLD_WIDTH - 16);
-    const ty = clamp(Number(target?.y ?? WORLD_HEIGHT / 2), 16, WORLD_HEIGHT - 16);
+    const tx = safeCoord(target?.x, WORLD_WIDTH / 2, 16, WORLD_WIDTH - 16);
+    const ty = safeCoord(target?.y, WORLD_HEIGHT / 2, 16, WORLD_HEIGHT - 16);
 
     if (
       abilityId === 'scanner_sweep' ||

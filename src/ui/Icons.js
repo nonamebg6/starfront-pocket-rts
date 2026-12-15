@@ -124,15 +124,18 @@ export const ICONS = Object.freeze({
 });
 
 export function renderIcon(key, className = '') {
-  const body = ICONS[key] || ICONS.tab_army;
-  const cls = className ? `ui-ico ${className}` : 'ui-ico';
+  const body = typeof key === 'string' && Object.hasOwn(ICONS, key) ? ICONS[key] : ICONS.tab_army;
+  const safeClass = String(className || '').replace(/[^a-zA-Z0-9 _-]/g, '').trim();
+  const cls = safeClass ? `ui-ico ${safeClass}` : 'ui-ico';
   return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 }
 
 export function renderCostHtml(mineralCost, gasCost = 0) {
-  const m = `<span class="cost-item">${renderIcon('minerals', 'ico-sm')}<span>${mineralCost}</span></span>`;
-  const g = gasCost > 0
-    ? `<span class="cost-item">${renderIcon('gas', 'ico-sm')}<span>${gasCost}</span></span>`
+  const safeMin = Math.round(Number(mineralCost) || 0);
+  const safeGas = Math.round(Number(gasCost) || 0);
+  const m = `<span class="cost-item">${renderIcon('minerals', 'ico-sm')}<span>${safeMin}</span></span>`;
+  const g = safeGas > 0
+    ? `<span class="cost-item">${renderIcon('gas', 'ico-sm')}<span>${safeGas}</span></span>`
     : '';
   return `<span class="cost-row">${m}${g}</span>`;
 }
