@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v29';
+const CACHE_NAME = 'starfront-pocket-v43';
 
 const PRECACHE_URLS = [
   '/',
@@ -6,6 +6,8 @@ const PRECACHE_URLS = [
   '/styles/main.css',
   '/manifest.webmanifest',
   '/assets/icon.svg',
+  '/assets/bg-space-desktop.svg',
+  '/assets/bg-lobby.svg',
   '/balance.js',
   '/src/main.js',
   '/src/data/constants.js',

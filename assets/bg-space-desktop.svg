@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Crisp 90s/2000s Comic Ben-Day Halftone Dots -->
+    <pattern id="comicDots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="2" fill="#38bdf8" opacity="0.16"/>
+      <circle cx="15" cy="15" r="2" fill="#a855f7" opacity="0.18"/>
+    </pattern>
+    <!-- Planet & Ring Clips for Hard Cel Shading -->
+    <clipPath id="leftPlanetClip">
+      <circle cx="220" cy="250" r="96"/>
+    </clipPath>
+    <clipPath id="leftRingFrontClip">
+      <rect x="40" y="250" width="360" height="80"/>
+    </clipPath>
+    <clipPath id="rightPlanetClip">
+      <circle cx="1235" cy="285" r="78"/>
+    </clipPath>
+    <clipPath id="moonClip">
+      <circle cx="356" cy="154" r="24"/>
+    </clipPath>
+  </defs>
+
+  <!-- Stepped 2D Cel-Shaded Cosmic Sky Bands (Zero Blur) -->
+  <rect x="0" y="0" width="1440" height="900" fill="#160d30"/>
+  <path d="M 0 170 Q 360 110 720 185 T 1440 150 L 1440 900 L 0 900 Z" fill="#211447"/>
+  <path d="M 0 365 Q 380 295 760 375 T 1440 330 L 1440 900 L 0 900 Z" fill="#2d1b5e"/>
+  <path d="M 0 585 Q 420 520 820 595 T 1440 545 L 1440 900 L 0 900 Z" fill="#392275"/>
+
+  <!-- Subtle Ben-Day Halftone Band -->
+  <path d="M 0 170 Q 360 110 720 185 T 1440 150 L 1440 330 Q 1080 390 760 375 Q 380 295 0 365 Z" fill="url(#comicDots)"/>
+
+  <!-- Stylized Cartoon Starburst Rings (Left & Right Deep Space) -->
+  <g stroke="#4c2f96" stroke-width="2.5" fill="none" stroke-dasharray="10 10" opacity="0.55">
+    <circle cx="220" cy="250" r="142"/>
+    <circle cx="1235" cy="285" r="118"/>
+  </g>
+
+  <!-- Crisp 2D Cartoon Starfield (4-Point Sparkles + Flat Dots) -->
+  <g fill="#fef08a">
+    <polygon points="108,82 113,94 125,99 113,104 108,116 103,104 91,99 103,94"/>
+    <polygon points="416,86 420,95 429,99 420,103 416,112 412,103 403,99 412,95"/>
+    <polygon points="1032,118 1037,129 1048,134 1037,139 1032,150 1027,139 1016,134 1027,129"/>
+    <polygon points="1352,112 1356,122 1366,126 1356,130 1352,140 1348,130 1338,126 1348,122"/>
+    <polygon points="116,522 120,531 129,535 120,539 116,548 112,539 103,535 112,531"/>
+    <polygon points="1340,564 1345,575 1356,580 1345,585 1340,596 1335,585 1324,580 1335,575"/>
+  </g>
+  <g fill="#7dd3fc">
+    <polygon points="318,452 322,460 330,464 322,468 318,476 314,468 306,464 314,460"/>
+    <polygon points="1116,442 1120,451 1129,455 1120,459 1116,468 1112,459 1103,455 1112,451"/>
+    <polygon points="164,650 167,657 174,660 167,663 164,670 161,663 154,660 161,657"/>
+  </g>
+  <g fill="#f9a8d4">
+    <polygon points="462,286 465,293 472,296 465,299 462,306 459,299 452,296 459,293"/>
+    <polygon points="996,294 1000,302 1008,306 1000,310 996,318 992,310 984,306 992,302"/>
+    <polygon points="1276,650 1279,657 1286,660 1279,663 1276,670 1273,663 1266,660 1273,657"/>
+  </g>
+  <g fill="#ffffff" opacity="0.8">
+    <circle cx="58" cy="184" r="3"/>
+    <circle cx="178" cy="64" r="2.5"/>
+    <circle cx="290" cy="94" r="3"/>
+    <circle cx="486" cy="166" r="2.5"/>
+    <circle cx="390" cy="390" r="3"/>
+    <circle cx="72" cy="402" r="2.5"/>
+    <circle cx="240" cy="576" r="3"/>
+    <circle cx="434" cy="596" r="2.5"/>
+    <circle cx="964" cy="84" r="3"/>
+    <circle cx="1156" cy="76" r="2.5"/>
+    <circle cx="1294" cy="168" r="3"/>
+    <circle cx="1396" cy="248" r="2.5"/>
+    <circle cx="1056" cy="392" r="3"/>
+    <circle cx="1378" cy="442" r="2.5"/>
+    <circle cx="1196" cy="544" r="3"/>
+    <circle cx="1020" cy="614" r="2.5"/>
+  </g>
+
+  <!-- RIGHT FLANK: Stylized 2D Falling Star (Aligned Head & Tapered Tail) -->
+  <g transform="translate(1028, 192) rotate(-36)">
+    <!-- Tapered Comic Tail emerging cleanly from star center -->
+    <polygon points="0,-13 176,0 0,13" fill="#38bdf8" stroke="#14111f" stroke-width="3.5" stroke-linejoin="round"/>
+    <polygon points="2,-7 132,0 2,7" fill="#fef08a"/>
+    <polygon points="4,-2.5 84,0 4,2.5" fill="#ffffff"/>
+    <!-- Symmetric 5-Point Cartoon Star Head centered cleanly on tail origin -->
+    <polygon points="-21,0 -7,-6 -6,-20 4,-9 18,-13 10,0 18,13 4,9 -6,20 -7,6"
+             fill="#facc15" stroke="#14111f" stroke-width="3.5" stroke-linejoin="round"/>
+    <circle cx="-3" cy="-1" r="4.5" fill="#ffffff"/>
+  </g>
+
+  <!-- LEFT FLANK: Cel-Shaded Ringed Cyan Cartoon Planet -->
+  <g>
+    <!-- Seamless Full Rotated Ellipse Ring (Back Half Visible Behind Planet) -->
+    <g transform="rotate(-14 220 250)">
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#14111f" stroke-width="24"/>
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#f97316" stroke-width="15"/>
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#facc15" stroke-width="7"/>
+    </g>
+
+    <!-- Planet Body + Flat Cel Bands -->
+    <circle cx="220" cy="250" r="96" fill="#38bdf8"/>
+    <g clip-path="url(#leftPlanetClip)">
+      <path d="M 110 218 Q 220 194 330 222 L 330 246 Q 220 220 110 244 Z" fill="#7dd3fc"/>
+      <path d="M 110 278 Q 220 256 330 284 L 330 304 Q 220 278 110 300 Z" fill="#0ea5e9"/>
+      <!-- Hard Cel Shadow Crescent -->
+      <path d="M 244 148 C 296 168 326 210 326 260 C 326 318 280 356 220 356 C 174 356 138 334 118 298 C 154 318 206 314 244 282 C 280 250 282 192 244 148 Z"
+            fill="#0284c7"/>
+      <!-- Cel Highlight Specular -->
+      <ellipse cx="176" cy="198" rx="22" ry="11" transform="rotate(-24 176 198)" fill="#e0f2fe"/>
+      <circle cx="152" cy="222" r="5" fill="#e0f2fe"/>
+    </g>
+    <circle cx="220" cy="250" r="96" fill="none" stroke="#14111f" stroke-width="6"/>
+
+    <!-- Seamless Front Half of Rotated Ring Clipped Cleanly Across Front of Planet -->
+    <g transform="rotate(-14 220 250)" clip-path="url(#leftRingFrontClip)">
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#14111f" stroke-width="24"/>
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#f97316" stroke-width="15"/>
+      <ellipse cx="220" cy="250" rx="154" ry="38" fill="none" stroke="#facc15" stroke-width="7"/>
+    </g>
+
+    <!-- Orbiting Mini Cartoon Moon -->
+    <circle cx="356" cy="154" r="24" fill="#e2e8f0"/>
+    <g clip-path="url(#moonClip)">
+      <path d="M 362 128 C 378 138 384 156 376 172 C 368 184 348 186 334 176 C 350 176 364 164 366 146 Z" fill="#94a3b8"/>
+      <circle cx="348" cy="148" r="4.5" fill="#cbd5e1"/>
+      <circle cx="358" cy="162" r="3" fill="#64748b"/>
+    </g>
+    <circle cx="356" cy="154" r="24" fill="none" stroke="#14111f" stroke-width="4.5"/>
+  </g>
+
+  <!-- RIGHT FLANK: Cel-Shaded Violet/Magenta Planet -->
+  <g>
+    <circle cx="1235" cy="285" r="78" fill="#c084fc"/>
+    <g clip-path="url(#rightPlanetClip)">
+      <path d="M 1140 250 Q 1235 232 1330 258 L 1330 280 Q 1235 256 1140 274 Z" fill="#f472b6"/>
+      <path d="M 1255 202 C 1296 218 1318 254 1318 292 C 1318 338 1280 368 1235 368 C 1196 368 1166 348 1152 318 C 1184 334 1226 330 1254 304 C 1282 278 1284 234 1255 202 Z"
+            fill="#7e22ce"/>
+      <ellipse cx="1202" cy="242" rx="14" ry="8" transform="rotate(-18 1202 242)" fill="#f3e8ff"/>
+      <ellipse cx="1256" cy="316" rx="14" ry="9" transform="rotate(-15 1256 316)" fill="#581c87" opacity="0.7"/>
+      <ellipse cx="1196" cy="306" rx="9" ry="6" transform="rotate(10 1196 306)" fill="#9333ea"/>
+    </g>
+    <circle cx="1235" cy="285" r="78" fill="none" stroke="#14111f" stroke-width="5.5"/>
+  </g>
+
+  <!-- LOWER HORIZON: Stylized 2D Cartoon Alien Mountain & Crystal Ridge Silhouettes -->
+  <!-- Back Ridge -->
+  <path d="M 0 770 L 95 705 L 185 745 L 295 680 L 420 755 L 540 735 L 920 740 L 1060 695 L 1180 748 L 1300 676 L 1440 742 L 1440 900 L 0 900 Z"
+        fill="#1e1340" stroke="#14111f" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Left & Right Cartoon Crystal Spires -->
+  <g stroke="#14111f" stroke-width="4" stroke-linejoin="round">
+    <polygon points="122,780 144,692 170,780" fill="#38bdf8"/>
+    <polygon points="144,692 156,780 170,780" fill="#0284c7"/>
+    <polygon points="164,790 180,728 198,790" fill="#7dd3fc"/>
+
+    <polygon points="1256,784 1278,698 1304,784" fill="#ff2e93"/>
+    <polygon points="1278,698 1290,784 1304,784" fill="#be185d"/>
+    <polygon points="1228,794 1244,734 1262,794" fill="#f472b6"/>
+  </g>
+  <!-- Front Silhouette Ridge -->
+  <path d="M 0 822 Q 160 764 335 808 Q 520 848 720 832 Q 960 812 1140 788 Q 1300 766 1440 812 L 1440 900 L 0 900 Z"
+        fill="#120a24" stroke="#14111f" stroke-width="5"/>
+</svg>

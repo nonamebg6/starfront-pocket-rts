@@ -183,7 +183,7 @@
 
       <!-- Lobby Footer CTAs -->
       <footer class="lobby-footer">
-        <button id="btn-open-guide" class="chunky-btn btn-white" type="button"><span class="ico-slot" data-ico="guide"></span><span>TECH TREE &amp; GUIDE</span></button>
+        <button id="btn-open-guide" class="chunky-btn btn-white" type="button"><span class="ico-slot" data-ico="guide"></span><span>Field Guide</span></button>
         <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play"></span><span>LAUNCH BATTLE!</span></button>
       </footer>
     </section>
@@ -214,11 +214,11 @@
         <div class="hud-powers" id="hud-powers">
           <button id="btn-power-0" class="power-btn" type="button" title="Commander Power 1">
             <span class="pwr-ico" data-ico="scanner_sweep"></span>
-            <span class="pwr-cost">35E</span>
+            <span class="pwr-cost"><span class="ico-slot" data-ico="energy" data-ico-class="ico-xs"></span><span>35</span></span>
           </button>
           <button id="btn-power-1" class="power-btn" type="button" title="Commander Power 2">
             <span class="pwr-ico" data-ico="mule_drop"></span>
-            <span class="pwr-cost">45E</span>
+            <span class="pwr-cost"><span class="ico-slot" data-ico="energy" data-ico-class="ico-xs"></span><span>45</span></span>
           </button>
         </div>
 
@@ -260,6 +260,12 @@
       <!-- Center Battlefield Canvas (flex: 1, 100% map visible) -->
       <main id="arena-wrap" class="arena-wrap">
         <canvas id="battle-canvas" class="battle-canvas"></canvas>
+
+        <!-- Tutorial Map Callout (matches floating UI pointer bob speed & smoothness) -->
+        <div id="tutorial-map-tag" class="tut-map-tag above hidden" aria-hidden="true">
+          <span class="tut-map-pill"><span id="tutorial-map-label"></span></span>
+          <span class="tut-map-arrow"></span>
+        </div>
 
         <!-- Floating Context Prompt / Toast Chip -->
         <div id="arena-prompt-chip" class="arena-prompt-chip hidden">
@@ -340,7 +346,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.0 · Build 23</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.1 · Build 24</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 

@@ -1,6 +1,6 @@
 {
   "name": "starfront-pocket-cartoon-rts",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,10 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "bump": "node scripts/bump-version.mjs",
+    "bump:minor": "node scripts/bump-version.mjs --minor",
+    "bump:major": "node scripts/bump-version.mjs --major",
+    "bump:build": "node scripts/bump-version.mjs --build-only"
   }
 }

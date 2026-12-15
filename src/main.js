@@ -790,6 +790,10 @@ class StarfrontApp {
         }
         this.hud.updateFromSnapshot(adapted);
         this.renderer.render(adapted, this.hud.uiState);
+        this.hud.updateTutorialMapTag(
+          this.hud.uiState.tutorialBeacon,
+          this.renderer.getTutorialBeaconScreenPos()
+        );
       }
 
       this._rafId = requestAnimationFrame(tick);

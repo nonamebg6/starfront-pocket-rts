@@ -345,6 +345,8 @@ export class HUDController {
       btnTutorialClose: id('btn-tutorial-close'),
 
       // Canvas overlays
+      tutorialMapTag: id('tutorial-map-tag'),
+      tutorialMapLabel: id('tutorial-map-label'),
       arenaPromptChip: id('arena-prompt-chip'),
       arenaPromptText: id('arena-prompt-text'),
       btnPromptCancel: id('btn-prompt-cancel'),
@@ -902,6 +904,7 @@ export class HUDController {
       this.uiState.tutorialBeacon = null;
       this._lastTutUiTarget = null;
       this._updateTutorialPointer(null);
+      el.tutorialMapTag?.classList.add('hidden');
       return;
     }
 
@@ -996,10 +999,14 @@ export class HUDController {
     el.tutorialPointer.classList.remove('hidden');
 
     const ring = el.tutorialPointerRing;
-    ring.style.left = `${Math.round(rect.left - 3)}px`;
-    ring.style.top = `${Math.round(rect.top - 3)}px`;
-    ring.style.width = `${Math.round(rect.width + 6)}px`;
-    ring.style.height = `${Math.round(rect.height + 6)}px`;
+    const nextRingLeft = `${Math.round(rect.left - 3)}px`;
+    const nextRingTop = `${Math.round(rect.top - 3)}px`;
+    const nextRingW = `${Math.round(rect.width + 6)}px`;
+    const nextRingH = `${Math.round(rect.height + 6)}px`;
+    if (ring.style.left !== nextRingLeft) ring.style.left = nextRingLeft;
+    if (ring.style.top !== nextRingTop) ring.style.top = nextRingTop;
+    if (ring.style.width !== nextRingW) ring.style.width = nextRingW;
+    if (ring.style.height !== nextRingH) ring.style.height = nextRingH;
 
     const tag = el.tutorialPointerTag;
     const nextLbl = uiTarget.label || 'TAP HERE';
@@ -1011,17 +1018,60 @@ export class HUDController {
     tag.classList.toggle('below', placeBelow);
     tag.classList.toggle('above', !placeBelow);
 
-    const tagRect = tag.getBoundingClientRect();
-    const tagW = tagRect.width || 84;
-    const tagH = tagRect.height || 22;
+    const tagW = tag.offsetWidth || 84;
+    const tagH = tag.offsetHeight || 22;
     const rawLeft = rect.left + rect.width * 0.5 - tagW * 0.5;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - tagW - 8, rawLeft));
     const topPos = placeBelow
       ? Math.min(window.innerHeight - tagH - 6, rect.bottom + 8)
       : Math.max(6, rect.top - tagH - 8);
 
-    tag.style.left = `${Math.round(clampedLeft)}px`;
-    tag.style.top = `${Math.round(topPos)}px`;
+    const nextTagLeft = `${Math.round(clampedLeft)}px`;
+    const nextTagTop = `${Math.round(topPos)}px`;
+    if (tag.style.left !== nextTagLeft) tag.style.left = nextTagLeft;
+    if (tag.style.top !== nextTagTop) tag.style.top = nextTagTop;
+  }
+
+  updateTutorialMapTag(beacon, screenPos) {
+    const el = this._el;
+    const tag = el.tutorialMapTag;
+    if (!tag) return;
+
+    const modalOpen =
+      (el.guideModal && !el.guideModal.classList.contains('hidden')) ||
+      (el.postmatchModal && !el.postmatchModal.classList.contains('hidden'));
+
+    if (!beacon?.label || !screenPos || this.uiState.screen !== 'game' || modalOpen) {
+      tag.classList.add('hidden');
+      return;
+    }
+
+    if (el.tutorialMapLabel && el.tutorialMapLabel.textContent !== beacon.label) {
+      el.tutorialMapLabel.textContent = beacon.label;
+    }
+    tag.classList.remove('hidden');
+
+    const tagW = tag.offsetWidth || 100;
+    const tagH = tag.offsetHeight || 34;
+    const arenaLeft = screenPos.arenaLeft ?? 0;
+    const arenaRight = screenPos.arenaRight ?? 360;
+    const arenaTop = screenPos.arenaTop ?? 0;
+    const arenaBottom = screenPos.arenaBottom ?? 600;
+    const ringR = screenPos.ringRadiusPx ?? 18;
+
+    const placeBelow = screenPos.y - ringR - tagH - 6 < arenaTop + 6;
+    tag.classList.toggle('below', placeBelow);
+    tag.classList.toggle('above', !placeBelow);
+
+    const rawLeft = screenPos.x - tagW * 0.5;
+    const clampedLeft = Math.max(arenaLeft + 6, Math.min(arenaRight - tagW - 6, rawLeft));
+    const rawTop = placeBelow ? screenPos.y + ringR + 4 : screenPos.y - ringR - tagH - 4;
+    const clampedTop = Math.max(arenaTop + 6, Math.min(arenaBottom - tagH - 6, rawTop));
+
+    const nextLeft = `${Math.round(clampedLeft)}px`;
+    const nextTop = `${Math.round(clampedTop)}px`;
+    if (tag.style.left !== nextLeft) tag.style.left = nextLeft;
+    if (tag.style.top !== nextTop) tag.style.top = nextTop;
   }
 
   setMuteUI(muted) {
@@ -1545,7 +1595,7 @@ export class HUDController {
       btn.classList.toggle('targeting', isTargeting);
       btn.classList.toggle('not-ready', notReady);
       btn.disabled = snapshot.status !== MATCH_STATUS.PLAYING;
-      const nextTitle = `${ab.name} (${ab.energyCost}E): ${ab.description}`;
+      const nextTitle = `${ab.name} (${ab.energyCost} Energy): ${ab.description}`;
       if (btn.title !== nextTitle) btn.title = nextTitle;
       const icoEl = btn.querySelector('.pwr-ico');
       const costEl = btn.querySelector('.pwr-cost');
@@ -1553,8 +1603,14 @@ export class HUDController {
         icoEl.dataset.icoKey = ab.icon;
         icoEl.innerHTML = renderIcon(ab.icon);
       }
-      const costTxt = cd > 0 ? `${cd}s` : `${ab.energyCost}E`;
-      if (costEl && costEl.textContent !== costTxt) costEl.textContent = costTxt;
+      const costKey = cd > 0 ? `cd:${cd}` : `e:${ab.energyCost}`;
+      if (costEl && costEl.dataset.costKey !== costKey) {
+        costEl.dataset.costKey = costKey;
+        costEl.innerHTML =
+          cd > 0
+            ? `<span>${cd}s</span>`
+            : `${renderIcon('energy', 'ico-xs')}<span>${ab.energyCost}</span>`;
+      }
     });
   }
 
@@ -1569,7 +1625,7 @@ export class HUDController {
     const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
     const energy = Math.floor(ts.energy ?? 0);
     const key = `power_${idx}`;
-    const powerTitle = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)} (${ab.energyCost} Energy)</span>`;
+    const powerTitle = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)}</span><span class="cost-item">${renderIcon('energy', 'ico-sm')}<span>${ab.energyCost}</span></span>`;
 
     if (cd > 0 || energy < ab.energyCost) {
       if (this._activeHudInfoKey === key && !this._el.hudInfoPopover?.classList.contains('hidden')) {
@@ -1944,7 +2000,7 @@ export class HUDController {
 
       if (!building.isConstructed) {
         const note = document.createElement('div');
-        note.style.cssText = 'font-size:11.5px;font-weight:900;color:#475569;padding:6px;';
+        note.style.cssText = 'font-size:11.5px;font-weight:500;color:#475569;padding:6px;';
         note.textContent = 'Constructing... Units & Rally unlock when complete!';
         strip.appendChild(note);
       } else {
@@ -2611,18 +2667,27 @@ export class HUDController {
         <div class="guide-box">
           <h4>${renderIcon('trophy', 'ico-sm')} 3-Minute Victory Rules</h4>
           <ul>
-            <li><b>0:00 – 3:30 Regulation:</b> Harvest Minerals &amp; Gas, expand to flank Gold nodes, capture the center Watchtower for bonus Energy!</li>
-            <li><b>3:30 – 4:30 2X Overtime:</b> Double resource &amp; energy speed! Sudden Death!</li>
-            <li><b>4:30+ Tiebreaker:</b> Main bases lose HP fast until one falls!</li>
+            <li><b>0:00 – 3:30 Regulation:</b> Harvest Minerals &amp; Gas, expand to high-yield flank <b>Gold Minerals</b>, and capture the center <b>Watchtower</b> for wide vision &amp; bonus Energy!</li>
+            <li><b>3:30 – 4:30 2X Overtime:</b> Double resource &amp; Energy speed — Sudden Death!</li>
+            <li><b>4:30+ Tiebreaker:</b> Main bases lose HP fast until one falls. Destroy all enemy Main Bases to win!</li>
+            <li><b>Fog of War:</b> Scout hidden areas with units, hold the Watchtower, or cast your faction's vision Commander Power.</li>
           </ul>
         </div>
         <div class="guide-box">
-          <h4>${renderIcon('tab_army', 'ico-sm')} Two-Thumb Mobile Controls</h4>
+          <h4>${renderIcon('tab_army', 'ico-sm')} Controls &amp; Tactical Micro</h4>
           <ul>
-            <li><b>[BASE &amp; BUILD]:</b> Tap or drag buildings straight from cards onto the map! Tap a building on the map to inspect &amp; train units.</li>
-            <li><b>[ARMY]:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, choose <b>All / 1 Scout / 50% Split / Squad A/B</b>, then tap the map to command!</li>
-            <li><b>Auto-Gate Depots:</b> Vanguard Capacity Depots automatically lower for friendly ground troops and block enemy ground troops!</li>
-            <li><b>Lotus Chi &amp; Warp-In:</b> Lotus Covenant units regenerate Hot Magenta Chi Shields out of combat. Monasteries &amp; Spirit Shrines project a 130px Magenta Warp Field — tap <b>Set Warp</b> on a Sanctum/Hall/Pagoda inside that aura to spawn monks directly at the set point!</li>
+            <li><b>BASE &amp; BUILD:</b> Tap or drag building cards directly onto the map to build. Tap any friendly building on the map to train units, research tech, set its <b>Rally / Warp Point</b>, or <b>Salvage</b> for a 75% refund.</li>
+            <li><b>ARMY &amp; Lasso:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, <b>double-tap</b> a troop card to isolate that unit type, or <b>drag a lasso box</b> on the map to grab a custom squad!</li>
+            <li><b>Orders &amp; Abilities:</b> Pick <b>All / 1 Scout / 50% Split / Sq A-B</b> and <b>A-Move / Move / Hold</b>, then tap the map. Tap orange <b>Unit Ability</b> chips in the Army bar to fire unit powers!</li>
+            <li><b>Gas &amp; HUD Tips:</b> Completed Gas Extractors auto-assign 2 workers (tap one with workers selected to add more). Tap any top HUD icon or clock for live info.</li>
+          </ul>
+        </div>
+        <div class="guide-box">
+          <h4>${renderIcon('vanguard', 'ico-sm')} Faction Signatures</h4>
+          <ul>
+            <li><b>Terran Vanguard:</b> <b>Capacity Depots</b> auto-lower for friendly ground units and block enemies. Medics heal bio troops, Siege Tanks fire long-range AoE artillery, and <b>M.U.L.E. Drop</b> super-mines minerals.</li>
+            <li><b>Kryll Swarm:</b> Hatcheries &amp; Bio-Pods spread <b>Bio-Creep</b> (+22% speed &amp; passive HP regen). <b>Buglings</b> hatch in twins (×2), Mutalisks bounce glaives, and <b>Swarm Frenzy</b> supercharges your entire army.</li>
+            <li><b>Lotus Covenant:</b> Every unit &amp; building has regenerating <b>Chi Shields</b> (recharges out of combat). Monasteries &amp; Spirit Shrines project a <b>Magenta Warp Field</b> — tap <b>Set Warp</b> on a Sanctum, Hall, or Pagoda inside that aura to spawn monks directly at the frontline!</li>
           </ul>
         </div>
       `;
@@ -2632,41 +2697,182 @@ export class HUDController {
     const faction = FACTIONS[this._guideTab];
     if (!faction) return;
 
+    const formatTargeting = (atk) => {
+      if (!atk) return null;
+      if (atk.canTargetGround && atk.canTargetAir) return 'Ground & Air';
+      if (atk.canTargetAir) return 'Air Only';
+      if (atk.canTargetGround) return 'Ground Only';
+      return null;
+    };
+
+    const formatDps = (atk) => {
+      if (!atk || !atk.damage || !atk.cooldown) return null;
+      const base = atk.damage / atk.cooldown;
+      const baseStr = Number.isInteger(base) ? `${base}` : base.toFixed(1);
+      if (atk.bonusVsArmored > 0) {
+        const arm = (atk.damage + atk.bonusVsArmored) / atk.cooldown;
+        const armStr = Number.isInteger(arm) ? `${arm}` : arm.toFixed(1);
+        return `${baseStr} DPS (${armStr} vs Armored)`;
+      }
+      return `${baseStr} DPS`;
+    };
+
     const bHtml = Object.values(faction.buildings)
       .map((b) => {
-        const req = b.requires?.length
-          ? ` · Req: ${b.requires.map((r) => faction.buildings[r]?.name || r).join(', ')}`
-          : '';
-        return `<li><b>${renderIcon(b.icon, 'ico-sm')} ${escapeHtml(b.name)}</b> (${b.tileW}x${b.tileH}) — ${renderCostHtml(b.mineralCost, b.gasCost || 0)}${escapeHtml(req)}</li>`;
+        const chips = [];
+        chips.push(
+          b.shield > 0
+            ? `<span class="guide-chip chip-hp">HP ${b.hp} + ${b.shield} Shd</span>`
+            : `<span class="guide-chip chip-hp">HP ${b.hp}</span>`
+        );
+        if (b.armor > 0) chips.push(`<span class="guide-chip">Armor ${b.armor}</span>`);
+        if (b.supplyProvided > 0) {
+          chips.push(`<span class="guide-chip chip-util">+${b.supplyProvided} Capacity</span>`);
+        }
+        if (b.attack) {
+          const dps = formatDps(b.attack);
+          const tgt = formatTargeting(b.attack);
+          if (dps) chips.push(`<span class="guide-chip chip-dps">${dps}</span>`);
+          if (tgt) chips.push(`<span class="guide-chip chip-tgt">${tgt}</span>`);
+          chips.push(`<span class="guide-chip">Rng ${b.attack.range}</span>`);
+        }
+        chips.push(`<span class="guide-chip">${b.buildTime}s build</span>`);
+        if (b.requires?.length) {
+          const reqNames = b.requires.map((r) => faction.buildings[r]?.name || r).join(', ');
+          chips.push(`<span class="guide-chip chip-req">Req: ${escapeHtml(reqNames)}</span>`);
+        }
+        const metaParts = [b.role];
+        if (b.trains?.length) {
+          metaParts.push(
+            `Trains: ${b.trains.map((id) => faction.units[id]?.name || id).join(', ')}`
+          );
+        }
+        if (b.researches?.length) {
+          metaParts.push(
+            `Tech: ${b.researches.map((id) => faction.upgrades[id]?.name || id).join(', ')}`
+          );
+        }
+        return `
+          <div class="guide-entry">
+            <div class="guide-entry-head">
+              <span class="guide-entry-name">${renderIcon(b.icon, 'ico-sm')} ${escapeHtml(b.name)} <span class="guide-dim">(${b.tileW}×${b.tileH})</span></span>
+              <span class="guide-entry-cost">${renderCostHtml(b.mineralCost, b.gasCost || 0)}</span>
+            </div>
+            <div class="guide-entry-sub">${escapeHtml(metaParts.join(' · '))}</div>
+            <div class="guide-stat-chips">${chips.join('')}</div>
+          </div>
+        `;
       })
       .join('');
 
     const uHtml = Object.values(faction.units)
       .map((u) => {
-        const ab = u.ability ? ` · Power: <i>${escapeHtml(u.ability.name)}</i>` : '';
-        return `<li><b>${renderIcon(u.icon, 'ico-sm')} ${escapeHtml(u.name)}</b> — ${renderCostHtml(u.mineralCost, u.gasCost || 0)} · ${renderIcon('supply', 'ico-sm')} ${u.supplyCost} · ${escapeHtml(u.role)}${ab}</li>`;
+        const chips = [];
+        chips.push(
+          u.shield > 0
+            ? `<span class="guide-chip chip-hp">HP ${u.hp} + ${u.shield} Shd</span>`
+            : `<span class="guide-chip chip-hp">HP ${u.hp}</span>`
+        );
+        chips.push(`<span class="guide-chip">Armor ${u.armor ?? 0}</span>`);
+
+        if (u.isHealer && u.heal) {
+          chips.push(`<span class="guide-chip chip-util">Heals ${u.heal.rate} HP/s</span>`);
+          chips.push(`<span class="guide-chip chip-tgt">Targets: Bio Allies</span>`);
+          chips.push(`<span class="guide-chip">Rng ${u.heal.range}</span>`);
+        } else if (u.attack) {
+          const dps = formatDps(u.attack);
+          const tgt = formatTargeting(u.attack);
+          if (dps) chips.push(`<span class="guide-chip chip-dps">${dps}</span>`);
+          if (tgt) chips.push(`<span class="guide-chip chip-tgt">Targets: ${tgt}</span>`);
+          chips.push(
+            `<span class="guide-chip">${u.attack.range <= 32 ? 'Melee' : `Rng ${u.attack.range}`}</span>`
+          );
+          if (u.attack.splashRadius > 0) {
+            chips.push(`<span class="guide-chip chip-pwr">AoE Splash</span>`);
+          }
+          if (u.attack.bounceCount > 0) {
+            chips.push(`<span class="guide-chip chip-pwr">${u.attack.bounceCount + 1}-Hit Bounce</span>`);
+          }
+          if (u.siegeAttack) {
+            const siegeDps = formatDps(u.siegeAttack);
+            chips.push(
+              `<span class="guide-chip chip-dps">Siege: ${siegeDps} · AoE · Rng ${u.siegeAttack.range}</span>`
+            );
+          }
+        } else if (u.isWorker) {
+          chips.push(`<span class="guide-chip chip-tgt">Harvester / Builder</span>`);
+        }
+
+        const traits = [u.isFlying ? 'Air Unit' : 'Ground Unit'];
+        if (u.isArmored) traits.push('Armored');
+        if (u.isBiological) traits.push('Bio');
+        chips.push(`<span class="guide-chip">${traits.join(' · ')}</span>`);
+        chips.push(`<span class="guide-chip">Spd ${u.moveSpeed}</span>`);
+        chips.push(`<span class="guide-chip">${u.buildTime}s train</span>`);
+
+        const twinBadge = u.spawnCount > 1 ? ` <span class="guide-chip chip-util">×${u.spawnCount}</span>` : '';
+        const abHtml = u.ability
+          ? `<div class="guide-entry-ability">${renderIcon(u.ability.icon, 'ico-xs')} <b>${escapeHtml(u.ability.name)}</b>${u.ability.cooldown ? ` (${u.ability.cooldown}s CD)` : ''}: ${escapeHtml(u.ability.description)}</div>`
+          : '';
+
+        return `
+          <div class="guide-entry">
+            <div class="guide-entry-head">
+              <span class="guide-entry-name">${renderIcon(u.icon, 'ico-sm')} ${escapeHtml(u.name)}${twinBadge}</span>
+              <span class="guide-entry-cost">${renderCostHtml(u.mineralCost, u.gasCost || 0)} · <span class="cost-item">${renderIcon('supply', 'ico-sm')}<span>${u.supplyCost}</span></span></span>
+            </div>
+            <div class="guide-entry-sub">${escapeHtml(u.role)}</div>
+            <div class="guide-stat-chips">${chips.join('')}</div>
+            ${abHtml}
+          </div>
+        `;
       })
       .join('');
 
     const upHtml = Object.values(faction.upgrades)
       .map(
-        (up) =>
-          `<li><b>${renderIcon(up.icon, 'ico-sm')} ${escapeHtml(up.name)}</b> — ${renderCostHtml(up.mineralCost, up.gasCost || 0)} (${escapeHtml(up.description)})</li>`
+        (up) => `
+          <div class="guide-entry">
+            <div class="guide-entry-head">
+              <span class="guide-entry-name">${renderIcon(up.icon, 'ico-sm')} ${escapeHtml(up.name)}</span>
+              <span class="guide-entry-cost">${renderCostHtml(up.mineralCost, up.gasCost || 0)} · <span class="guide-dim">${up.researchTime}s</span></span>
+            </div>
+            <div class="guide-entry-sub">${escapeHtml(up.description)}</div>
+          </div>
+        `
+      )
+      .join('');
+
+    const cmdHtml = Object.values(faction.commandAbilities || {})
+      .map(
+        (ab) => `
+          <div class="guide-entry">
+            <div class="guide-entry-head">
+              <span class="guide-entry-name">${renderIcon(ab.icon, 'ico-sm')} ${escapeHtml(ab.name)}</span>
+              <span class="guide-entry-cost"><span class="cost-item">${renderIcon('energy', 'ico-sm')}<span>${ab.energyCost}</span></span> · <span class="guide-dim">${ab.cooldown}s CD</span></span>
+            </div>
+            <div class="guide-entry-sub">${escapeHtml(ab.description)}</div>
+          </div>
+        `
       )
       .join('');
 
     body.innerHTML = `
       <div class="guide-box">
-        <h4>${renderIcon('tab_base', 'ico-sm')} Structures (${escapeHtml(faction.name)})</h4>
-        <ul>${bHtml}</ul>
+        <h4>${renderIcon('tab_army', 'ico-sm')} Units (${escapeHtml(faction.name)})</h4>
+        <div class="guide-list">${uHtml}</div>
       </div>
       <div class="guide-box">
-        <h4>${renderIcon('tab_army', 'ico-sm')} Units</h4>
-        <ul>${uHtml}</ul>
+        <h4>${renderIcon('tab_base', 'ico-sm')} Structures</h4>
+        <div class="guide-list">${bHtml}</div>
       </div>
       <div class="guide-box">
         <h4>${renderIcon('cat_science', 'ico-sm')} Tech Upgrades</h4>
-        <ul>${upHtml}</ul>
+        <div class="guide-list">${upHtml}</div>
+      </div>
+      <div class="guide-box">
+        <h4>${renderIcon('energy', 'ico-sm')} Commander Powers</h4>
+        <div class="guide-list">${cmdHtml}</div>
       </div>
     `;
   }
@@ -2757,7 +2963,7 @@ export class HUDController {
     const plotH = H - padY * 2;
 
     if (!history || history.length === 0) {
-      svg.innerHTML = `<text x="160" y="60" text-anchor="middle" font-size="12" font-weight="900" fill="#64748b">No army history recorded</text>`;
+      svg.innerHTML = `<text x="160" y="60" text-anchor="middle" font-size="12" font-weight="600" fill="#64748b">No army history recorded</text>`;
       return;
     }
 

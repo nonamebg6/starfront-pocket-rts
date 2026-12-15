@@ -12,6 +12,8 @@ import { getMap } from '../data/maps.js';
 
 const INK = '#14111f';
 const SHADOW_COLOR = 'rgba(20, 17, 31, 0.34)';
+const FONT_FAMILY =
+  "'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif";
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -77,6 +79,9 @@ export class ArenaRenderer {
     this._fogCtx = this._fogCanvas.getContext('2d');
     this._localTapMarkers = [];
     this._lastTime = 0;
+    this._beaconSmooth = null;
+    this._beaconLastNow = 0;
+    this._beaconScreenPos = null;
 
     this.resize();
   }
@@ -346,6 +351,9 @@ export class ArenaRenderer {
     }
     if (uiState?.tutorialBeacon) {
       this._drawTutorialBeacon(ctx, uiState.tutorialBeacon, viewerTeam, now);
+    } else {
+      this._beaconSmooth = null;
+      this._beaconScreenPos = null;
     }
 
     ctx.restore();
@@ -376,41 +384,114 @@ export class ArenaRenderer {
 
   _drawAmbientBackdrop(ctx, map, now) {
     const t = map.theme;
-    const grad = ctx.createLinearGradient?.(0, 0, 0, this.cssHeight);
-    if (grad?.addColorStop) {
-      grad.addColorStop(0, t.groundEdge);
-      grad.addColorStop(0.5, t.chasmColor);
-      grad.addColorStop(1, t.groundEdge);
-      ctx.fillStyle = grad;
-    } else {
-      ctx.fillStyle = t.chasmColor;
-    }
-    ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
+    const cw = this.cssWidth;
+    const ch = this.cssHeight;
 
-    // Subtle diagonal 2000s cartoon halftone stripe bands in the outer margin
+    // Stepped 2D cel-shaded base sky/chasm fill
+    ctx.fillStyle = t.chasmColor;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle stepped outer comic horizon bands (pure flat 2D, zero blur)
     ctx.save();
-    ctx.globalAlpha = 0.14;
-    ctx.fillStyle = t.accentColor || '#ffffff';
-    const stripeSpacing = 36;
-    const shift = (now * 12) % stripeSpacing;
-    for (let x = -this.cssHeight; x < this.cssWidth + this.cssHeight; x += stripeSpacing) {
-      ctx.beginPath();
-      ctx.moveTo(x + shift, 0);
-      ctx.lineTo(x + 14 + shift, 0);
-      ctx.lineTo(x - this.cssHeight * 0.35 + 14 + shift, this.cssHeight);
-      ctx.lineTo(x - this.cssHeight * 0.35 + shift, this.cssHeight);
-      ctx.closePath();
-      ctx.fill();
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = t.groundEdge;
+    ctx.fillRect(0, 0, cw, ch * 0.22);
+    ctx.fillRect(0, ch * 0.78, cw, ch * 0.22);
+    ctx.restore();
+
+    // Theme-matched animated 2D cartoon motifs in outer ambient margins
+    ctx.save();
+    if (map.id === 'twin_bridges') {
+      // Drifting 2D cel-shaded cartoon clouds
+      for (let i = 0; i < 6; i++) {
+        const y = ((i * 0.17 + 0.08) % 0.92) * ch;
+        const speed = 10 + (i % 3) * 5;
+        const x = ((i * 197 + now * speed) % (cw + 140)) - 70;
+        const r = 13 + (i % 3) * 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x - r * 0.8, y + 3, r * 0.65, 0, Math.PI * 2);
+        ctx.arc(x, y - 2, r * 0.88, 0, Math.PI * 2);
+        ctx.arc(x + r * 0.85, y + 3, r * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(x - r * 1.1, y + 4, r * 2.2, r * 0.38);
+        ctx.beginPath();
+        ctx.moveTo(x - r * 1.35, y + r * 0.65);
+        ctx.lineTo(x + r * 1.4, y + r * 0.65);
+        ctx.stroke();
+      }
+    } else if (map.id === 'volcano_basin') {
+      // Rising 2D cartoon magma bubbles & ember diamonds
+      for (let i = 0; i < 10; i++) {
+        const x = ((i * 137 + 41) % Math.max(1, Math.floor(cw)));
+        const speed = 16 + (i % 4) * 6;
+        const y = ch - ((i * 93 + now * speed) % (ch + 60)) + 30;
+        const r = 5 + (i % 3) * 3;
+        ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fb923c';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        if (i % 2 === 0) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath();
+          ctx.arc(x - r * 0.3, y - r * 0.3, Math.max(1.5, r * 0.28), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + r * 0.75, y);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - r * 0.75, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Astro-Deck: twinkling 4-point 2D cartoon stars & cosmic dots
+      for (let i = 0; i < 14; i++) {
+        const x = ((i * 151 + 29) % Math.max(1, Math.floor(cw)));
+        const y = ((i * 89 + 23) % Math.max(1, Math.floor(ch)));
+        const pulse = 0.65 + 0.35 * Math.sin(now * 2.4 + i * 1.3);
+        const s = (5 + (i % 3) * 2.5) * pulse;
+        ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#22d3ee' : '#f472b6';
+        ctx.beginPath();
+        ctx.moveTo(x, y - s);
+        ctx.lineTo(x + s * 0.28, y - s * 0.28);
+        ctx.lineTo(x + s, y);
+        ctx.lineTo(x + s * 0.28, y + s * 0.28);
+        ctx.lineTo(x, y + s);
+        ctx.lineTo(x - s * 0.28, y + s * 0.28);
+        ctx.lineTo(x - s, y);
+        ctx.lineTo(x - s * 0.28, y - s * 0.28);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
     ctx.restore();
 
-    // Hard comic drop shadow behind the 540x960 battlefield panel
+    // Hard comic drop shadow + crisp 2D ink border framing the 540x960 battlefield panel
     ctx.fillStyle = 'rgba(20, 17, 31, 0.55)';
     ctx.fillRect(
       this.offsetX + 6 * this.scale,
       this.offsetY + 6 * this.scale,
       WORLD_WIDTH * this.scale,
       WORLD_HEIGHT * this.scale
+    );
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(
+      this.offsetX - 1.5,
+      this.offsetY - 1.5,
+      WORLD_WIDTH * this.scale + 3,
+      WORLD_HEIGHT * this.scale + 3
     );
   }
 
@@ -993,7 +1074,7 @@ export class ArenaRenderer {
 
       // Blueprint crosshair + ? mark
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.font = `700 14px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('?', wx + w / 2, dy + h / 2);
@@ -2915,7 +2996,7 @@ export class ArenaRenderer {
         ctx.stroke();
 
         ctx.fillStyle = INK;
-        ctx.font = '900 8px system-ui, sans-serif';
+        ctx.font = `700 8px ${FONT_FAMILY}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(squadLabel, x + rad + 2, y - rad + 0.5);
@@ -3372,7 +3453,7 @@ export class ArenaRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = textColor;
-      ctx.font = '900 8.5px system-ui, sans-serif';
+      ctx.font = `700 8.5px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, cx, cy + 0.5);
@@ -3523,18 +3604,40 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
+  getTutorialBeaconScreenPos() {
+    return this._beaconScreenPos;
+  }
+
   _drawTutorialBeacon(ctx, beacon, viewerTeam, now) {
-    if (!beacon || beacon.x == null || beacon.y == null) return;
-    const x = clamp(beacon.x, 22, WORLD_WIDTH - 22);
-    const y = clamp(this._mapY(beacon.y, viewerTeam), 26, WORLD_HEIGHT - 22);
-    const pulse = 0.5 + 0.5 * Math.sin(now * 5.2);
-    const outerR = 22 + pulse * 8;
-    const innerR = 12 + pulse * 3;
-    const bobY = Math.sin(now * 6.5) * 4;
+    if (!beacon || beacon.x == null || beacon.y == null) {
+      this._beaconScreenPos = null;
+      return;
+    }
+    const rawX = clamp(beacon.x, 22, WORLD_WIDTH - 22);
+    const rawY = clamp(this._mapY(beacon.y, viewerTeam), 26, WORLD_HEIGHT - 22);
+
+    const dt = clamp(now - (this._beaconLastNow || now), 0.001, 0.05);
+    this._beaconLastNow = now;
+    const dist = this._beaconSmooth
+      ? Math.hypot(rawX - this._beaconSmooth.x, rawY - this._beaconSmooth.y)
+      : Infinity;
+    if (!this._beaconSmooth || dist > 140 || dist < 0.5) {
+      this._beaconSmooth = { x: rawX, y: rawY };
+    } else {
+      const alpha = 1 - Math.exp(-12 * dt);
+      this._beaconSmooth.x += (rawX - this._beaconSmooth.x) * alpha;
+      this._beaconSmooth.y += (rawY - this._beaconSmooth.y) * alpha;
+    }
+
+    const x = this._beaconSmooth.x;
+    const y = this._beaconSmooth.y;
+    const pulse = 0.5 + 0.5 * Math.sin(now * 3.0);
+    const outerR = 23 + pulse * 6;
+    const innerR = 12 + pulse * 2.5;
 
     ctx.save();
 
-    // Pulsing outer ring
+    // Pulsing outer & inner rings on map (callout dialog is rendered as crisp synced DOM overlay)
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4.5;
     ctx.beginPath();
@@ -3547,53 +3650,23 @@ export class ArenaRenderer {
     ctx.arc(x, y, outerR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner bright ring
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(x, y, innerR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Bouncing downward cartoon arrow
-    const tipY = Math.max(26, y - outerR - 4 + bobY);
-    ctx.fillStyle = '#facc15';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(x, tipY);
-    ctx.lineTo(x - 8, tipY - 12);
-    ctx.lineTo(x - 3, tipY - 12);
-    ctx.lineTo(x - 3, tipY - 20);
-    ctx.lineTo(x + 3, tipY - 20);
-    ctx.lineTo(x + 3, tipY - 12);
-    ctx.lineTo(x + 8, tipY - 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Crisp pill label
-    if (beacon.label) {
-      ctx.font = '900 10.5px "Trebuchet MS", sans-serif';
-      const tw = ctx.measureText(beacon.label).width;
-      const pw = tw + 14;
-      const ph = 18;
-      const px = clamp(x, pw * 0.5 + 6, WORLD_WIDTH - pw * 0.5 - 6);
-      const py = Math.max(12, tipY - 31);
-
-      ctx.fillStyle = '#fef08a';
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      drawRoundedRectPath(ctx, px - pw * 0.5, py - ph * 0.5, pw, ph, 9);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = INK;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(beacon.label, px, py + 0.5);
-    }
-
     ctx.restore();
+
+    this._beaconScreenPos = {
+      x: this.offsetX + x * this.scale,
+      y: this.offsetY + y * this.scale,
+      ringRadiusPx: Math.round(30 * this.scale),
+      arenaLeft: this.offsetX,
+      arenaRight: this.offsetX + WORLD_WIDTH * this.scale,
+      arenaTop: this.offsetY,
+      arenaBottom: this.offsetY + WORLD_HEIGHT * this.scale,
+    };
   }
 
   _drawFogOfWar(ctx, fogGrid, viewerTeam, now) {

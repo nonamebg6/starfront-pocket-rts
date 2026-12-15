@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 960" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Crisp 90s Comic Ben-Day Halftone Dots -->
+    <pattern id="lobbyDots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.8" fill="#38bdf8" opacity="0.16"/>
+      <circle cx="13" cy="13" r="1.8" fill="#c084fc" opacity="0.18"/>
+    </pattern>
+    <clipPath id="lobbyPlanetClip">
+      <circle cx="496" cy="116" r="64"/>
+    </clipPath>
+    <clipPath id="lobbyRingFrontClip">
+      <rect x="370" y="116" width="260" height="60"/>
+    </clipPath>
+  </defs>
+
+  <!-- Stepped 2D Cel-Shaded Cosmic Sky Bands -->
+  <rect x="0" y="0" width="540" height="960" fill="#1d133d"/>
+  <path d="M 0 185 Q 160 140 320 190 T 540 168 L 540 960 L 0 960 Z" fill="#271a52"/>
+  <path d="M 0 435 Q 180 385 350 442 T 540 412 L 540 960 L 0 960 Z" fill="#33216a"/>
+  <path d="M 0 695 Q 170 650 360 704 T 540 676 L 540 960 L 0 960 Z" fill="#221647"/>
+
+  <!-- Subtle Halftone Band -->
+  <path d="M 0 185 Q 160 140 320 190 T 540 168 L 540 412 Q 440 445 350 442 Q 180 385 0 435 Z" fill="url(#lobbyDots)"/>
+
+  <!-- Upper-Left Outlined Crescent Moon -->
+  <g>
+    <path d="M 46 82 C 30 96 28 122 44 136 C 60 150 84 146 94 128 C 74 134 58 124 56 106 C 54 96 58 86 64 80 C 58 78 51 79 46 82 Z"
+          fill="#fef08a" stroke="#14111f" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Upper-Right Peeking Cel-Shaded Ringed Planet -->
+  <g>
+    <g transform="rotate(-14 496 116)">
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#14111f" stroke-width="18"/>
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#f97316" stroke-width="11"/>
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#facc15" stroke-width="5"/>
+    </g>
+    <circle cx="496" cy="116" r="64" fill="#38bdf8"/>
+    <g clip-path="url(#lobbyPlanetClip)">
+      <path d="M 426 98 Q 496 82 566 102 L 566 118 Q 496 98 426 114 Z" fill="#7dd3fc"/>
+      <path d="M 510 48 C 544 62 564 90 564 122 C 564 160 532 184 496 184 C 466 184 442 170 430 148 C 456 160 490 156 512 136 C 534 116 536 78 510 48 Z"
+            fill="#0284c7"/>
+    </g>
+    <circle cx="496" cy="116" r="64" fill="none" stroke="#14111f" stroke-width="4.5"/>
+    <g transform="rotate(-14 496 116)" clip-path="url(#lobbyRingFrontClip)">
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#14111f" stroke-width="18"/>
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#f97316" stroke-width="11"/>
+      <ellipse cx="496" cy="116" rx="102" ry="26" fill="none" stroke="#facc15" stroke-width="5"/>
+    </g>
+  </g>
+
+  <!-- Crisp 4-Point Cartoon Sparkles & Edge Dots (Visible in Gutters & Panel Gaps) -->
+  <g fill="#fef08a">
+    <polygon points="18,228 22,237 31,241 22,245 18,254 14,245 5,241 14,237"/>
+    <polygon points="522,318 526,327 535,331 526,335 522,344 518,335 509,331 518,327"/>
+    <polygon points="22,638 26,646 34,650 26,654 22,662 18,654 10,650 18,646"/>
+    <polygon points="518,754 522,763 531,767 522,771 518,780 514,771 505,767 514,763"/>
+  </g>
+  <g fill="#7dd3fc">
+    <polygon points="522,520 525,527 532,530 525,533 522,540 519,533 512,530 519,527"/>
+    <polygon points="16,442 19,449 26,452 19,455 16,462 13,455 6,452 13,449"/>
+    <polygon points="268,94 271,101 278,104 271,107 268,114 265,107 258,104 265,101"/>
+  </g>
+  <g fill="#f9a8d4">
+    <polygon points="524,206 527,212 533,215 527,218 524,224 521,218 515,215 521,212"/>
+    <polygon points="18,782 21,788 27,791 21,794 18,800 15,794 9,791 15,788"/>
+  </g>
+  <g fill="#ffffff" opacity="0.75">
+    <circle cx="152" cy="86" r="2.5"/>
+    <circle cx="364" cy="76" r="2.5"/>
+    <circle cx="10" cy="340" r="2.5"/>
+    <circle cx="530" cy="428" r="2.5"/>
+    <circle cx="12" cy="542" r="2.5"/>
+    <circle cx="528" cy="648" r="2.5"/>
+    <circle cx="242" cy="834" r="2.5"/>
+    <circle cx="436" cy="842" r="2.5"/>
+  </g>
+
+  <!-- Subtle Cartoon Alien Ridge Above Lobby Footer -->
+  <path d="M 0 882 L 62 848 L 138 874 L 222 842 L 316 876 L 414 846 L 492 872 L 540 852 L 540 960 L 0 960 Z"
+        fill="#150d2e" stroke="#14111f" stroke-width="4" stroke-linejoin="round"/>
+</svg>
