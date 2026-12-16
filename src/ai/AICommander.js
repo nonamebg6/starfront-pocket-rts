@@ -454,7 +454,8 @@ export class AICommander {
             chosenUnit = 'mutalisk';
           }
         } else if (b.typeId === 'hydraden') {
-          if (teamState.minerals >= 100 && teamState.gas >= 50) {
+          const hydra = BALANCE.swarm.units.hydralisk;
+          if (teamState.minerals >= hydra.mineralCost && teamState.gas >= hydra.gasCost) {
             chosenUnit = 'hydralisk';
           }
         } else if (b.typeId === 'warren') {
@@ -902,12 +903,13 @@ export class AICommander {
         }
       } else if (u.typeId === 'acolyte') {
         if ((u.shield || 0) >= (u.maxShield || 60) * 0.4) {
+          const blinkRange = BALANCE.lotus.units.acolyte.ability.range;
           let bestTarget = null;
           let bestDist = Infinity;
           for (const e of visibleEnemies) {
             if (e.isFlying) continue;
             const d2 = distSq(u.x, u.y, e.x, e.y);
-            if (d2 >= 55 * 55 && d2 <= 130 * 130 && d2 < bestDist) {
+            if (d2 >= 55 * 55 && d2 <= blinkRange * blinkRange && d2 < bestDist) {
               bestDist = d2;
               bestTarget = e;
             }

@@ -354,6 +354,9 @@ export class HUDController {
       placementStatusLabel: id('placement-status-label'),
       btnPlaceCancel: id('btn-place-cancel'),
       btnPlaceConfirm: id('btn-place-confirm'),
+      deckDragCancelWrap: id('deck-drag-cancel-wrap'),
+      deckDragCancel: id('deck-drag-cancel'),
+      deckDragCancelSub: id('deck-drag-cancel-sub'),
       arenaAlertToast: id('arena-alert-toast'),
 
       // Bottom command deck
@@ -571,6 +574,10 @@ export class HUDController {
       this.callbacks.onUiSound?.('cancel');
       this.cancelTransientModes();
     });
+    el.deckDragCancel?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('cancel');
+      this.cancelTransientModes();
+    });
     el.btnPlaceConfirm?.addEventListener('click', () => {
       const pm = this.uiState.placementMode;
       if (!pm || pm.tileX == null || pm.tileY == null || !pm.valid) return;
@@ -653,10 +660,20 @@ export class HUDController {
         d.card.classList.add('dragging');
         this.callbacks.onUiSound?.('click');
         this.armPlacement(d.typeId);
+        this.setDeckDragCancelVisible(true);
       }
 
       if (d.dragging) {
         e.preventDefault?.();
+        const cancelRect = this._el.deckDragCancel?.getBoundingClientRect?.();
+        const overCancel = Boolean(
+          cancelRect &&
+            e.clientX >= cancelRect.left &&
+            e.clientX <= cancelRect.right &&
+            e.clientY >= cancelRect.top &&
+            e.clientY <= cancelRect.bottom
+        );
+        this.setDeckDragCancelHover(overCancel);
         this.callbacks.onDragPlaceMove?.(e.clientX, e.clientY, d.pointerType);
       }
     };
@@ -665,12 +682,22 @@ export class HUDController {
       const d = this._cardDrag;
       if (!d || (e.pointerId ?? 1) !== d.pointerId) return;
       d.card?.classList.remove('dragging');
+      const cancelRect = this._el.deckDragCancel?.getBoundingClientRect?.();
+      const droppedOnCancel = Boolean(
+        cancelRect &&
+          e.clientX >= cancelRect.left &&
+          e.clientX <= cancelRect.right &&
+          e.clientY >= cancelRect.top &&
+          e.clientY <= cancelRect.bottom
+      );
+      this.setDeckDragCancelVisible(false);
       if (d.dragging) {
         this._suppressCardClickUntil =
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 260;
         const canvasRect = document.getElementById('battle-canvas')?.getBoundingClientRect?.();
         const overCanvas =
           !isCancel &&
+          !droppedOnCancel &&
           canvasRect &&
           e.clientX >= canvasRect.left &&
           e.clientX <= canvasRect.right &&
@@ -1292,11 +1319,29 @@ export class HUDController {
     this.showToast(`Selected ${label}s only`, 1300);
   }
 
+  setDeckDragCancelVisible(visible) {
+    this._el.deckDragCancelWrap?.classList.toggle('hidden', !visible);
+    if (!visible) {
+      this.setDeckDragCancelHover(false);
+    }
+  }
+
+  setDeckDragCancelHover(over) {
+    this._el.deckDragCancel?.classList.toggle('drag-over', Boolean(over));
+    if (this._el.deckDragCancelSub) {
+      const nextTxt = over ? 'Release to cancel placement' : 'Drop building here to cancel';
+      if (this._el.deckDragCancelSub.textContent !== nextTxt) {
+        this._el.deckDragCancelSub.textContent = nextTxt;
+      }
+    }
+  }
+
   cancelTransientModes() {
     this.uiState.placementMode = null;
     this.uiState.targetingAbility = null;
     this.uiState.settingRally = false;
     this.uiState.lassoRect = null;
+    this.setDeckDragCancelVisible(false);
     this.hideHudInfo();
     this._lastBaseSig = '';
     this._updateOverlayBars();
@@ -1534,7 +1579,7 @@ export class HUDController {
     if (
       snapshot.status === MATCH_STATUS.ENDED &&
       !this._endShown &&
-      !this.uiState.tutorialSuppressPostMatch
+      !(this.uiState.tutorialSuppressPostMatch && snapshot.winnerTeam === snapshot.viewerTeam)
     ) {
       this._endShown = true;
       this.cancelTransientModes();

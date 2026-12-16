@@ -306,6 +306,17 @@
 
           <!-- Construct Grid OR Selected Building Inspector -->
           <div id="base-content" class="base-content"></div>
+
+          <!-- Chunky Cancel Button over Menu Background (shown while dragging a building) -->
+          <div id="deck-drag-cancel-wrap" class="deck-drag-cancel-wrap hidden">
+            <button id="deck-drag-cancel" class="chunky-btn btn-coral deck-drag-cancel-btn" type="button" aria-label="Cancel Building Placement">
+              <span class="ico-slot" data-ico="close" data-ico-class="ico-lg"></span>
+              <span class="deck-drag-cancel-copy">
+                <span class="deck-drag-cancel-title">CANCEL</span>
+                <span id="deck-drag-cancel-sub" class="deck-drag-cancel-sub">Drop building here to cancel</span>
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- ARMY TAB -->
@@ -346,7 +357,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.1 · Build 24</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.2 · Build 25</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 

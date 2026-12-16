@@ -1404,6 +1404,7 @@ h6 {
 .command-deck {
   height: 198px;
   flex-shrink: 0;
+  position: relative;
   background-color: #fef3c7;
   background-image: radial-gradient(circle, rgba(180, 120, 20, 0.14) 1.2px, transparent 1.3px);
   background-size: 14px 14px;
@@ -1457,11 +1458,61 @@ h6 {
 .deck-panel {
   flex: 1;
   min-height: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   padding: 4px 7px 5px;
   gap: 3px;
   overflow: hidden;
+}
+
+.deck-drag-cancel-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  padding: 12px 14px;
+  background-color: #fef3c7;
+  background-image: radial-gradient(circle, rgba(180, 120, 20, 0.14) 1.2px, transparent 1.3px);
+  background-size: 14px 14px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.deck-drag-cancel-btn {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  gap: 10px;
+  font-size: 16px;
+  box-shadow: var(--shadow);
+  transition: transform 80ms ease, box-shadow 80ms ease, filter 100ms ease;
+}
+
+.deck-drag-cancel-btn.drag-over {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--ink), 0 0 0 3px var(--yellow);
+  filter: brightness(1.06);
+}
+
+.deck-drag-cancel-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.deck-drag-cancel-title {
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+}
+
+.deck-drag-cancel-sub {
+  font-size: 11px;
+  color: rgba(20, 17, 31, 0.78);
+  line-height: 1.15;
 }
 
 /* BASE & BUILD TAB */

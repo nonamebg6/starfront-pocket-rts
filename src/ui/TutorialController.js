@@ -1417,6 +1417,20 @@ export class TutorialController {
       };
     }
 
+    if (!this.dismissed && world.status === MATCH_STATUS.ENDED && world.winnerTeam === 0) {
+      this.stepIndex = this.steps.length;
+      this.finished = true;
+      return {
+        advanced: true,
+        finished: true,
+        partCompleted: true,
+        partId: this.partId,
+        nextPartId: getNextTutorialPartId(this.partId),
+        completedTitle: step.title || this.part.shortTitle,
+        state: this.getState(this._lastUiState),
+      };
+    }
+
     if (step.isDone(world)) {
       return this._advanceToNextStep(world, this._lastUiState);
     }

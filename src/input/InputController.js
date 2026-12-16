@@ -21,6 +21,7 @@ export class InputController {
     this._downClientY = 0;
     this._downWorld = null;
     this._isLassoing = false;
+    this._isDraggingPlacement = false;
     this._lastUnitTap = null;
 
     this._onPointerDown = this._handlePointerDown.bind(this);
@@ -334,6 +335,8 @@ export class InputController {
 
     const uiState = this._getUiState();
     if (uiState.placementMode) {
+      this._isDraggingPlacement = true;
+      this.callbacks.onPlacementDragChange?.(true);
       this._downWorld = this._clientToWorld(e.clientX, e.clientY, {
         applyTouchPlacementOffset: true,
         pointerType: this._pointerType,
@@ -352,6 +355,20 @@ export class InputController {
     // Hover or drag during placement mode
     if (uiState.placementMode) {
       if (this._activePointerId === null && pointerType === 'touch') return;
+      if (this._isDraggingPlacement) {
+        const cancelRect =
+          typeof document !== 'undefined'
+            ? document.getElementById('deck-drag-cancel')?.getBoundingClientRect?.()
+            : null;
+        const overCancel = Boolean(
+          cancelRect &&
+            e.clientX >= cancelRect.left &&
+            e.clientX <= cancelRect.right &&
+            e.clientY >= cancelRect.top &&
+            e.clientY <= cancelRect.bottom
+        );
+        this.callbacks.onPlacementCancelHover?.(overCancel);
+      }
       this.previewPlacementAtClientPoint(e.clientX, e.clientY, pointerType);
       return;
     }
@@ -391,6 +408,26 @@ export class InputController {
 
     // 1. Building Placement Mode
     if (uiState.placementMode) {
+      const cancelRect =
+        typeof document !== 'undefined'
+          ? document.getElementById('deck-drag-cancel')?.getBoundingClientRect?.()
+          : null;
+      const deckRect =
+        typeof document !== 'undefined'
+          ? document.getElementById('command-deck')?.getBoundingClientRect?.()
+          : null;
+      const droppedOnCancel = Boolean(
+        cancelRect &&
+          e.clientX >= cancelRect.left &&
+          e.clientX <= cancelRect.right &&
+          e.clientY >= cancelRect.top &&
+          e.clientY <= cancelRect.bottom
+      );
+      if (droppedOnCancel || (deckRect && e.clientY >= deckRect.top)) {
+        this.callbacks.onCancelMode?.();
+        this._resetPointer();
+        return;
+      }
       this.confirmPlacementAtClientPoint(e.clientX, e.clientY, pointerType);
       this._resetPointer();
       return;
@@ -513,6 +550,10 @@ export class InputController {
   }
 
   _resetPointer() {
+    if (this._isDraggingPlacement) {
+      this._isDraggingPlacement = false;
+      this.callbacks.onPlacementDragChange?.(false);
+    }
     this._activePointerId = null;
     this._downWorld = null;
     this._isLassoing = false;

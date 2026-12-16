@@ -406,7 +406,7 @@ const vanguard = Object.freeze({
       targetType: 'point',
       radius: BV.commandAbilities.mule_drop.radius,
       duration: BV.commandAbilities.mule_drop.duration,
-      description: `Drops an automated super-miner bot for ${BV.commandAbilities.mule_drop.duration}s`,
+      description: `Drops an automated super-miner bot for ${BV.commandAbilities.mule_drop.duration}s (drop on Refinery to extract Gas)`,
     }),
   }),
 });
@@ -997,7 +997,10 @@ const lotus = Object.freeze({
       gasCost: BL.upgrades.harmonic_barrier.gasCost,
       researchTime: BL.upgrades.harmonic_barrier.researchTime,
       buildTime: BL.upgrades.harmonic_barrier.researchTime,
-      description: `+${Math.round((BL.upgrades.harmonic_barrier.shieldMultiplier - 1) * 100)}% max Chi Shields & +${BL.upgrades.harmonic_barrier.shieldArmorBonus} shield armor`,
+      description:
+        BL.upgrades.harmonic_barrier.shieldArmorBonus > 0
+          ? `+${Math.round((BL.upgrades.harmonic_barrier.shieldMultiplier - 1) * 100)}% max Chi Shields & +${BL.upgrades.harmonic_barrier.shieldArmorBonus} shield armor`
+          : `+${Math.round((BL.upgrades.harmonic_barrier.shieldMultiplier - 1) * 100)}% max Chi Shields`,
       effect: Object.freeze({
         type: 'shield_bonus',
         shieldMultiplier: BL.upgrades.harmonic_barrier.shieldMultiplier,

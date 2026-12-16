@@ -114,20 +114,20 @@ export const BALANCE = {
       },
       marine: {
         mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5.5,
-        hp: 65, armor: 0, moveSpeed: 78, sightRange: 145,
-        attack: { damage: 8, bonusVsArmored: 0, range: 115, cooldown: 0.62, splashRadius: 0 },
-        ability: { cooldown: 12, hpCost: 10, duration: 7 },
+        hp: 68, armor: 0, moveSpeed: 78, sightRange: 145,
+        attack: { damage: 9, bonusVsArmored: 0, range: 118, cooldown: 0.70, splashRadius: 0 },
+        ability: { cooldown: 12, hpCost: 8, duration: 7 },
       },
       medic: {
         mineralCost: 60, gasCost: 25, supplyCost: 1, buildTime: 6.5,
-        hp: 75, armor: 1, moveSpeed: 76, sightRange: 140,
-        heal: { rate: 20, range: 82 },
+        hp: 78, armor: 1, moveSpeed: 80, sightRange: 140,
+        heal: { rate: 19, range: 85 },
       },
       tank: {
         mineralCost: 135, gasCost: 85, supplyCost: 3, buildTime: 10,
         hp: 190, armor: 2, moveSpeed: 58, sightRange: 165,
         attack: { damage: 22, bonusVsArmored: 10, range: 130, cooldown: 1.15, splashRadius: 0 },
-        siegeAttack: { damage: 42, bonusVsArmored: 18, range: 215, cooldown: 2.0, splashRadius: 38 },
+        siegeAttack: { damage: 38, bonusVsArmored: 18, range: 215, cooldown: 2.0, splashRadius: 38 },
         ability: { cooldown: 1.5 },
       },
       wraith: {
@@ -137,9 +137,9 @@ export const BALANCE = {
       },
       battlecruiser: {
         mineralCost: 240, gasCost: 160, supplyCost: 5, buildTime: 15,
-        hp: 420, armor: 3, moveSpeed: 56, sightRange: 185,
-        attack: { damage: 14, bonusVsArmored: 4, range: 145, cooldown: 0.42, splashRadius: 0 },
-        ability: { range: 210, cooldown: 16, damage: 220, splashRadius: 28 },
+        hp: 400, armor: 3, moveSpeed: 56, sightRange: 185,
+        attack: { damage: 14, bonusVsArmored: 4, range: 145, cooldown: 0.46, splashRadius: 0 },
+        ability: { range: 210, cooldown: 16, damage: 190, splashRadius: 28 },
       },
     },
     upgrades: {
@@ -188,11 +188,11 @@ export const BALANCE = {
         hp: 900, armor: 1, sightRange: 140, supplyProvided: 0,
       },
       hydraden: {
-        mineralCost: 140, gasCost: 75, buildTime: 12,
+        mineralCost: 140, gasCost: 75, buildTime: 10,
         hp: 920, armor: 1, sightRange: 140, supplyProvided: 0,
       },
       spire: {
-        mineralCost: 150, gasCost: 100, buildTime: 13,
+        mineralCost: 150, gasCost: 100, buildTime: 11,
         hp: 950, armor: 1, sightRange: 150, supplyProvided: 0,
       },
       spore: {
@@ -214,24 +214,24 @@ export const BALANCE = {
       },
       roach: {
         mineralCost: 85, gasCost: 30, supplyCost: 2, buildTime: 7,
-        hp: 155, armor: 2, moveSpeed: 72, sightRange: 140,
+        hp: 165, armor: 2, moveSpeed: 72, sightRange: 140,
         attack: { damage: 16, bonusVsArmored: 4, range: 95, cooldown: 1.05, splashRadius: 0 },
         ability: { cooldown: 14, duration: 3, healAmount: 85 },
       },
       hydralisk: {
-        mineralCost: 100, gasCost: 50, supplyCost: 2, buildTime: 8,
-        hp: 95, armor: 0, moveSpeed: 78, sightRange: 155,
-        attack: { damage: 13, bonusVsArmored: 3, range: 132, cooldown: 0.68, splashRadius: 0 },
+        mineralCost: 90, gasCost: 45, supplyCost: 2, buildTime: 7.2,
+        hp: 110, armor: 0, moveSpeed: 78, sightRange: 155,
+        attack: { damage: 14, bonusVsArmored: 4, range: 132, cooldown: 0.68, splashRadius: 0 },
       },
       mutalisk: {
         mineralCost: 115, gasCost: 75, supplyCost: 2, buildTime: 9.5,
-        hp: 130, armor: 0, moveSpeed: 112, sightRange: 165,
-        attack: { damage: 13, bonusVsArmored: 0, range: 105, cooldown: 0.92, splashRadius: 0, bounceCount: 2 },
+        hp: 145, armor: 0, moveSpeed: 112, sightRange: 165,
+        attack: { damage: 14, bonusVsArmored: 0, range: 115, cooldown: 0.92, splashRadius: 0, bounceCount: 2 },
       },
       ultralisk: {
         mineralCost: 230, gasCost: 150, supplyCost: 5, buildTime: 14.5,
-        hp: 440, armor: 3, moveSpeed: 78, sightRange: 165,
-        attack: { damage: 34, bonusVsArmored: 12, range: 30, cooldown: 0.95, splashRadius: 34 },
+        hp: 500, armor: 4, moveSpeed: 78, sightRange: 165,
+        attack: { damage: 38, bonusVsArmored: 12, range: 30, cooldown: 0.95, splashRadius: 40 },
         ability: { cooldown: 14, duration: 6 },
       },
     },
@@ -252,9 +252,9 @@ export const BALANCE = {
   lotus: {
     warpRadius: 130,
     shields: {
-      regenDelaySec: 4.0,
-      unitRegenPerSec: 10,
-      buildingRegenPerSec: 18,
+      regenDelaySec: 5.2,
+      unitRegenPerSec: 7.5,
+      buildingRegenPerSec: 13,
     },
     buildings: {
       monastery: {
@@ -297,20 +297,20 @@ export const BALANCE = {
         hp: 35, shield: 25, armor: 0, moveSpeed: 76, sightRange: 125,
       },
       acolyte: {
-        mineralCost: 75, gasCost: 0, supplyCost: 2, buildTime: 6.5,
-        hp: 95, shield: 85, armor: 1, moveSpeed: 86, sightRange: 145,
-        attack: { damage: 18, bonusVsArmored: 0, range: 24, cooldown: 0.68, splashRadius: 0 },
-        ability: { range: 130, cooldown: 12 },
+        mineralCost: 75, gasCost: 0, supplyCost: 2, buildTime: 6.8,
+        hp: 85, shield: 65, armor: 1, moveSpeed: 83, sightRange: 145,
+        attack: { damage: 16, bonusVsArmored: 0, range: 24, cooldown: 0.70, splashRadius: 0 },
+        ability: { range: 110, cooldown: 14 },
       },
       channeler: {
         mineralCost: 85, gasCost: 35, supplyCost: 2, buildTime: 7.5,
-        hp: 70, shield: 65, armor: 0, moveSpeed: 78, sightRange: 150,
+        hp: 70, shield: 60, armor: 0, moveSpeed: 78, sightRange: 150,
         attack: { damage: 15, bonusVsArmored: 8, range: 130, cooldown: 0.82, splashRadius: 0 },
       },
       sage: {
         mineralCost: 135, gasCost: 80, supplyCost: 3, buildTime: 9.5,
-        hp: 95, shield: 85, armor: 1, moveSpeed: 72, sightRange: 155,
-        attack: { damage: 24, bonusVsArmored: 0, range: 135, cooldown: 1.25, splashRadius: 36 },
+        hp: 95, shield: 75, armor: 1, moveSpeed: 72, sightRange: 155,
+        attack: { damage: 22, bonusVsArmored: 0, range: 135, cooldown: 1.25, splashRadius: 36 },
       },
       skymonk: {
         mineralCost: 130, gasCost: 70, supplyCost: 2, buildTime: 9,
@@ -319,15 +319,15 @@ export const BALANCE = {
       },
       avatar: {
         mineralCost: 250, gasCost: 170, supplyCost: 5, buildTime: 15,
-        hp: 220, shield: 240, armor: 2, moveSpeed: 62, sightRange: 180,
+        hp: 220, shield: 215, armor: 2, moveSpeed: 62, sightRange: 180,
         attack: { damage: 26, bonusVsArmored: 8, range: 140, cooldown: 0.95, splashRadius: 26 },
-        ability: { range: 195, cooldown: 16, damage: 140, duration: 3.5, radius: 48 },
+        ability: { range: 195, cooldown: 16, damage: 125, duration: 3.5, radius: 48 },
       },
     },
     upgrades: {
       focused_chi: { mineralCost: 100, gasCost: 50, researchTime: 14, damageBonus: 3 },
-      harmonic_barrier: { mineralCost: 100, gasCost: 50, researchTime: 14, shieldMultiplier: 1.25, shieldArmorBonus: 1 },
-      astral_resonance: { mineralCost: 125, gasCost: 75, researchTime: 16, cooldownMultiplier: 0.7, shieldRegenMultiplier: 1.35 },
+      harmonic_barrier: { mineralCost: 100, gasCost: 50, researchTime: 14, shieldMultiplier: 1.15, shieldArmorBonus: 0 },
+      astral_resonance: { mineralCost: 125, gasCost: 75, researchTime: 16, cooldownMultiplier: 0.8, shieldRegenMultiplier: 1.25 },
     },
     commandAbilities: {
       third_eye: { energyCost: 30, cooldown: 10, radius: 135, duration: 11 },

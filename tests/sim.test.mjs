@@ -512,16 +512,17 @@ test('Both Factions: tech prerequisites, bugling spawnCount=2, medic heal, tank 
   assert.equal(world.combat.getEffectiveMoveSpeed(world, tank), 0);
   assert.equal(world.combat.getEffectiveAttack(world, tank).range, 215);
 
-  // Battlecruiser yamato deals 220 - armor AoE damage
+  // Battlecruiser yamato deals ability.damage - armor AoE damage
   const bc = world._createUnitEntity(0, 'battlecruiser', 270, 500);
-  const targetUltra = world._createUnitEntity(1, 'ultralisk', 270, 420); // armor 3 -> 220 - 3 = 217 dmg
+  const targetUltra = world._createUnitEntity(1, 'ultralisk', 270, 420);
   const ultraStartHp = targetUltra.hp;
+  const yamatoDmg = getUnitDef('vanguard', 'battlecruiser').ability.damage;
   const yamRes = world.useUnitAbility(0, [bc.id], 'yamato', {
     x: targetUltra.x,
     y: targetUltra.y,
   });
   assert.equal(yamRes.ok, true);
-  assert.equal(targetUltra.hp, ultraStartHp - (220 - 3));
+  assert.equal(targetUltra.hp, ultraStartHp - (yamatoDmg - targetUltra.armor));
 
   // Roach tunnel_regen: burrows for 3s and heals ~85 HP (placed out of tank/bc range)
   const roach = world._createUnitEntity(1, 'roach', 50, 220); // off creep & away from team 0 units
@@ -1483,7 +1484,7 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   const rallyInsideRes = world.setRallyPoint(0, [sanctum.building.id], shrineSetPt.x, shrineSetPt.y);
   assert.equal(rallyInsideRes.ok, true);
   assert.equal(world.trainUnit(0, sanctum.building.id, 'acolyte').ok, true);
-  for (let i = 0; i < 66; i++) world.update(0.1);
+  for (let i = 0; i < 70; i++) world.update(0.1);
   const acolyteDirectShrine = world.entities
     .filter((e) => e.team === 0 && e.typeId === 'acolyte')
     .find((a) => a.id !== firstAcolyte.id);
@@ -1503,7 +1504,7 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   const outsidePt = { x: 470, y: 600 }; // 210px east of fwdShrine (> 130px)
   assert.equal(world.setRallyPoint(0, [sanctum.building.id], outsidePt.x, outsidePt.y).ok, true);
   assert.equal(world.trainUnit(0, sanctum.building.id, 'acolyte').ok, true);
-  for (let i = 0; i < 66; i++) world.update(0.1);
+  for (let i = 0; i < 70; i++) world.update(0.1);
   const acolyteEdge = world.entities
     .filter((e) => e.team === 0 && e.typeId === 'acolyte')
     .find((a) => a.id !== firstAcolyte.id && a.id !== acolyteDirectShrine.id);
@@ -1525,7 +1526,7 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   const monSetPt = { x: monastery0.x, y: monastery0.y - 80 }; // inside 130px Monastery warp field
   assert.equal(monWorld.setRallyPoint(0, [monSanctum.building.id], monSetPt.x, monSetPt.y).ok, true);
   assert.equal(monWorld.trainUnit(0, monSanctum.building.id, 'acolyte').ok, true);
-  for (let i = 0; i < 66; i++) monWorld.update(0.1);
+  for (let i = 0; i < 70; i++) monWorld.update(0.1);
   const monAcolyte = monWorld.entities.find((e) => e.team === 0 && e.typeId === 'acolyte');
   assert.ok(monAcolyte, 'Monastery-aura Acolyte should finish training');
   assert.ok(
@@ -1538,7 +1539,11 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   assert.equal(world.researchUpgrade(0, medHall.building.id, 'harmonic_barrier').ok, true);
   for (let i = 0; i < 150; i++) world.update(0.1);
   assert.ok(firstAcolyte.maxShield > preMaxShield, 'Harmonic Barrier increases existing Lotus unit maxShield');
-  assert.equal(world.combat.getEffectiveShieldArmor(world, firstAcolyte), 1, 'Harmonic Barrier grants +1 shield armor');
+  assert.equal(
+    world.combat.getEffectiveShieldArmor(world, firstAcolyte),
+    0,
+    'Harmonic Barrier grants expected shield armor bonus'
+  );
 
   assert.equal(world.researchUpgrade(0, medHall.building.id, 'astral_resonance').ok, true);
   for (let i = 0; i < 170; i++) world.update(0.1);
@@ -1547,8 +1552,8 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
     true
   );
   assert.ok(
-    firstAcolyte.abilityCooldown <= 8.5,
-    `Astral Resonance should reduce Chi Blink cooldown by 30% (got ${firstAcolyte.abilityCooldown})`
+    firstAcolyte.abilityCooldown <= 11.3,
+    `Astral Resonance should reduce Chi Blink cooldown by 20% (got ${firstAcolyte.abilityCooldown})`
   );
 
   // 4. Tiebreaker shield fairness: Monastery drains shield before HP and matches CC total durability
@@ -1626,4 +1631,111 @@ test('Security hardening: GameWorld rejects prototype keys, NaN coordinates, inv
   });
   assert.equal(hiddenAttack.ok, false);
   assert.notEqual(marine.targetEntityId, enemyHq.id);
+});
+
+test('M.U.L.E. Drop extracts Gas when deployed on top of a completed Refinery and Minerals otherwise', () => {
+  const world = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  world.teams[0].minerals = 400;
+  world.teams[0].gas = 0;
+  world.teams[0].energy = 100;
+
+  // Remove starter SCVs so only the M.U.L.E. harvests gas/minerals
+  for (const e of world.entities) {
+    if (e.team === 0 && e.isWorker) {
+      e.hp = 0;
+      e.isDead = true;
+    }
+  }
+  world.entities = world.entities.filter((e) => !e.isDead);
+
+  const cc0 = world.entities.find((e) => e.team === 0 && e.isMainBase);
+  const geyser = world.resources
+    .filter((r) => r.kind === 'gas')
+    .sort((a, b) => Math.hypot(a.x - cc0.x, a.y - cc0.y) - Math.hypot(b.x - cc0.x, b.y - cc0.y))[0];
+  assert.ok(geyser, 'Expected gas geyser near Terran HQ');
+
+  const refRes = world.buildStructureOnTile(0, 'refinery', geyser.tileX, geyser.tileY);
+  assert.equal(refRes.ok, true, refRes.reason);
+  completeAllBuildings(world);
+
+  // Deploy M.U.L.E. right on top of the completed Refinery
+  const dropGasRes = world.useCommandAbility(0, 'mule_drop', { x: refRes.building.x, y: refRes.building.y });
+  assert.equal(dropGasRes.ok, true, dropGasRes.reason);
+
+  const gasMule = world.entities.find((e) => e.team === 0 && e.isMule);
+  assert.ok(gasMule, 'Expected M.U.L.E. entity');
+  assert.equal(gasMule.targetResourceId, geyser.id, 'M.U.L.E. dropped on Refinery must target its gas geyser');
+
+  stepSeconds(world, 6.0, 0.1);
+  assert.ok(world.teams[0].gas > 0, `Expected M.U.L.E. to deposit Gas (got ${world.teams[0].gas})`);
+  assert.ok(world.teams[0].stats.gasHarvested > 0, 'Expected gasHarvested stat to increase');
+
+  // Deploying M.U.L.E. away from the Refinery still harvests Minerals
+  world.teams[0].commandCooldowns.mule_drop = 0;
+  world.teams[0].energy = 100;
+  const nearMin = world.resources
+    .filter((r) => r.kind === 'mineral')
+    .sort((a, b) => Math.hypot(a.x - cc0.x, a.y - cc0.y) - Math.hypot(b.x - cc0.x, b.y - cc0.y))[0];
+  const dropMinRes = world.useCommandAbility(0, 'mule_drop', { x: nearMin.x, y: nearMin.y });
+  assert.equal(dropMinRes.ok, true, dropMinRes.reason);
+
+  const minMule = world.entities.find((e) => e.team === 0 && e.isMule && e.id !== gasMule.id);
+  assert.ok(minMule, 'Expected second M.U.L.E. entity');
+  const assignedRes = world.getResourceById(minMule.targetResourceId);
+  assert.equal(assignedRes?.kind, 'mineral', 'M.U.L.E. dropped on minerals must target minerals');
+});
+
+test('Tutorial: destroying enemy HQ before patrol completes chapter and advances to next part', () => {
+  const cases = [
+    { partId: 'part3_battling', faction: 'vanguard', enemyFaction: 'swarm', stepId: 'win_skirmish', expectedNext: 'part4_factions' },
+    { partId: 'part4_factions', faction: 'swarm', enemyFaction: 'vanguard', stepId: 'swarm_skirmish', expectedNext: 'part5_lotus' },
+    { partId: 'part5_lotus', faction: 'lotus', enemyFaction: 'vanguard', stepId: 'lotus_skirmish', expectedNext: null },
+  ];
+
+  for (const tc of cases) {
+    const world = new GameWorld({
+      team0Faction: tc.faction,
+      team1Faction: tc.enemyFaction,
+      mapId: 'twin_bridges',
+      tutorialMode: true,
+    });
+    setupTutorialWorld(world, tc.partId);
+    const tut = new TutorialController(world, tc.faction, tc.partId);
+
+    // Advance straight to the patrol skirmish step (which spawns the enemy patrol)
+    while (tut.currentStep && tut.currentStep.id !== tc.stepId) {
+      tut.skipStep(world);
+    }
+    assert.equal(tut.currentStep?.id, tc.stepId, `Expected step ${tc.stepId} in ${tc.partId}`);
+
+    // Confirm patrol is alive and step is not done yet
+    const preCheck = tut.update(world);
+    assert.equal(preCheck.finished, false, `${tc.partId} should not be finished while enemy HQ and patrol live`);
+
+    // Destroy the enemy HQ while leaving the patrol alive
+    const enemyHq = world.entities.find((e) => e.team === 1 && e.isMainBase && !e.isDead);
+    assert.ok(enemyHq, `Expected enemy HQ in ${tc.partId}`);
+    enemyHq.hp = 0;
+    enemyHq.isDead = true;
+    world.update(0.1);
+    assert.equal(world.status, MATCH_STATUS.ENDED, 'Match should end when enemy HQ dies');
+    assert.equal(world.winnerTeam, 0, 'Team 0 should win when enemy HQ dies');
+
+    // TutorialController.update() must immediately complete the part and report nextPartId instead of freezing
+    const res = tut.update(world);
+    assert.equal(res.advanced, true, `${tc.partId}: expected advanced=true on early HQ kill`);
+    assert.equal(res.finished, true, `${tc.partId}: expected finished=true on early HQ kill`);
+    assert.equal(res.partCompleted, true, `${tc.partId}: expected partCompleted=true on early HQ kill`);
+    assert.equal(res.partId, tc.partId);
+    assert.equal(res.nextPartId, tc.expectedNext, `${tc.partId}: expected nextPartId=${tc.expectedNext}`);
+
+    // Subsequent frames while transitioning must not re-fire advanced=true
+    const nextTick = tut.update(world);
+    assert.equal(nextTick.advanced, false, `${tc.partId}: subsequent update should not re-trigger advance`);
+    assert.equal(nextTick.finished, true);
+  }
 });

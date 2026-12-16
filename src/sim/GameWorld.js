@@ -1168,10 +1168,30 @@ export class GameWorld {
     } else if (abilityId === 'mule_drop') {
       const mule = this._createMuleEntity(t, tx, ty, def.duration || 25);
       this.pathing._pushOutOfObstacles(this, mule);
-      const nearMineral = this._findNearestResource(mule.x, mule.y, 'mineral');
-      if (nearMineral) {
+      const targetRefinery = this.entities.find((b) => {
+        if (
+          b.kind !== ENTITY_KINDS.BUILDING ||
+          b.isDead ||
+          b.hp <= 0 ||
+          b.team !== t ||
+          !b.isConstructed ||
+          !b.isGasExtractor ||
+          !b.resourceId
+        ) {
+          return false;
+        }
+        const halfW = ((b.tileW || 2) * TILE_SIZE) * 0.5 + 14;
+        const halfH = ((b.tileH || 2) * TILE_SIZE) * 0.5 + 14;
+        return Math.abs(tx - b.x) <= halfW && Math.abs(ty - b.y) <= halfH;
+      });
+      const targetGeyser = targetRefinery ? this.getResourceById(targetRefinery.resourceId) : null;
+      const targetResource =
+        targetGeyser && targetGeyser.amount > 0
+          ? targetGeyser
+          : this._findNearestResource(mule.x, mule.y, 'mineral');
+      if (targetResource) {
         mule.order = ORDER_TYPES.HARVEST;
-        mule.targetResourceId = nearMineral.id;
+        mule.targetResourceId = targetResource.id;
         mule.harvestState = 'to_resource';
       }
       this.addEffect({

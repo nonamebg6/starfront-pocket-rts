@@ -160,6 +160,7 @@ class StarfrontApp {
       onTutorialClose: () => {
         if (!this.tutorial) return;
         this._clearTutorialAutoAdvance();
+        this.hud.uiState.tutorialSuppressPostMatch = false;
         this.sound.playUi('cancel');
         this.hud.updateTutorialBanner(this.tutorial.dismiss());
         this.renderer.resize();
@@ -380,6 +381,12 @@ class StarfrontApp {
       onCancelMode: () => {
         this.sound.playUi('cancel');
         this.hud.cancelTransientModes();
+      },
+      onPlacementDragChange: (active) => {
+        this.hud.setDeckDragCancelVisible(active);
+      },
+      onPlacementCancelHover: (over) => {
+        this.hud.setDeckDragCancelHover(over);
       },
       onShortcut: (action) => {
         if (action === 'tab_base') this.hud.openConstructMenu();
