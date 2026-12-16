@@ -75,6 +75,10 @@ export class GameWorld {
     this.time = 0;
     this.tickCount = 0;
     this.phase = MATCH_PHASE.REGULATION;
+    this._warnedOvertime30 = false;
+    this._warnedOvertime10 = false;
+    this._warnedTiebreaker60 = false;
+    this._warnedTiebreaker30 = false;
     this.status = MATCH_STATUS.PLAYING;
     this.winnerTeam = null;
     this.winReason = null;
@@ -1878,13 +1882,45 @@ export class GameWorld {
 
     if (this.phase !== prevPhase) {
       if (this.phase === MATCH_PHASE.OVERTIME) {
+        const otDurSec = Math.max(0, Math.round(MATCH_TIMING.OVERTIME_END_SEC - MATCH_TIMING.REGULATION_SEC));
+        const otM = Math.floor(otDurSec / 60);
+        const otS = String(otDurSec % 60).padStart(2, '0');
+        const otMsg = `2X OVERTIME|Double Resources • Tiebreaker in ${otM}:${otS}`;
         this.pushAudioForAll('overtime_start');
-        this.pushAlertForTeam(0, 'overtime', '2X OVERTIME! Sudden Death!');
-        this.pushAlertForTeam(1, 'overtime', '2X OVERTIME! Sudden Death!');
+        this.pushAlertForTeam(0, 'overtime', otMsg);
+        this.pushAlertForTeam(1, 'overtime', otMsg);
       } else if (this.phase === MATCH_PHASE.TIEBREAKER) {
         this.pushAudioForAll('tiebreaker_start');
-        this.pushAlertForTeam(0, 'tiebreaker', 'TIEBREAKER! Bases Taking Damage!');
-        this.pushAlertForTeam(1, 'tiebreaker', 'TIEBREAKER! Bases Taking Damage!');
+        this.pushAlertForTeam(0, 'tiebreaker', 'TIEBREAKER|Main Bases Losing HP!');
+        this.pushAlertForTeam(1, 'tiebreaker', 'TIEBREAKER|Main Bases Losing HP!');
+      }
+    }
+
+    if (!this.passiveEnemy && !this.tutorialMode) {
+      if (this.phase === MATCH_PHASE.REGULATION) {
+        const remToOvertime = MATCH_TIMING.REGULATION_SEC - this.time;
+        if (!this._warnedOvertime30 && remToOvertime <= 30 && remToOvertime > 10) {
+          this._warnedOvertime30 = true;
+          this.pushAlertForTeam(0, 'overtime_warn', '2X OVERTIME IN 30s|Double Mining & Energy Soon');
+          this.pushAlertForTeam(1, 'overtime_warn', '2X OVERTIME IN 30s|Double Mining & Energy Soon');
+        } else if (!this._warnedOvertime10 && remToOvertime <= 10 && remToOvertime > 0) {
+          this._warnedOvertime10 = true;
+          this._warnedOvertime30 = true;
+          this.pushAlertForTeam(0, 'overtime_warn', '2X OVERTIME IN 10s|Prepare for Sudden Death');
+          this.pushAlertForTeam(1, 'overtime_warn', '2X OVERTIME IN 10s|Prepare for Sudden Death');
+        }
+      } else if (this.phase === MATCH_PHASE.OVERTIME) {
+        const remToTiebreaker = MATCH_TIMING.OVERTIME_END_SEC - this.time;
+        if (!this._warnedTiebreaker60 && remToTiebreaker <= 60 && remToTiebreaker > 30) {
+          this._warnedTiebreaker60 = true;
+          this.pushAlertForTeam(0, 'tiebreaker_warn', 'TIEBREAKER IN 1:00|Destroy Enemy HQ Before Drain');
+          this.pushAlertForTeam(1, 'tiebreaker_warn', 'TIEBREAKER IN 1:00|Destroy Enemy HQ Before Drain');
+        } else if (!this._warnedTiebreaker30 && remToTiebreaker <= 30 && remToTiebreaker > 15) {
+          this._warnedTiebreaker30 = true;
+          this._warnedTiebreaker60 = true;
+          this.pushAlertForTeam(0, 'tiebreaker_warn', 'TIEBREAKER IN 30s|Base HP Drain Approaching');
+          this.pushAlertForTeam(1, 'tiebreaker_warn', 'TIEBREAKER IN 30s|Base HP Drain Approaching');
+        }
       }
     }
 

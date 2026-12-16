@@ -25,8 +25,14 @@ const HIGH_PRIORITY_KINDS = new Set([
 export class SoundEngine {
   constructor() {
     this._muted = false;
+    this._masterVolume = 0.8;
+    this._sfxVolume = 1.0;
+    this._uiVolume = 1.0;
     this._ctx = null;
     this._masterGain = null;
+    this._sfxGain = null;
+    this._uiGain = null;
+    this._outGain = null;
     this._noiseBuffer = null;
     this._voiceEndTimes = [];
     this._lastPlayedByKind = new Map();
@@ -51,11 +57,18 @@ export class SoundEngine {
     try {
       const ctx = new AudioCtx();
       const master = ctx.createGain();
-      master.gain.value = this._muted ? 0 : 0.42;
+      const sfxGain = ctx.createGain();
+      const uiGain = ctx.createGain();
+      sfxGain.connect(master);
+      uiGain.connect(master);
       master.connect(ctx.destination);
 
       this._ctx = ctx;
       this._masterGain = master;
+      this._sfxGain = sfxGain;
+      this._uiGain = uiGain;
+      this._outGain = sfxGain;
+      this._applyGains();
       this._noiseBuffer = this._createNoiseBuffer(ctx);
       return ctx;
     } catch {
@@ -92,22 +105,62 @@ export class SoundEngine {
     return true;
   }
 
+  _clampVol(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(1, n));
+  }
+
+  _applyGains() {
+    if (!this._ctx || !this._masterGain) return;
+    const masterVal = this._muted ? 0 : this._masterVolume * 0.525;
+    const setNodeGain = (node, val) => {
+      if (!node) return;
+      try {
+        node.gain.setValueAtTime(val, this._ctx.currentTime);
+      } catch {
+        node.gain.value = val;
+      }
+    };
+    setNodeGain(this._masterGain, masterVal);
+    setNodeGain(this._sfxGain, this._sfxVolume);
+    setNodeGain(this._uiGain, this._uiVolume);
+  }
+
   setMuted(muted) {
     this._muted = Boolean(muted);
-    if (this._masterGain && this._ctx) {
-      try {
-        this._masterGain.gain.setValueAtTime(
-          this._muted ? 0 : 0.42,
-          this._ctx.currentTime
-        );
-      } catch {
-        this._masterGain.gain.value = this._muted ? 0 : 0.42;
-      }
-    }
+    this._applyGains();
   }
 
   isMuted() {
     return this._muted;
+  }
+
+  setMasterVolume(vol) {
+    this._masterVolume = this._clampVol(vol);
+    this._applyGains();
+  }
+
+  getMasterVolume() {
+    return this._masterVolume;
+  }
+
+  setSfxVolume(vol) {
+    this._sfxVolume = this._clampVol(vol);
+    this._applyGains();
+  }
+
+  getSfxVolume() {
+    return this._sfxVolume;
+  }
+
+  setUiVolume(vol) {
+    this._uiVolume = this._clampVol(vol);
+    this._applyGains();
+  }
+
+  getUiVolume() {
+    return this._uiVolume;
   }
 
   /**
@@ -116,7 +169,7 @@ export class SoundEngine {
    */
   processEvents(audioEvents) {
     if (!Array.isArray(audioEvents) || audioEvents.length === 0) return;
-    if (this._muted) return;
+    if (this._muted || this._masterVolume <= 0 || this._sfxVolume <= 0) return;
 
     const ctx = this._ensureContext();
     if (!ctx || ctx.state === 'suspended') return;
@@ -126,7 +179,7 @@ export class SoundEngine {
       if (!ev) continue;
       const kind = this._resolveEventKind(ev);
       if (kind) {
-        this._trigger(kind);
+        this._trigger(kind, 'sfx');
       }
     }
   }
@@ -135,14 +188,14 @@ export class SoundEngine {
    * Plays an immediate UI / command feedback sound.
    */
   playUi(kind) {
-    if (this._muted) return;
+    if (this._muted || this._masterVolume <= 0 || this._uiVolume <= 0) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
       this.unlock();
       return;
     }
-    this._trigger(String(kind || 'click'));
+    this._trigger(String(kind || 'click'), 'ui');
   }
 
   _resolveEventKind(ev) {
@@ -183,9 +236,13 @@ export class SoundEngine {
     this._voiceEndTimes.push(now + durationSec);
   }
 
-  _trigger(rawKind) {
+  _trigger(rawKind, channel = 'sfx') {
     const ctx = this._ctx;
     if (!ctx || !this._masterGain) return;
+    this._outGain =
+      channel === 'ui'
+        ? this._uiGain || this._masterGain
+        : this._sfxGain || this._masterGain;
 
     const kind = String(rawKind).toLowerCase();
     const now = ctx.currentTime;
@@ -480,7 +537,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
     osc.connect(gain);
-    gain.connect(this._masterGain);
+    gain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + 0.13);
   }
@@ -498,7 +555,7 @@ export class SoundEngine {
     oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
 
     osc.connect(oscGain);
-    oscGain.connect(this._masterGain);
+    oscGain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + 0.25);
 
@@ -519,7 +576,7 @@ export class SoundEngine {
 
       noise.connect(filter);
       filter.connect(nGain);
-      nGain.connect(this._masterGain);
+      nGain.connect(this._outGain || this._masterGain);
       noise.start(now);
       noise.stop(now + 0.21);
     }
@@ -543,7 +600,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
     osc.connect(gain);
-    gain.connect(this._masterGain);
+    gain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + 0.15);
   }
@@ -565,7 +622,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
     osc.connect(gain);
-    gain.connect(this._masterGain);
+    gain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + 0.19);
   }
@@ -583,7 +640,7 @@ export class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
 
       osc.connect(gain);
-      gain.connect(this._masterGain);
+      gain.connect(this._outGain || this._masterGain);
       osc.start(t);
       osc.stop(t + 0.25);
     }
@@ -602,7 +659,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
 
     osc.connect(gain);
-    gain.connect(this._masterGain);
+    gain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + 0.31);
   }
@@ -630,7 +687,7 @@ export class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
 
       osc.connect(gain);
-      gain.connect(this._masterGain);
+      gain.connect(this._outGain || this._masterGain);
       osc.start(t);
       osc.stop(t + 0.27);
     }
@@ -655,7 +712,7 @@ export class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
       osc.connect(gain);
-      gain.connect(this._masterGain);
+      gain.connect(this._outGain || this._masterGain);
       osc.start(t);
       osc.stop(t + dur + 0.02);
     }
@@ -682,7 +739,7 @@ export class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
 
       osc.connect(gain);
-      gain.connect(this._masterGain);
+      gain.connect(this._outGain || this._masterGain);
       osc.start(start);
       osc.stop(start + n.dur + 0.02);
     }
@@ -700,7 +757,7 @@ export class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this._masterGain);
+    gain.connect(this._outGain || this._masterGain);
     osc.start(now);
     osc.stop(now + duration + 0.01);
   }
@@ -719,7 +776,7 @@ export class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
       osc.connect(gain);
-      gain.connect(this._masterGain);
+      gain.connect(this._outGain || this._masterGain);
       osc.start(t);
       osc.stop(t + dur + 0.01);
     }

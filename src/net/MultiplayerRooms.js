@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { GameWorld } from '../sim/GameWorld.js';
 import { FACTIONS } from '../data/factions.js';
-import { MAPS } from '../data/maps.js';
+import { MAPS, getRandomMapId, resolveMapId } from '../data/maps.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes O and I to prevent O/0 and I/1 confusion
 const TICK_MS = 50; // 20 Hz simulation loop
@@ -15,7 +15,7 @@ function normalizeFaction(factionId) {
 }
 
 function normalizeMap(mapId) {
-  return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? mapId : 'twin_bridges';
+  return resolveMapId(mapId);
 }
 
 function normalizeCode(code) {
@@ -246,6 +246,7 @@ export class MultiplayerRooms {
     }
 
     const faction = normalizeFaction(msg.faction);
+    const randomMap = msg.mapId === 'random';
     const mapId = normalizeMap(msg.mapId);
     let code;
     try {
@@ -262,6 +263,7 @@ export class MultiplayerRooms {
     const room = {
       code,
       mapId,
+      randomMap,
       clients: [client, null],
       world: null,
       interval: null,
@@ -342,7 +344,6 @@ export class MultiplayerRooms {
     this._removeFromQueue(client);
 
     const faction = normalizeFaction(msg.faction);
-    const mapId = normalizeMap(msg.mapId);
     client.faction = faction;
 
     // Pop first still-connected waiting opponent
@@ -366,12 +367,11 @@ export class MultiplayerRooms {
         return;
       }
       client.inQueue = true;
-      client.queuedMapId = mapId;
       this.quickMatchQueue.push(client);
       this._send(client, {
         type: 'quick_match_queued',
         faction,
-        mapId,
+        mapId: 'random',
       });
       return;
     }
@@ -385,7 +385,8 @@ export class MultiplayerRooms {
       return;
     }
 
-    const chosenMapId = opponent.queuedMapId || mapId;
+    // Quick Match always picks a random arena map
+    const chosenMapId = getRandomMapId();
     let code;
     try {
       code = generateRoomCode(this.rooms);
@@ -547,6 +548,9 @@ export class MultiplayerRooms {
     }
 
     if (room.rematchVotes.has(0) && room.rematchVotes.has(1)) {
+      if (room.isQuickMatch || room.randomMap) {
+        room.mapId = getRandomMapId();
+      }
       this._startMatch(room);
     }
   }

@@ -492,3 +492,61 @@ test('Security hardening: HTTP headers, URL length cap, CSWSH Origin check, WS m
   const rateMsg = await wsClient.waitForMessage((m) => m.type === 'error');
   assert.equal(rateMsg.code, 'RATE_LIMITED');
 });
+
+test('Multiplayer map rules: room creator chooses map (or random), Quick Match always assigns random map', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const cleanupSockets = [];
+
+  t.after(async () => {
+    for (const sock of cleanupSockets) {
+      try { sock.destroy(); } catch {}
+    }
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const validMaps = new Set(['twin_bridges', 'volcano_basin', 'astro_deck']);
+
+  // 1. Creator chooses an explicit map ('volcano_basin') -> joiner plays that exact map
+  const c0 = await connectRawWsClient(port, '/ws');
+  const c1 = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(c0.socket, c1.socket);
+
+  c0.sendJson({ type: 'create_room', faction: 'vanguard', mapId: 'volcano_basin' });
+  const createdExplicit = await c0.waitForMessage((m) => m.type === 'room_created');
+  assert.equal(createdExplicit.mapId, 'volcano_basin');
+
+  c1.sendJson({ type: 'join_room', code: createdExplicit.code, faction: 'lotus' });
+  const [s0, s1] = await Promise.all([
+    c0.waitForMessage((m) => m.type === 'match_start'),
+    c1.waitForMessage((m) => m.type === 'match_start'),
+  ]);
+  assert.equal(s0.mapId, 'volcano_basin');
+  assert.equal(s1.mapId, 'volcano_basin');
+
+  // 2. Creator picks 'random' -> resolves to a valid arena map
+  const r0 = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(r0.socket);
+  r0.sendJson({ type: 'create_room', faction: 'swarm', mapId: 'random' });
+  const createdRandom = await r0.waitForMessage((m) => m.type === 'room_created');
+  assert.ok(validMaps.has(createdRandom.mapId), `Expected valid shuffled map, got ${createdRandom.mapId}`);
+
+  // 3. Quick Match ignores client map choice and starts both players on a valid random arena
+  const q0 = await connectRawWsClient(port, '/ws');
+  const q1 = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(q0.socket, q1.socket);
+
+  q0.sendJson({ type: 'quick_match', faction: 'vanguard', mapId: 'twin_bridges' });
+  const queued = await q0.waitForMessage((m) => m.type === 'quick_match_queued');
+  assert.equal(queued.mapId, 'random');
+
+  q1.sendJson({ type: 'quick_match', faction: 'swarm', mapId: 'astro_deck' });
+  const [qm0, qm1] = await Promise.all([
+    q0.waitForMessage((m) => m.type === 'match_start'),
+    q1.waitForMessage((m) => m.type === 'match_start'),
+  ]);
+  assert.ok(validMaps.has(qm0.mapId), `Quick Match must pick a valid arena, got ${qm0.mapId}`);
+  assert.equal(qm0.mapId, qm1.mapId, 'Both Quick Match players must share the same rolled arena');
+});

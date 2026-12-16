@@ -1,7 +1,7 @@
 import { BALANCE } from '../balance.js';
 import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
 import { getBuildingDef, getFaction } from './data/factions.js';
-import { getMap } from './data/maps.js';
+import { getMap, resolveMapId } from './data/maps.js';
 import { GameWorld } from './sim/GameWorld.js';
 import { Pathing } from './sim/Pathing.js';
 import { AICommander } from './ai/AICommander.js';
@@ -105,7 +105,18 @@ class StarfrontApp {
       },
       onToggleMute: () => {
         this.sound.unlock();
-        this.sound.setMuted(!this.sound.isMuted());
+        const nextMuted = !this.sound.isMuted();
+        this.sound.setMuted(nextMuted);
+        this.hud.syncMutedSetting(nextMuted);
+        this.hud.setMuteUI(this.sound.isMuted());
+      },
+      onSettingsChange: (settings) => {
+        if (!settings) return;
+        this.sound.unlock();
+        this.sound.setMasterVolume((settings.masterVolume ?? 80) / 100);
+        this.sound.setSfxVolume((settings.sfxVolume ?? 100) / 100);
+        this.sound.setUiVolume((settings.uiVolume ?? 100) / 100);
+        this.sound.setMuted(Boolean(settings.muted));
         this.hud.setMuteUI(this.sound.isMuted());
       },
       onLaunchAi: (cfg) => this.startAiMatch(cfg),
@@ -400,6 +411,11 @@ class StarfrontApp {
     this._wireNetworkEvents();
     this._bindGlobalListeners();
     this._registerServiceWorker();
+    const initialSettings = this.hud.getSettings();
+    this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
+    this.sound.setSfxVolume((initialSettings.sfxVolume ?? 100) / 100);
+    this.sound.setUiVolume((initialSettings.uiVolume ?? 100) / 100);
+    this.sound.setMuted(Boolean(initialSettings.muted));
     this.hud.setMuteUI(this.sound.isMuted());
   }
 
@@ -453,10 +469,11 @@ class StarfrontApp {
   _wireNetworkEvents() {
     this.net.on('room_created', (msg) => {
       this.hud.clearMpError();
+      const mapName = getMap(msg.mapId)?.name || 'Arena';
       this.hud.setMpRoomState({
         visible: true,
         code: msg.code,
-        status: 'Room Ready! Share code & wait for opponent...',
+        status: `Room Ready (${mapName})! Share code & wait for opponent...`,
       });
     });
 
@@ -561,7 +578,7 @@ class StarfrontApp {
   async mpQuickMatch(cfg) {
     try {
       await this._ensureNetConnected();
-      this.net.quickMatch({ faction: cfg.playerFaction, mapId: cfg.mapId });
+      this.net.quickMatch({ faction: cfg.playerFaction, mapId: 'random' });
     } catch {
       this.hud.showMpError('Could not connect to multiplayer server.');
     }
@@ -622,10 +639,11 @@ class StarfrontApp {
     this.viewerTeam = 0;
     this.mpPathing = null;
 
+    const chosenMapId = isTutorial ? 'twin_bridges' : resolveMapId(cfg.mapId);
     this.world = new GameWorld({
       team0Faction: playerFaction,
       team1Faction: aiFaction,
-      mapId: cfg.mapId,
+      mapId: chosenMapId,
       passiveEnemy: isTesting,
       tutorialMode: isTutorial,
     });
@@ -653,7 +671,10 @@ class StarfrontApp {
       this.hud.updateTutorialBanner(this.tutorial.getState(this.hud.uiState));
       this.hud.showToast(`${tutPart.title} — Follow the gold beacon!`, 2500);
     } else if (isTesting) {
-      this.hud.showToast('Testing Mode — Enemy will not attack!', 2600);
+      const mapLabel = cfg.mapId === 'random' ? ` (${getMap(chosenMapId)?.name || chosenMapId})` : '';
+      this.hud.showToast(`Testing Mode${mapLabel} — Enemy will not attack!`, 2600);
+    } else if (cfg.mapId === 'random') {
+      this.hud.showToast(`Random Arena: ${getMap(chosenMapId)?.name || chosenMapId}!`, 2200);
     }
     this.renderer.resize();
     this.input.attach();

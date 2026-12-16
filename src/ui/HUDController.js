@@ -34,6 +34,98 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+export const BUILDING_SHORT_DESC = Object.freeze({
+  // Terran Vanguard (4 words max each)
+  cc: 'Main base, trains SCVs',
+  depot: 'Adds capacity, ally gate',
+  refinery: 'Extracts green Gas',
+  barracks: 'Trains infantry troops',
+  techlab: 'Researches army upgrades',
+  factory: 'Builds Siege Tanks',
+  starport: 'Builds air fleet',
+  turret: 'Automated defense turret',
+  // Kryll Swarm
+  hatchery: 'Hive core, spreads Creep',
+  biopod: 'Capacity and Creep aura',
+  extractor: 'Extracts green Gas',
+  pool: 'Hatches twin Buglings',
+  evo: 'Researches Swarm mutations',
+  warren: 'Breeds armored Roaches',
+  hydraden: 'Breeds ranged Hydralisks',
+  spire: 'Breeds Mutalisks and Ultralisks',
+  spore: 'Defensive spore turret',
+  // Lotus Covenant
+  monastery: 'Main base, Warp field',
+  shrine: 'Capacity and Warp field',
+  chiwell: 'Extracts green Gas',
+  sanctum: 'Trains Acolytes and Channelers',
+  meditation: 'Researches Chi upgrades',
+  astralhall: 'Trains AoE Lotus Sages',
+  pagoda: 'Trains Sky Monks, Avatars',
+  obelisk: 'Defensive Chi turret',
+});
+
+export function getCompactBuildingInfo(factionId, typeId) {
+  const def = getBuildingDef(factionId, typeId);
+  if (!def) return null;
+  const desc = BUILDING_SHORT_DESC[typeId] || String(def.role || '').split(/\s+/).slice(0, 4).join(' ');
+  const stats = [`HP ${def.hp}`];
+  if (def.maxShield > 0) stats.push(`SHD ${def.maxShield}`);
+  if (def.armor > 0) stats.push(`Armor ${def.armor}`);
+  if (def.supplyProvided > 0) stats.push(`+${def.supplyProvided} Cap`);
+  if (def.attack?.damage > 0) stats.push(`DMG ${def.attack.damage}`);
+  const cost = def.gasCost > 0 ? `${def.mineralCost}M / ${def.gasCost}G` : `${def.mineralCost}M`;
+  stats.push(cost);
+  return {
+    title: `${renderIcon(def.icon, 'ico-sm')}<span>${escapeHtml(def.name)}</span>`,
+    desc,
+    statsLine: stats.join(' · '),
+    bodyHtml: `<div class="hud-info-desc">${escapeHtml(desc)}</div><div class="hud-info-stats">${escapeHtml(stats.join(' · '))}</div>`,
+  };
+}
+
+export function getCompactUnitInfo(factionId, typeId) {
+  const uDef = getUnitDef(factionId, typeId);
+  if (!uDef) return null;
+  const line1 = [`HP ${uDef.hp}`];
+  if (uDef.maxShield > 0) line1.push(`SHD ${uDef.maxShield}`);
+  if (uDef.armor > 0) line1.push(`Armor ${uDef.armor}`);
+  line1.push(`Cap ${uDef.supplyCost ?? 1}`);
+  if (uDef.spawnCount > 1) line1.push(`×${uDef.spawnCount}`);
+
+  const line2 = [];
+  if (uDef.isWorker) {
+    line2.push('Mines Crystals & Gas');
+  } else if (uDef.heal?.rate > 0) {
+    line2.push(`Heal ${uDef.heal.rate}/s`);
+    line2.push(`Range ${uDef.heal.range}`);
+  } else if (uDef.attack?.damage > 0) {
+    line2.push(`DMG ${uDef.attack.damage}`);
+    line2.push(`Range ${uDef.attack.range}`);
+    if (uDef.attack.canTargetGround && uDef.attack.canTargetAir) line2.push('Ground & Air');
+    else if (uDef.attack.canTargetAir) line2.push('Air Only');
+    else line2.push('Ground');
+  }
+  if (uDef.ability?.name) line2.push(uDef.ability.name);
+
+  return {
+    title: `${renderIcon(uDef.icon, 'ico-sm')}<span>${escapeHtml(uDef.name)}</span>`,
+    statsLine: line1.join(' · '),
+    detailLine: line2.join(' · '),
+    bodyHtml: `<div class="hud-info-desc">${escapeHtml(line1.join(' · '))}</div>${line2.length ? `<div class="hud-info-stats">${escapeHtml(line2.join(' · '))}</div>` : ''}`,
+  };
+}
+
+export function getCompactUpgradeInfo(factionId, upgId) {
+  const upg = getUpgradeDef(factionId, upgId);
+  if (!upg) return null;
+  const cost = upg.gasCost > 0 ? `${upg.mineralCost}M / ${upg.gasCost}G` : `${upg.mineralCost}M`;
+  return {
+    title: `${renderIcon(upg.icon, 'ico-sm')}<span>${escapeHtml(upg.name)}</span>`,
+    bodyHtml: `<div class="hud-info-desc">${escapeHtml(upg.description || '')}</div><div class="hud-info-stats">${escapeHtml(cost)}</div>`,
+  };
+}
+
 export function getConstructOrderForFaction(faction) {
   if (!faction || !faction.buildings) return [];
   const preferredByFaction = {
@@ -249,13 +341,17 @@ export class HUDController {
     this._latestSnapshot = null;
     this._lastToastTime = 0;
     this._toastTimer = null;
+    this._centerBannerTimer = null;
+    this._lastCountdownSec = null;
     this._lastShownAlertKey = null;
     this._endShown = false;
     this._mpWaiting = false;
     this._userDeselectedArmy = false;
     this._activeHudInfoKey = null;
     this._hudInfoTimer = null;
+    this._cancelActiveHold = null;
     this._completedTutParts = this._loadCompletedTutParts();
+    this._settings = this._loadSettings();
     this._cardDrag = null;
     this._suppressCardClickUntil = 0;
     this._guideTab = 'howto';
@@ -313,6 +409,8 @@ export class HUDController {
       testModeNote: id('test-mode-note'),
       tutorialModeNote: id('tutorial-mode-note'),
       tutorialPartList: id('tutorial-part-list'),
+      arenaPanel: id('arena-panel'),
+      arenaMpNote: id('arena-mp-note'),
       arenaCards: id('arena-cards'),
       btnOpenGuide: id('btn-open-guide'),
       btnLaunchBattle: id('btn-launch-battle'),
@@ -327,6 +425,8 @@ export class HUDController {
       btnPower0: id('btn-power-0'),
       btnPower1: id('btn-power-1'),
       hudClock: id('hud-clock'),
+      hudClockPhase: id('hud-clock')?.querySelector('.clock-phase') || null,
+      hudClockTime: id('hud-clock')?.querySelector('.clock-time') || null,
       btnHudMute: id('btn-hud-mute'),
       btnHudPause: id('btn-hud-pause'),
       hudInfoPopover: id('hud-info-popover'),
@@ -357,7 +457,12 @@ export class HUDController {
       deckDragCancelWrap: id('deck-drag-cancel-wrap'),
       deckDragCancel: id('deck-drag-cancel'),
       deckDragCancelSub: id('deck-drag-cancel-sub'),
-      arenaAlertToast: id('arena-alert-toast'),
+      arenaWrap: id('arena-wrap'),
+      arenaPhaseBanner: id('arena-phase-banner'),
+      arenaPhaseTitle: id('arena-phase-title'),
+      arenaPhaseSub: id('arena-phase-sub'),
+      arenaCountdown: id('arena-countdown'),
+      arenaCountdownNum: id('arena-countdown-num'),
 
       // Bottom command deck
       tabBase: id('tab-base'),
@@ -381,7 +486,6 @@ export class HUDController {
       btnCloseGuide: id('btn-close-guide'),
       inmatchPauseBar: id('inmatch-pause-bar'),
       btnPauseResume: id('btn-pause-resume'),
-      btnPauseMute: id('btn-pause-mute'),
       btnPauseQuit: id('btn-pause-quit'),
       guideBody: id('guide-body'),
 
@@ -435,7 +539,6 @@ export class HUDController {
     // Sound buttons
     el.btnLobbySound?.addEventListener('click', () => this.callbacks.onToggleMute?.());
     el.btnHudMute?.addEventListener('click', () => this.callbacks.onToggleMute?.());
-    el.btnPauseMute?.addEventListener('click', () => this.callbacks.onToggleMute?.());
 
     // Faction cards
     el.playerFactionCards?.querySelectorAll('[data-faction]').forEach((btn) => {
@@ -545,11 +648,14 @@ export class HUDController {
       this.openGuideModal(false);
     });
 
-    // In-match Top HUD
+    // In-match Top HUD (Hold 1s to peek info, release to close)
     el.topHud?.querySelectorAll('[data-hud-info]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      this._bindHoldInfo(btn, () => {
+        const key = btn.dataset.hudInfo;
+        const info = this._getHudInfoContent(key);
+        if (!info) return;
         this.callbacks.onUiSound?.('click');
-        this.toggleHudInfo(btn.dataset.hudInfo);
+        this.showHudInfo(key, info.title, info.body, 0, info.bodyHtml || null);
       });
     });
     el.btnHudInfoClose?.addEventListener('click', () => this.hideHudInfo());
@@ -558,8 +664,28 @@ export class HUDController {
       () => this.hideHudInfo(),
       { passive: true }
     );
-    el.btnPower0?.addEventListener('click', () => this._onCommanderPowerClick(0));
-    el.btnPower1?.addEventListener('click', () => this._onCommanderPowerClick(1));
+    [el.btnPower0, el.btnPower1].forEach((btn, idx) => {
+      if (!btn) return;
+      this._bindHoldInfo(btn, () => {
+        const snap = this._latestSnapshot;
+        const faction = getFaction(snap?.factionId || this.lobbyConfig.playerFaction);
+        const ab = faction ? Object.values(faction.commandAbilities || {})[idx] : null;
+        if (!ab) return;
+        this.callbacks.onUiSound?.('click');
+        this.showHudInfo(
+          `power_${idx}`,
+          `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)}</span>`,
+          '',
+          0,
+          `<div class="hud-info-desc">${escapeHtml(ab.description || '')}</div><div class="hud-info-stats">Cost ${ab.energyCost} Energy · CD ${ab.cooldown}s</div>`
+        );
+      });
+      btn.addEventListener('click', () => {
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (nowMs < this._suppressCardClickUntil) return;
+        this._onCommanderPowerClick(idx);
+      });
+    });
     el.btnHudPause?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
       this.openGuideModal(true);
@@ -657,6 +783,7 @@ export class HUDController {
           return;
         }
         d.dragging = true;
+        this._cancelActiveHold?.();
         d.card.classList.add('dragging');
         this.callbacks.onUiSound?.('click');
         this.armPlacement(d.typeId);
@@ -844,6 +971,8 @@ export class HUDController {
     el.aiDiffRow?.classList.toggle('hidden', isTest || isTut);
     el.testModeNote?.classList.toggle('hidden', !isTest);
     el.tutorialModeNote?.classList.toggle('hidden', !isTut);
+    el.arenaPanel?.classList.toggle('hidden', isTut);
+    el.arenaMpNote?.classList.toggle('hidden', !isMp);
 
     this._syncTutorialPartCards();
 
@@ -902,6 +1031,105 @@ export class HUDController {
     }
   }
 
+  _loadSettings() {
+    const defaults = {
+      muted: false,
+      masterVolume: 80,
+      sfxVolume: 100,
+      uiVolume: 100,
+      timePopups: true,
+    };
+    try {
+      const raw = window.localStorage?.getItem('starfront_settings_v1');
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return defaults;
+      const clampPct = (v, fb) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fb;
+      };
+      return {
+        muted: Boolean(parsed.muted),
+        masterVolume: clampPct(parsed.masterVolume, defaults.masterVolume),
+        sfxVolume: clampPct(parsed.sfxVolume, defaults.sfxVolume),
+        uiVolume: clampPct(parsed.uiVolume, defaults.uiVolume),
+        timePopups: parsed.timePopups !== false,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _saveSettings() {
+    try {
+      window.localStorage?.setItem('starfront_settings_v1', JSON.stringify(this._settings));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  getSettings() {
+    return { ...this._settings };
+  }
+
+  syncMutedSetting(muted) {
+    this._settings.muted = Boolean(muted);
+    this._saveSettings();
+    if (
+      this._guideTab === 'settings' &&
+      !this._el.guideModal?.classList.contains('hidden')
+    ) {
+      this._syncSettingsPanelDom();
+    }
+  }
+
+  _updateSetting(patch, notify = true) {
+    Object.assign(this._settings, patch);
+    this._saveSettings();
+    if (!this._settings.timePopups) {
+      this.hideCenterReminders();
+    }
+    if (notify) {
+      this.callbacks.onSettingsChange?.(this.getSettings());
+    }
+    this._syncSettingsPanelDom();
+  }
+
+  _syncSettingsPanelDom() {
+    const body = this._el.guideBody;
+    if (!body || this._guideTab !== 'settings') return;
+    const s = this._settings;
+    const muteBtn = body.querySelector('#set-mute-toggle');
+    if (muteBtn) {
+      const soundOn = !s.muted;
+      muteBtn.classList.toggle('is-on', soundOn);
+      muteBtn.textContent = soundOn ? 'ON' : 'OFF';
+      muteBtn.setAttribute('aria-pressed', String(soundOn));
+    }
+    const audioIco = body.querySelector('#set-audio-ico');
+    if (audioIco) {
+      audioIco.innerHTML = renderIcon(s.muted ? 'sound_off' : 'sound_on', 'ico-sm');
+    }
+    const popBtn = body.querySelector('#set-time-popups-toggle');
+    if (popBtn) {
+      popBtn.classList.toggle('is-on', s.timePopups);
+      popBtn.textContent = s.timePopups ? 'ON' : 'OFF';
+      popBtn.setAttribute('aria-pressed', String(s.timePopups));
+    }
+    const syncSlider = (id, valId, val, disabled) => {
+      const sl = body.querySelector(id);
+      const vl = body.querySelector(valId);
+      if (sl) {
+        if (Number(sl.value) !== val) sl.value = String(val);
+        sl.disabled = disabled;
+      }
+      if (vl) vl.textContent = `${val}%`;
+    };
+    syncSlider('#set-master-vol', '#set-master-val', s.masterVolume, s.muted);
+    syncSlider('#set-sfx-vol', '#set-sfx-val', s.sfxVolume, s.muted);
+    syncSlider('#set-ui-vol', '#set-ui-val', s.uiVolume, s.muted);
+  }
+
   markTutorialPartDone(partId) {
     if (!partId) return;
     this._completedTutParts.add(partId);
@@ -927,7 +1155,8 @@ export class HUDController {
     const el = this._el;
     if (!tutState || !tutState.active || tutState.dismissed) {
       el.tutorialBanner?.classList.add('hidden');
-      el.tutorialBanner?.classList.remove('completed');
+      el.tutorialBanner?.classList.remove('completed', 'pos-top', 'pos-bottom');
+      el.arenaWrap?.classList.remove('tut-banner-top', 'tut-banner-bottom');
       this.uiState.tutorialBeacon = null;
       this._lastTutUiTarget = null;
       this._updateTutorialPointer(null);
@@ -937,7 +1166,12 @@ export class HUDController {
 
     el.tutorialBanner?.classList.remove('hidden');
     const isCompleted = Boolean(tutState.finished);
+    const pos = tutState.bannerPos === 'bottom' ? 'bottom' : 'top';
     el.tutorialBanner?.classList.toggle('completed', isCompleted);
+    el.tutorialBanner?.classList.toggle('pos-top', pos === 'top');
+    el.tutorialBanner?.classList.toggle('pos-bottom', pos === 'bottom');
+    el.arenaWrap?.classList.toggle('tut-banner-top', pos === 'top');
+    el.arenaWrap?.classList.toggle('tut-banner-bottom', pos === 'bottom');
 
     if (el.tutorialStepBadge) {
       const badgeTxt = isCompleted
@@ -1105,15 +1339,13 @@ export class HUDController {
     const iconHtml = renderIcon(muted ? 'sound_off' : 'sound_on');
     if (this._el.btnLobbySound) this._el.btnLobbySound.innerHTML = iconHtml;
     if (this._el.btnHudMute) this._el.btnHudMute.innerHTML = iconHtml;
-    if (this._el.btnPauseMute) {
-      this._el.btnPauseMute.innerHTML = `${renderIcon(muted ? 'sound_off' : 'sound_on', 'ico-sm')}<span>Sound</span>`;
-    }
   }
 
   showLobbyScreen() {
     this.uiState.screen = 'lobby';
     this._endShown = false;
     this.hideHudInfo();
+    this.hideCenterReminders();
     this.updateTutorialBanner(null);
     this.cancelTransientModes();
     this.hidePostMatch();
@@ -1127,6 +1359,7 @@ export class HUDController {
     this._endShown = false;
     this._latestSnapshot = null;
     this._lastShownAlertKey = null;
+    this.hideCenterReminders();
     this._lastBaseSig = '';
     this._constructLayoutSig = '';
     this._constructCardRefs.clear();
@@ -1383,7 +1616,7 @@ export class HUDController {
       case 'clock':
         return {
           title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock &amp; Win Conditions</span>`,
-          body: 'Win instantly by destroying ALL enemy Main Bases! At 3:30 -> 2X Overtime (double mining & energy, Sudden Death). At 4:30 -> Tiebreaker drains base HP until the stronger base wins.',
+          body: 'Win instantly by destroying ALL enemy Main Bases! At 3:30 -> 2X Overtime (double mining & energy, Sudden Death) with a live countdown to Tiebreaker. At 6:00 -> Tiebreaker drains base HP until the stronger base wins.',
         };
       default:
         return null;
@@ -1399,6 +1632,107 @@ export class HUDController {
     el.btnPower1?.classList.toggle('hud-info-active', this._activeHudInfoKey === 'power_1');
   }
 
+  _bindHoldInfo(targetEl, onHoldFire) {
+    if (!targetEl) return;
+    const HOLD_MS = 1000;
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+    let activePointerId = null;
+    let holdOpened = false;
+
+    const detachWindowListeners = () => {
+      window.removeEventListener('pointerup', onWindowRelease, true);
+      window.removeEventListener('pointercancel', onWindowRelease, true);
+    };
+
+    const clear = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (holdOpened) {
+        holdOpened = false;
+        this.hideHudInfo();
+      }
+      activePointerId = null;
+      targetEl.classList.remove('hold-charging');
+      detachWindowListeners();
+      if (this._cancelActiveHold === clear) {
+        this._cancelActiveHold = null;
+      }
+    };
+
+    const onWindowRelease = (e) => {
+      if (activePointerId == null) return;
+      if (e && e.pointerId != null && e.pointerId !== activePointerId) return;
+      const wasOpened = holdOpened;
+      clear();
+      if (wasOpened) {
+        // Suppress trailing click at release time so holding never builds/trains/casts/selects
+        this._suppressCardClickUntil =
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 450;
+      }
+    };
+
+    targetEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      this._cancelActiveHold?.();
+      clear();
+      activePointerId = e.pointerId ?? 1;
+      startX = e.clientX;
+      startY = e.clientY;
+      holdOpened = false;
+      this._cancelActiveHold = clear;
+      targetEl.classList.add('hold-charging');
+      window.addEventListener('pointerup', onWindowRelease, true);
+      window.addEventListener('pointercancel', onWindowRelease, true);
+      timer = setTimeout(() => {
+        timer = null;
+        holdOpened = true;
+        targetEl.classList.remove('hold-charging');
+        // Cancel any pending card drag so releasing or drifting after hold never builds/drops
+        if (this._cardDrag && this._cardDrag.card === targetEl && !this._cardDrag.dragging) {
+          this._cardDrag = null;
+        }
+        this._suppressCardClickUntil =
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 450;
+        onHoldFire();
+      }, HOLD_MS);
+    });
+
+    targetEl.addEventListener(
+      'pointermove',
+      (e) => {
+        if (activePointerId == null || (e.pointerId ?? 1) !== activePointerId) return;
+        if (!holdOpened && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+          clear();
+        }
+      },
+      { passive: true }
+    );
+    targetEl.addEventListener(
+      'pointerleave',
+      () => {
+        if (!holdOpened) clear();
+      },
+      { passive: true }
+    );
+    // Block native click in capture phase if a hold opened or just released
+    targetEl.addEventListener(
+      'click',
+      (e) => {
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (holdOpened || nowMs < this._suppressCardClickUntil) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      },
+      true
+    );
+    targetEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
   toggleHudInfo(key) {
     if (!key) return;
     if (this._activeHudInfoKey === key && !this._el.hudInfoPopover?.classList.contains('hidden')) {
@@ -1407,18 +1741,25 @@ export class HUDController {
     }
     const info = this._getHudInfoContent(key);
     if (info) {
-      this.showHudInfo(key, info.title, info.body);
+      this.showHudInfo(key, info.title, info.body, 6000, info.bodyHtml || null);
     }
   }
 
-  showHudInfo(key, titleHtml, body, durationMs = 6000) {
+  showHudInfo(key, titleHtml, body, durationMs = 6000, bodyHtml = null) {
     const el = this._el;
     if (!el.hudInfoPopover) return;
     this._activeHudInfoKey = key;
     this.callbacks.onHudInfoOpened?.(key);
     if (el.hudInfoTitle) el.hudInfoTitle.innerHTML = titleHtml;
-    if (el.hudInfoBody) el.hudInfoBody.textContent = body;
+    if (el.hudInfoBody) {
+      if (bodyHtml != null) {
+        el.hudInfoBody.innerHTML = bodyHtml;
+      } else {
+        el.hudInfoBody.textContent = body;
+      }
+    }
     el.hudInfoPopover.classList.remove('hidden');
+    el.arenaWrap?.classList.add('hud-info-open');
     this._syncHudInfoHighlight();
 
     if (this._hudInfoTimer) clearTimeout(this._hudInfoTimer);
@@ -1434,6 +1775,7 @@ export class HUDController {
     }
     this._activeHudInfoKey = null;
     this._el.hudInfoPopover?.classList.add('hidden');
+    this._el.arenaWrap?.classList.remove('hud-info-open');
     this._syncHudInfoHighlight();
   }
 
@@ -1519,26 +1861,83 @@ export class HUDController {
     }
   }
 
-  showToast(msg, durationMs = 2000) {
-    const toast = this._el.arenaAlertToast;
-    if (!toast) return;
-    toast.textContent = msg;
-    toast.classList.remove('hidden');
-    if (this._toastTimer) clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => {
-      toast.classList.add('hidden');
+  showToast(_msg, _durationMs = 2000) {
+    // Removed red floating alert toasts across the game to eliminate battlefield clutter
+  }
+
+  showToastHtml(_html, _durationMs = 2000) {
+    // Removed red floating alert toasts across the game to eliminate battlefield clutter
+  }
+
+  hideCenterReminders() {
+    if (this._centerBannerTimer) {
+      clearTimeout(this._centerBannerTimer);
+      this._centerBannerTimer = null;
+    }
+    this._lastCountdownSec = null;
+    this._el.arenaPhaseBanner?.classList.add('hidden');
+    this._el.arenaCountdown?.classList.add('hidden');
+  }
+
+  showCenterBanner(title, subtitle = '', tone = 'overtime', durationMs = 2600) {
+    const banner = this._el.arenaPhaseBanner;
+    if (!banner) return;
+    if (this._el.arenaPhaseTitle) this._el.arenaPhaseTitle.textContent = title || '';
+    if (this._el.arenaPhaseSub) this._el.arenaPhaseSub.textContent = subtitle || '';
+    banner.classList.remove(
+      'hidden',
+      'tone-overtime-warn',
+      'tone-overtime',
+      'tone-tiebreaker-warn',
+      'tone-tiebreaker'
+    );
+    banner.classList.add(`tone-${tone}`);
+    // Retrigger pop animation smoothly
+    banner.style.animation = 'none';
+    void banner.offsetWidth;
+    banner.style.animation = '';
+
+    if (this._centerBannerTimer) clearTimeout(this._centerBannerTimer);
+    this._centerBannerTimer = setTimeout(() => {
+      banner.classList.add('hidden');
+      this._centerBannerTimer = null;
     }, durationMs);
   }
 
-  showToastHtml(html, durationMs = 2000) {
-    const toast = this._el.arenaAlertToast;
-    if (!toast) return;
-    toast.innerHTML = html;
-    toast.classList.remove('hidden');
-    if (this._toastTimer) clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => {
-      toast.classList.add('hidden');
-    }, durationMs);
+  _updateCenterCountdown(snapshot) {
+    const box = this._el.arenaCountdown;
+    const numEl = this._el.arenaCountdownNum;
+    if (!box || !numEl) return;
+
+    const isPlaying = snapshot.status === MATCH_STATUS.PLAYING;
+    const t = snapshot.time || 0;
+    const phase = snapshot.phase || MATCH_PHASE.REGULATION;
+    const remToTiebreaker = MATCH_TIMING.OVERTIME_END_SEC - t;
+
+    if (
+      this._settings.timePopups &&
+      isPlaying &&
+      phase === MATCH_PHASE.OVERTIME &&
+      remToTiebreaker > 0 &&
+      remToTiebreaker <= 15
+    ) {
+      const sec = Math.max(1, Math.min(15, Math.ceil(remToTiebreaker)));
+      // Keep center banner hidden so it never overlaps the 15-second countdown
+      this._el.arenaPhaseBanner?.classList.add('hidden');
+      box.classList.remove('hidden');
+      box.classList.toggle('urgent', sec <= 5);
+      if (this._lastCountdownSec !== sec) {
+        this._lastCountdownSec = sec;
+        numEl.textContent = String(sec);
+        numEl.classList.remove('tick-pop');
+        void numEl.offsetWidth;
+        numEl.classList.add('tick-pop');
+      }
+    } else if (this._lastCountdownSec !== null || !box.classList.contains('hidden')) {
+      this._lastCountdownSec = null;
+      box.classList.add('hidden');
+      box.classList.remove('urgent');
+    }
   }
 
   // ==================== MAIN SNAPSHOT RENDER UPDATE ====================
@@ -1547,13 +1946,28 @@ export class HUDController {
     this._latestSnapshot = snapshot;
 
     this._updateTopHud(snapshot);
+    this._updateCenterCountdown(snapshot);
 
     if (snapshot.alerts?.length) {
       const latest = snapshot.alerts[snapshot.alerts.length - 1];
       const key = `${latest.time?.toFixed(2)}_${latest.message}`;
       if (key !== this._lastShownAlertKey) {
         this._lastShownAlertKey = key;
-        this.showToast(latest.message, 2300);
+        const kind = latest.kind || '';
+        if (
+          kind === 'overtime_warn' ||
+          kind === 'overtime' ||
+          kind === 'tiebreaker_warn' ||
+          kind === 'tiebreaker'
+        ) {
+          if (this._settings.timePopups) {
+            const [title, subtitle = ''] = String(latest.message || '').split('|');
+            const tone = kind.replace('_', '-');
+            this.showCenterBanner(title, subtitle, tone, kind === 'overtime' || kind === 'tiebreaker' ? 2800 : 2400);
+          }
+        } else {
+          this.showToast(latest.message, 2300);
+        }
       }
     }
 
@@ -1611,15 +2025,49 @@ export class HUDController {
     const t = snapshot.time || 0;
     const clock = el.hudClock;
     if (clock) {
-      clock.classList.remove('overtime', 'tiebreaker');
-      if (snapshot.phase === MATCH_PHASE.TIEBREAKER || t >= MATCH_TIMING.OVERTIME_END_SEC) {
-        clock.textContent = 'TIEBREAKER!';
-        clock.classList.add('tiebreaker');
-      } else if (snapshot.phase === MATCH_PHASE.OVERTIME || t >= MATCH_TIMING.REGULATION_SEC) {
-        clock.textContent = '2X OVERTIME!';
-        clock.classList.add('overtime');
+      const phase =
+        snapshot.phase ||
+        (t >= MATCH_TIMING.OVERTIME_END_SEC
+          ? MATCH_PHASE.TIEBREAKER
+          : t >= MATCH_TIMING.REGULATION_SEC
+            ? MATCH_PHASE.OVERTIME
+            : MATCH_PHASE.REGULATION);
+
+      let phaseLabel = '';
+      let timeLabel = '';
+      let isOvertime = false;
+      let isTiebreaker = false;
+      let isTiebreakerSoon = false;
+
+      if (phase === MATCH_PHASE.TIEBREAKER) {
+        phaseLabel = 'TIEBREAK';
+        timeLabel = formatClock(MATCH_TIMING.TIEBREAKER_MAX_SEC - t);
+        isTiebreaker = true;
+      } else if (phase === MATCH_PHASE.OVERTIME) {
+        const remOt = MATCH_TIMING.OVERTIME_END_SEC - t;
+        phaseLabel = '2X OT';
+        timeLabel = formatClock(remOt);
+        isOvertime = true;
+        isTiebreakerSoon = remOt <= 15;
       } else {
-        clock.textContent = formatClock(MATCH_TIMING.REGULATION_SEC - t);
+        phaseLabel = '';
+        timeLabel = formatClock(MATCH_TIMING.REGULATION_SEC - t);
+      }
+
+      clock.classList.toggle('overtime', isOvertime);
+      clock.classList.toggle('tiebreaker', isTiebreaker);
+      clock.classList.toggle('tiebreaker-soon', isTiebreakerSoon);
+
+      if (el.hudClockPhase && el.hudClockTime) {
+        if (el.hudClockPhase.textContent !== phaseLabel) {
+          el.hudClockPhase.textContent = phaseLabel;
+        }
+        if (el.hudClockTime.textContent !== timeLabel) {
+          el.hudClockTime.textContent = timeLabel;
+        }
+      } else {
+        const fallback = phaseLabel ? `${phaseLabel} ${timeLabel}` : timeLabel;
+        if (clock.textContent !== fallback) clock.textContent = fallback;
       }
     }
 
@@ -1669,20 +2117,9 @@ export class HUDController {
     const ts = snap.teamState || {};
     const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
     const energy = Math.floor(ts.energy ?? 0);
-    const key = `power_${idx}`;
-    const powerTitle = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)}</span><span class="cost-item">${renderIcon('energy', 'ico-sm')}<span>${ab.energyCost}</span></span>`;
 
     if (cd > 0 || energy < ab.energyCost) {
-      if (this._activeHudInfoKey === key && !this._el.hudInfoPopover?.classList.contains('hidden')) {
-        this.hideHudInfo();
-        return;
-      }
-      const statusNote =
-        cd > 0
-          ? `On cooldown (${cd}s left).`
-          : `Need ${Math.max(1, ab.energyCost - energy)} more Energy.`;
-      this.callbacks.onUiSound?.('click');
-      this.showHudInfo(key, powerTitle, `${statusNote} ${ab.description}`);
+      this.callbacks.onUiSound?.('error');
       return;
     }
 
@@ -1702,7 +2139,6 @@ export class HUDController {
     ) {
       this.callbacks.onUiSound?.('cancel');
       this.uiState.targetingAbility = null;
-      this.hideHudInfo();
       this._updateOverlayBars();
       return;
     }
@@ -1718,7 +2154,6 @@ export class HUDController {
       x: null,
       y: null,
     };
-    this.showHudInfo(key, powerTitle, `${ab.description} Tap the map to cast!`);
     this._updateOverlayBars();
   }
 
@@ -1821,7 +2256,7 @@ export class HUDController {
         card.className = 'build-card';
         card.dataset.cat = def.category || 'base';
         card.dataset.buildType = typeId;
-        card.title = `${def.name} — ${def.role || ''} (Tap or Drag onto map)`;
+        card.title = `${def.name} (Hold 1s for info)`;
 
         card.innerHTML = `
           <div class="bc-top">
@@ -1829,13 +2264,19 @@ export class HUDController {
             <span class="bc-size">${def.tileW}x${def.tileH}</span>
           </div>
           <div class="bc-name">${escapeHtml(def.name)}</div>
-          <div class="bc-role">${escapeHtml(def.role || '')}</div>
           <div class="bc-cost">${renderCostHtml(def.mineralCost, def.gasCost || 0)}</div>
           <div class="bc-req hidden"></div>
         `;
 
         const costEl = card.querySelector('.bc-cost');
         const reqEl = card.querySelector('.bc-req');
+
+        this._bindHoldInfo(card, () => {
+          const info = getCompactBuildingInfo(faction.id, typeId);
+          if (!info) return;
+          this.callbacks.onUiSound?.('click');
+          this.showHudInfo(`bldg_${typeId}`, info.title, '', 0, info.bodyHtml);
+        });
 
         card.addEventListener('pointerdown', (e) => {
           if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
@@ -1894,7 +2335,7 @@ export class HUDController {
 
       card.classList.toggle('locked', locked);
       card.classList.toggle('armed', isArmed);
-      card.disabled = locked;
+      card.setAttribute('aria-disabled', locked ? 'true' : 'false');
       card.dataset.locked = locked ? '1' : '0';
       card.dataset.canAfford = canAfford ? '1' : '0';
       card.dataset.armed = isArmed ? '1' : '0';
@@ -2066,7 +2507,15 @@ export class HUDController {
             <div class="bc-cost">${renderCostHtml(uDef.mineralCost, uDef.gasCost || 0)}</div>
           `;
           const costEl = card.querySelector('.bc-cost');
+          this._bindHoldInfo(card, () => {
+            const info = getCompactUnitInfo(building.factionId, unitId);
+            if (!info) return;
+            this.callbacks.onUiSound?.('click');
+            this.showHudInfo(`unit_${unitId}`, info.title, '', 0, info.bodyHtml);
+          });
           card.addEventListener('click', () => {
+            const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (nowMs < this._suppressCardClickUntil) return;
             if (card.dataset.canAfford !== '1') {
               this.callbacks.onUiSound?.('error');
               this.showToastHtml(`Need ${renderCostHtml(uDef.mineralCost, uDef.gasCost || 0)}`);
@@ -2106,7 +2555,15 @@ export class HUDController {
           card.title = upgDef.description;
           const badgeEl = card.querySelector('.bc-size');
           const costEl = card.querySelector('.bc-cost');
+          this._bindHoldInfo(card, () => {
+            const info = getCompactUpgradeInfo(building.factionId, upgId);
+            if (!info) return;
+            this.callbacks.onUiSound?.('click');
+            this.showHudInfo(`upg_${upgId}`, info.title, '', 0, info.bodyHtml);
+          });
           card.addEventListener('click', () => {
+            const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (nowMs < this._suppressCardClickUntil) return;
             if (card.dataset.isDone === '1' || card.dataset.inProgress === '1') return;
             if (card.dataset.canAfford !== '1') {
               this.callbacks.onUiSound?.('error');
@@ -2379,8 +2836,15 @@ export class HUDController {
           <div class="tc-name">${escapeHtml(uDef?.name || typeId)}</div>
           <div class="tc-hp-bar"><div class="tc-hp-fill"></div></div>
         `;
+        this._bindHoldInfo(card, () => {
+          const info = getCompactUnitInfo(factionId, typeId);
+          if (!info) return;
+          this.callbacks.onUiSound?.('click');
+          this.showHudInfo(`troop_${typeId}`, info.title, '', 0, info.bodyHtml);
+        });
         card.addEventListener('click', () => {
           const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          if (nowMs < this._suppressCardClickUntil) return;
           const isDoubleTap =
             this._lastTroopCardTap &&
             this._lastTroopCardTap.typeId === typeId &&
@@ -2524,8 +2988,23 @@ export class HUDController {
         btn.type = 'button';
         btn.className = 'mini-chip chip-ability';
         btn.dataset.unitAbilityId = ab.id;
-        btn.title = ab.description || ab.name;
-        btn.addEventListener('click', () => this._onUnitAbilityClick(ab.id));
+        btn.title = `${ab.name} (Hold 1s for info)`;
+        this._bindHoldInfo(btn, () => {
+          this.callbacks.onUiSound?.('click');
+          const cdTxt = ab.cooldown ? `CD ${ab.cooldown}s` : '';
+          this.showHudInfo(
+            `uab_${ab.id}`,
+            `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(ab.name)}</span>`,
+            '',
+            0,
+            `<div class="hud-info-desc">${escapeHtml(ab.description || '')}</div>${cdTxt ? `<div class="hud-info-stats">${escapeHtml(cdTxt)}</div>` : ''}`
+          );
+        });
+        btn.addEventListener('click', () => {
+          const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          if (nowMs < this._suppressCardClickUntil) return;
+          this._onUnitAbilityClick(ab.id);
+        });
         container.appendChild(btn);
         this._unitAbilityBtnRefs.set(ab.id, btn);
       }
@@ -2652,43 +3131,20 @@ export class HUDController {
       return;
     }
 
-    if (!pm && this.uiState.activeTab === 'army' && this.uiState.selectedUnitIds.size > 0) {
-      const snap = this._latestSnapshot;
-      const factionId = snap?.factionId || 'vanguard';
-      const count = this.uiState.selectedUnitIds.size;
-      let label = `${count} Units`;
-      if (this.uiState.selectedUnitTypes.size === 1 && !this.uiState.lassoUnitIds) {
-        const onlyType = Array.from(this.uiState.selectedUnitTypes)[0];
-        const uName = getUnitDef(factionId, onlyType)?.name || onlyType;
-        label = `${count} ${uName}${count > 1 ? 's' : ''}`;
-      }
-      const subMap = {
-        all: 'All',
-        scout: '1 Scout',
-        half: '50% Split',
-        squadA: 'Squad A',
-        squadB: 'Squad B',
-      };
-      const ordLabel = this.uiState.orderMode === ORDER_TYPES.MOVE ? 'Move' : 'A-Move';
-      el.arenaPromptText.textContent = `Tap map to send: ${label} (${subMap[this.uiState.subsetMode]} · ${ordLabel})`;
-      el.arenaPromptChip.classList.remove('hidden');
-      el.btnPromptCancel?.classList.add('hidden');
-      return;
-    }
-
     el.arenaPromptChip.classList.add('hidden');
   }
 
   // ==================== GUIDE / PAUSE MODAL ====================
   openGuideModal(inMatch = false) {
     this._isInMatchGuide = inMatch;
+    this._guideTab = inMatch ? 'settings' : 'howto';
     this._el.inmatchPauseBar?.classList.toggle('hidden', !inMatch);
     if (this._el.guideVersionBadge) {
       this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
     }
     if (this._el.guideModalTitle) {
       this._el.guideModalTitle.innerHTML = inMatch
-        ? `${renderIcon('pause', 'ico-sm')}<span>PAUSE &amp; FIELD GUIDE</span>`
+        ? `${renderIcon('pause', 'ico-sm')}<span>PAUSE &amp; SETTINGS</span>`
         : `${renderIcon('guide', 'ico-sm')}<span>TECH TREE &amp; HOW TO PLAY</span>`;
     }
     this._renderGuideModalBody();
@@ -2707,14 +3163,103 @@ export class HUDController {
       btn.classList.toggle('active', btn.dataset.gtab === this._guideTab);
     });
 
+    if (this._guideTab === 'settings') {
+      const s = this._settings;
+      const soundOn = !s.muted;
+      body.innerHTML = `
+        <div class="settings-panel">
+          <div class="settings-card">
+            <div class="settings-card-title"><span id="set-audio-ico">${renderIcon(soundOn ? 'sound_on' : 'sound_off', 'ico-sm')}</span><span>Audio &amp; Volume</span></div>
+
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Game Audio</div>
+                <div class="settings-sub">Quickly mute or unmute all sound effects</div>
+              </div>
+              <button id="set-mute-toggle" class="settings-toggle ${soundOn ? 'is-on' : ''}" type="button" aria-pressed="${soundOn}">${soundOn ? 'ON' : 'OFF'}</button>
+            </div>
+
+            <div class="settings-row-stack">
+              <div class="settings-row-head">
+                <label class="settings-label" for="set-master-vol">Master Volume</label>
+                <span id="set-master-val" class="settings-val">${s.masterVolume}%</span>
+              </div>
+              <input id="set-master-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.masterVolume}" ${s.muted ? 'disabled' : ''}>
+            </div>
+
+            <div class="settings-row-stack">
+              <div class="settings-row-head">
+                <label class="settings-label" for="set-sfx-vol">Battle SFX</label>
+                <span id="set-sfx-val" class="settings-val">${s.sfxVolume}%</span>
+              </div>
+              <input id="set-sfx-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.sfxVolume}" ${s.muted ? 'disabled' : ''}>
+            </div>
+
+            <div class="settings-row-stack">
+              <div class="settings-row-head">
+                <label class="settings-label" for="set-ui-vol">UI Sounds</label>
+                <span id="set-ui-val" class="settings-val">${s.uiVolume}%</span>
+              </div>
+              <input id="set-ui-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.uiVolume}" ${s.muted ? 'disabled' : ''}>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">${renderIcon('clock', 'ico-sm')}<span>Match Time Pop-ups</span></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Center Time Reminders</div>
+                <div class="settings-sub">Show Overtime &amp; Tiebreaker pop-ups and the final 15-second countdown in the middle of the map</div>
+              </div>
+              <button id="set-time-popups-toggle" class="settings-toggle ${s.timePopups ? 'is-on' : ''}" type="button" aria-pressed="${s.timePopups}">${s.timePopups ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      body.querySelector('#set-mute-toggle')?.addEventListener('click', () => {
+        const nextMuted = !this._settings.muted;
+        this._updateSetting({ muted: nextMuted });
+        if (!nextMuted) this.callbacks.onUiSound?.('click');
+      });
+
+      const bindSlider = (sel, key, previewSound) => {
+        const input = body.querySelector(sel);
+        if (!input) return;
+        input.addEventListener('input', () => {
+          const val = Math.max(0, Math.min(100, Math.round(Number(input.value) || 0)));
+          const patch = { [key]: val };
+          if (key === 'masterVolume' && val > 0 && this._settings.muted) {
+            patch.muted = false;
+          }
+          this._updateSetting(patch);
+        });
+        input.addEventListener('change', () => {
+          if (!this._settings.muted && previewSound) {
+            this.callbacks.onUiSound?.(previewSound);
+          }
+        });
+      };
+
+      bindSlider('#set-master-vol', 'masterVolume', 'confirm');
+      bindSlider('#set-sfx-vol', 'sfxVolume', 'confirm');
+      bindSlider('#set-ui-vol', 'uiVolume', 'click');
+
+      body.querySelector('#set-time-popups-toggle')?.addEventListener('click', () => {
+        this._updateSetting({ timePopups: !this._settings.timePopups });
+        this.callbacks.onUiSound?.('click');
+      });
+      return;
+    }
+
     if (this._guideTab === 'howto') {
       body.innerHTML = `
         <div class="guide-box">
           <h4>${renderIcon('trophy', 'ico-sm')} 3-Minute Victory Rules</h4>
           <ul>
             <li><b>0:00 – 3:30 Regulation:</b> Harvest Minerals &amp; Gas, expand to high-yield flank <b>Gold Minerals</b>, and capture the center <b>Watchtower</b> for wide vision &amp; bonus Energy!</li>
-            <li><b>3:30 – 4:30 2X Overtime:</b> Double resource &amp; Energy speed — Sudden Death!</li>
-            <li><b>4:30+ Tiebreaker:</b> Main bases lose HP fast until one falls. Destroy all enemy Main Bases to win!</li>
+            <li><b>3:30 – 6:00 2X Overtime:</b> Double resource &amp; Energy speed — Sudden Death with a live countdown to Tiebreaker!</li>
+            <li><b>6:00+ Tiebreaker:</b> Main bases lose HP fast until one falls. Destroy all enemy Main Bases to win!</li>
             <li><b>Fog of War:</b> Scout hidden areas with units, hold the Watchtower, or cast your faction's vision Commander Power.</li>
           </ul>
         </div>
@@ -2724,7 +3269,7 @@ export class HUDController {
             <li><b>BASE &amp; BUILD:</b> Tap or drag building cards directly onto the map to build. Tap any friendly building on the map to train units, research tech, set its <b>Rally / Warp Point</b>, or <b>Salvage</b> for a 75% refund.</li>
             <li><b>ARMY &amp; Lasso:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, <b>double-tap</b> a troop card to isolate that unit type, or <b>drag a lasso box</b> on the map to grab a custom squad!</li>
             <li><b>Orders &amp; Abilities:</b> Pick <b>All / 1 Scout / 50% Split / Sq A-B</b> and <b>A-Move / Move / Hold</b>, then tap the map. Tap orange <b>Unit Ability</b> chips in the Army bar to fire unit powers!</li>
-            <li><b>Gas &amp; HUD Tips:</b> Completed Gas Extractors auto-assign 2 workers (tap one with workers selected to add more). Tap any top HUD icon or clock for live info.</li>
+            <li><b>Gas &amp; HUD Tips:</b> Completed Gas Extractors auto-assign 2 workers (tap one with workers selected to add more). Hold (1s) any top HUD icon, building, or troop button for quick stats.</li>
           </ul>
         </div>
         <div class="guide-box">

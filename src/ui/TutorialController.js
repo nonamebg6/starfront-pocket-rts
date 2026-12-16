@@ -12,12 +12,12 @@ export const TUTORIAL_PARTS = Object.freeze([
   Object.freeze({
     id: 'part1_building',
     number: 1,
-    shortTitle: 'Resources & Building',
-    title: 'Part 1: Resources & Building',
+    shortTitle: 'SCVs, Resources & Building',
+    title: 'Part 1: SCVs, Resources & Building',
     faction: 'vanguard',
     enemyFaction: 'swarm',
     icon: 'cat_base',
-    summary: 'Minerals, Gold, Gas, Capacity & Barracks',
+    summary: 'SCVs, Blue/Gold Crystals, Gas & Barracks',
   }),
   Object.freeze({
     id: 'part2_army',
@@ -59,10 +59,23 @@ export const TUTORIAL_PARTS = Object.freeze([
     icon: 'lotus',
     summary: 'Chi Shields, Spirit Warp-In, Blink & Chrono',
   }),
+  Object.freeze({
+    id: 'part6_skirmish',
+    number: 6,
+    shortTitle: 'First Real Battle',
+    title: 'Part 6: First Real Battle (Easy AI)',
+    faction: 'vanguard',
+    enemyFaction: 'swarm',
+    icon: 'trophy',
+    summary: 'Super-Easy AI: Defend 1-Min Raids & Push Hive',
+  }),
 ]);
 
 export const TUTORIAL_STEP_IDS = Object.freeze([
   'inspect_resources',
+  'train_scv',
+  'move_scv',
+  'mine_crystals_scv',
   'build_supply',
   'build_gas',
   'gather_gold',
@@ -93,6 +106,10 @@ export const TUTORIAL_STEP_IDS = Object.freeze([
   'lotus_meditation_upgrade',
   'lotus_chi_blink',
   'lotus_skirmish',
+  'battle_build_army',
+  'battle_defend_raid',
+  'battle_take_watchtower',
+  'battle_destroy_hive',
 ]);
 
 export function getTutorialPart(partId) {
@@ -210,13 +227,15 @@ function placeCompletedBuilding(world, team, typeId, offsets = []) {
 
 function spawnUnitsNearHq(world, team, unitTypeId, count) {
   const hq = getTeamHq(world, team);
+  const dir = team === 1 ? 1 : -1;
+  const fallbackY = team === 1 ? WORLD_HEIGHT * 0.15 : WORLD_HEIGHT * 0.85;
   const baseX = hq?.x ?? WORLD_WIDTH * 0.5;
-  const baseY = clamp((hq?.y ?? WORLD_HEIGHT * 0.85) - 96, 80, WORLD_HEIGHT - 80);
+  const baseY = clamp((hq?.y ?? fallbackY) + dir * 88, 70, WORLD_HEIGHT - 70);
   const spawned = [];
   for (let i = 0; i < count; i++) {
     const angle = (i / Math.max(1, count)) * Math.PI - Math.PI * 0.5;
     const x = clamp(baseX + Math.sin(angle) * 28 + (i % 3) * 14 - 14, 40, WORLD_WIDTH - 40);
-    const y = clamp(baseY - Math.floor(i / 3) * 22, 60, WORLD_HEIGHT - 60);
+    const y = clamp(baseY + dir * Math.floor(i / 3) * 22, 60, WORLD_HEIGHT - 60);
     if (typeof world._createUnitEntity === 'function') {
       spawned.push(world._createUnitEntity(team, unitTypeId, x, y));
     }
@@ -289,6 +308,38 @@ export function setupTutorialWorld(world, partId = 'part1_building') {
     t0.energy = Math.max(t0.energy, 85);
     placeCompletedBuilding(world, 0, 'chiwell');
     finalizeWorldSetup(world);
+    return;
+  }
+
+  if (part.id === 'part6_skirmish') {
+    // Pre-grant all Vanguard scientific upgrades so Part 6 plays fast with full tech power
+    const vUpgrades = Object.keys(getFaction('vanguard')?.upgrades || {});
+    for (const upgId of vUpgrades) {
+      if (!t0.upgrades.includes(upgId)) {
+        t0.upgrades.push(upgId);
+      }
+    }
+
+    // Give plenty of temporary build budget, then top up starting resources for the player
+    t0.minerals = Math.max(t0.minerals, 1100);
+    t0.gas = Math.max(t0.gas, 300);
+    placeCompletedBuilding(world, 0, 'depot', [[4, -2], [6, -2], [-5, -2]]);
+    placeCompletedBuilding(world, 0, 'refinery');
+    placeCompletedBuilding(world, 0, 'barracks', [[-5, -5], [4, -5], [0, -6]]);
+    placeCompletedBuilding(world, 0, 'techlab', [[5, -3], [-4, -3], [4, -4]]);
+    spawnUnitsNearHq(world, 0, 'marine', 2);
+
+    t0.minerals = 380;
+    t0.gas = 120;
+    t0.energy = Math.max(t0.energy, 50);
+
+    // Light enemy Kryll outpost & 2 passive Hive guards
+    if (world.teams?.[1]) {
+      world.teams[1].minerals = Math.max(world.teams[1].minerals, 500);
+    }
+    placeCompletedBuilding(world, 1, 'pool', [[-4, 4], [4, 4]]);
+    spawnUnitsNearHq(world, 1, 'bugling', 2);
+    finalizeWorldSetup(world);
   }
 }
 
@@ -314,6 +365,21 @@ export class TutorialController {
     this._lassoSelected = false;
     this._armyDeselected = false;
     this._patrolIds = [];
+    this._goldGuardIds = [];
+    this._scvStartCount = 0;
+    this._scvMoved = false;
+    this._movedScvId = null;
+    this._movedScvIds = [];
+    this._scvMoveTarget = null;
+    this._scvMoveCmdTime = 0;
+    this._mineralHarvestOrdered = false;
+    this._mineralHarvestWorkerIds = [];
+    this._mineralHarvestCmdTime = 0;
+    this._goldHarvestWorkerIds = [];
+    this._raidWaveCount = 0;
+    this._nextRaidTime = 50;
+    this._raidWarnedForWave = 0;
+    this._activeRaidIds = [];
     this._lastUiState = null;
 
     this.steps = this._buildStepsForPart(this.part.id);
@@ -398,6 +464,7 @@ export class TutorialController {
   }
 
   _hasSelectedWorker(w, uiState) {
+    if (uiState?.activeTab !== 'army') return false;
     const sel = uiState?.selectedUnitIds;
     if (!sel || (typeof sel.size === 'number' && sel.size === 0)) return false;
     const selSet = sel instanceof Set ? sel : new Set(Array.isArray(sel) ? sel : []);
@@ -419,6 +486,9 @@ export class TutorialController {
     if (partId === 'part5_lotus') {
       return this._buildPart5Steps();
     }
+    if (partId === 'part6_skirmish') {
+      return this._buildPart6Steps();
+    }
     return this._buildPart1Steps();
   }
 
@@ -426,16 +496,187 @@ export class TutorialController {
     return [
       {
         id: 'inspect_resources',
-        title: 'Inspect Resources',
+        title: 'Hold Anything for Info!',
+        bannerPos: 'top',
         instruction:
-          'Tap Minerals, Gas, Capacity, or Energy in the top bar to see what each does. Blue Crystals give +8 Minerals per SCV trip!',
-        getUiTarget: () => ({ selector: '[data-hud-info="minerals"]', label: 'TAP HERE' }),
+          'Tip: Hold ANY resource, building, troop, or ability button for 1 second to inspect its stats (release to close). Hold Minerals above for 1s now!',
+        getUiTarget: () => ({ selector: '[data-hud-info="minerals"]', label: 'HOLD 1s' }),
         getBeacon: (w) => {
           const hq = getTeamHq(w, 0);
           const min = getNearestResource(w, 'mineral', hq?.x ?? 270, hq?.y ?? 840);
           return min ? { x: min.x, y: min.y, label: 'Minerals (+8)' } : null;
         },
         isDone: () => this._inspectedHud,
+      },
+      {
+        id: 'train_scv',
+        title: 'Meet & Train an SCV',
+        bannerPos: 'top',
+        instruction: (w) => {
+          const cc = getTeamHq(w, 0);
+          if (countQueuedUnits(cc, 'scv') > 0) {
+            return 'Training your new SCV at the Command Center — watch it pop out and roll straight to the crystals!';
+          }
+          return 'SCVs are your worker bots — they mine Crystals and Gas to fund your base & army! Tap your Command Center below, then tap Train SCV.';
+        },
+        onEnter: (w) => {
+          this._scvStartCount = countTeamUnits(w, 0, (e) => e.isWorker);
+          if (w?.teams?.[0]) {
+            w.teams[0].minerals = Math.max(w.teams[0].minerals, 150);
+          }
+        },
+        getUiTarget: (w, ui) => {
+          const cc = getTeamHq(w, 0);
+          if (countQueuedUnits(cc, 'scv') > 0) return null;
+          if (
+            cc &&
+            ui?.activeTab === 'base' &&
+            ui?.baseSubMode === 'building' &&
+            ui?.selectedBuildingId === cc.id
+          ) {
+            return { selector: '[data-train-unit="scv"]', label: 'TRAIN SCV' };
+          }
+          return null;
+        },
+        getBeacon: (w) => {
+          const cc = getTeamHq(w, 0);
+          if (!cc) return null;
+          return {
+            x: cc.x,
+            y: cc.y,
+            label: countQueuedUnits(cc, 'scv') > 0 ? 'Training SCV...' : 'Tap HQ -> Train SCV',
+          };
+        },
+        isDone: (w) => countTeamUnits(w, 0, (e) => e.isWorker) > this._scvStartCount,
+      },
+      {
+        id: 'move_scv',
+        title: 'Select & Move an SCV',
+        bannerPos: 'top',
+        instruction: () => {
+          if (this._movedScvIds.length > 0) {
+            return 'SCV is rolling out! Watch it walk over to the spot you tapped...';
+          }
+          return 'You can command SCVs just like troops! Tap an SCV on the map (or select SCV in the Army tab), then tap open grass near your base to move it.';
+        },
+        onEnter: () => {
+          this._scvMoved = false;
+          this._movedScvId = null;
+          this._movedScvIds = [];
+          this._scvMoveTarget = null;
+          this._scvMoveCmdTime = 0;
+        },
+        getUiTarget: (w, ui) => {
+          if (this._movedScvIds.length > 0) return null;
+          if (this._hasSelectedWorker(w, ui)) return null;
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OR OPEN ARMY' };
+          }
+          return { selector: '[data-troop-type="scv"]', label: 'SELECT SCV' };
+        },
+        getBeacon: (w) => {
+          if (this._movedScvIds.length > 0 && this._scvMoveTarget) {
+            return {
+              x: clamp(this._scvMoveTarget.x, 36, WORLD_WIDTH - 36),
+              y: clamp(this._scvMoveTarget.y, 48, WORLD_HEIGHT - 48),
+              label: 'SCV Moving Here',
+            };
+          }
+          const hq = getTeamHq(w, 0);
+          if (this._hasSelectedWorker(w, this._lastUiState)) {
+            return {
+              x: clamp((hq?.x ?? 270) + 64, 48, WORLD_WIDTH - 48),
+              y: clamp((hq?.y ?? 840) - 86, 80, WORLD_HEIGHT - 60),
+              label: 'Tap Here to Move SCV',
+            };
+          }
+          const scv = (w?.entities || []).find(
+            (e) => e.team === 0 && e.isWorker && !e.isDead && e.hp > 0
+          );
+          if (scv) {
+            return { x: scv.x, y: scv.y, label: 'Tap SCV' };
+          }
+          return hq ? { x: hq.x, y: hq.y - 40, label: 'Select SCV' } : null;
+        },
+        isDone: (w) => {
+          if (this._movedScvIds.length === 0) return false;
+          if ((w?.time || 0) < this._scvMoveCmdTime + 0.15) return false;
+          return this._movedScvIds.some((id) => {
+            const u = w.getEntityById
+              ? w.getEntityById(id)
+              : (w.entities || []).find((e) => e.id === id);
+            if (!u || u.isDead || u.hp <= 0) return false;
+            if (u.order === ORDER_TYPES.IDLE || !u.wantsMove) return true;
+            if (
+              this._scvMoveTarget &&
+              Math.hypot(u.x - this._scvMoveTarget.x, u.y - this._scvMoveTarget.y) <= 26
+            ) {
+              return true;
+            }
+            return false;
+          });
+        },
+      },
+      {
+        id: 'mine_crystals_scv',
+        title: 'Send SCV to Crystals',
+        bannerPos: 'top',
+        instruction: () => {
+          if (this._mineralHarvestWorkerIds.length > 0) {
+            return 'SCV heading back to the Blue Crystals — watch it reach the crystal and start mining!';
+          }
+          return 'Idle SCVs earn nothing! With your SCV selected, tap any glowing Blue Crystal to send it right back to mining Minerals.';
+        },
+        onEnter: () => {
+          this._mineralHarvestOrdered = false;
+          this._mineralHarvestWorkerIds = [];
+        },
+        getUiTarget: (w, ui) => {
+          if (this._mineralHarvestWorkerIds.length > 0) return null;
+          if (this._hasSelectedWorker(w, ui)) return null;
+          if (ui?.activeTab !== 'army') {
+            return { selector: '#tab-army', label: 'OPEN ARMY' };
+          }
+          return { selector: '[data-troop-type="scv"]', label: 'SELECT SCV' };
+        },
+        getBeacon: (w) => {
+          const hq = getTeamHq(w, 0);
+          const min = getNearestResource(w, 'mineral', hq?.x ?? 270, hq?.y ?? 840);
+          return min
+            ? {
+                x: min.x,
+                y: min.y,
+                label: this._mineralHarvestWorkerIds.length > 0 ? 'Mining Soon...' : 'Tap Blue Crystal',
+              }
+            : null;
+        },
+        isDone: (w) => {
+          const idsToCheck =
+            this._mineralHarvestWorkerIds.length > 0
+              ? this._mineralHarvestWorkerIds
+              : this._movedScvId != null
+                ? [this._movedScvId]
+                : [];
+          return idsToCheck.some((id) => {
+            const u = w.getEntityById
+              ? w.getEntityById(id)
+              : (w.entities || []).find((e) => e.id === id);
+            if (!u || u.isDead || u.order !== ORDER_TYPES.HARVEST) return false;
+            const res = w.getResourceById
+              ? w.getResourceById(u.targetResourceId)
+              : (w.resources || []).find((r) => r.id === u.targetResourceId);
+            if (res?.kind !== 'mineral' && res?.kind !== 'gold_mineral') return false;
+            if (u.harvestState === 'mining') return true;
+            if (
+              u.harvestState === 'returning' &&
+              (u.cargoAmount || 0) > 0 &&
+              (w?.time || 0) >= this._mineralHarvestCmdTime + 1.0
+            ) {
+              return true;
+            }
+            return false;
+          });
+        },
       },
       {
         id: 'build_supply',
@@ -469,13 +710,34 @@ export class TutorialController {
       {
         id: 'gather_gold',
         title: 'Mine Mid-Map Gold (+12)',
-        instruction:
-          'Rich Gold Crystals (+12/trip vs +8 blue) sit in mid-map flanks to draw players into contested territory! Select an SCV and tap a Gold Crystal.',
+        bannerPos: 'top',
+        instruction: (w) => {
+          const enRoute =
+            this._goldHarvestWorkerIds.length > 0 ||
+            (w?.entities || []).some((e) => {
+              if (e.team !== 0 || !e.isWorker || e.isDead || e.order !== ORDER_TYPES.HARVEST) {
+                return false;
+              }
+              const res = w.getResourceById
+                ? w.getResourceById(e.targetResourceId)
+                : (w.resources || []).find((r) => r.id === e.targetResourceId);
+              return res?.kind === 'gold_mineral';
+            });
+          if (enRoute) {
+            return 'SCV marching to the mid-map Gold flank! Watch it arrive and start mining +12 Gold Crystals...';
+          }
+          if (!this._hasSelectedWorker(w, this._lastUiState)) {
+            return 'Gold Crystals (+12/trip vs +8 blue) sit on the mid-map flanks! First tap ARMY and select an SCV (or tap an SCV on the map).';
+          }
+          return 'SCV selected! Now tap the glowing Gold Crystal on the mid-map flank to send your SCV mining +12 Gold!';
+        },
         onEnter: () => {
           this._harvestOrdered = false;
           this._goldHarvestOrdered = false;
+          this._goldHarvestWorkerIds = [];
         },
         getUiTarget: (w, ui) => {
+          if (this._goldHarvestWorkerIds.length > 0) return null;
           if (this._hasSelectedWorker(w, ui)) return null;
           if (ui?.activeTab !== 'army') {
             return { selector: '#tab-army', label: 'OPEN ARMY' };
@@ -491,11 +753,10 @@ export class TutorialController {
           return {
             x: clamp(gold.x, 30, WORLD_WIDTH - 30),
             y: clamp(gold.y, 30, WORLD_HEIGHT - 30),
-            label: 'Mid Gold (+12)',
+            label: this._goldHarvestWorkerIds.length > 0 ? 'SCV Heading to Gold...' : 'Mid Gold (+12)',
           };
         },
         isDone: (w) =>
-          this._goldHarvestOrdered ||
           (w?.entities || []).some((e) => {
             if (e.team !== 0 || !e.isWorker || e.isDead || e.order !== ORDER_TYPES.HARVEST) {
               return false;
@@ -503,7 +764,11 @@ export class TutorialController {
             const res = w.getResourceById
               ? w.getResourceById(e.targetResourceId)
               : (w.resources || []).find((r) => r.id === e.targetResourceId);
-            return res?.kind === 'gold_mineral';
+            if (res?.kind !== 'gold_mineral') return false;
+            return (
+              e.harvestState === 'mining' ||
+              (e.harvestState === 'returning' && (e.cargoAmount || 0) >= 12)
+            );
           }),
       },
       {
@@ -638,11 +903,11 @@ export class TutorialController {
         id: 'learn_win_conditions',
         title: 'Learn the Win Conditions',
         instruction:
-          'Win by destroying ALL Enemy Main Bases! Tap the Match Clock above to see 3:30 2X Overtime & 4:30 Tiebreaker HQ-HP rules.',
+          'Win by destroying ALL Enemy Main Bases! Hold the Match Clock above for 1 second to see 3:30 2X Overtime & 6:00 Tiebreaker HQ-HP rules.',
         onEnter: () => {
           this._inspectedClock = false;
         },
-        getUiTarget: () => ({ selector: '[data-hud-info="clock"]', label: 'TAP CLOCK' }),
+        getUiTarget: () => ({ selector: '[data-hud-info="clock"]', label: 'HOLD 1s' }),
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
           return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Win: Destroy HQ' } : null;
@@ -703,11 +968,61 @@ export class TutorialController {
       },
       {
         id: 'contest_mid_gold',
-        title: 'Secure Mid-Map Gold (+12)',
+        title: 'Clear Enemy Gold Miners (+12)',
         instruction:
-          'Mid Gold flanks (+12/trip, 50% richer) make players engage! March your army to the Gold plateau (you can expand a 2nd HQ here too!).',
+          'Enemy Kryll Drones & guards are stealing the rich mid-map Gold (+12/trip)! March your army to the Gold plateau and wipe them out to claim it!',
+        onEnter: (w) => {
+          this._goldGuardIds = [];
+          const hq = getTeamHq(w, 0);
+          const gold = getNearestResource(w, 'gold_mineral', hq?.x ?? 270, hq?.y ?? 840);
+          if (!gold || typeof w._createUnitEntity !== 'function') return;
+          const inward = gold.x < WORLD_WIDTH * 0.5 ? 1 : -1;
+          // 2 enemy Drones mining the Gold Crystal + 2 light Bugling guards defending them
+          const droneOffsets = [
+            [inward * 18, -12],
+            [inward * 18, 14],
+          ];
+          for (const [dx, dy] of droneOffsets) {
+            const d = w._createUnitEntity(
+              1,
+              'drone',
+              clamp(gold.x + dx, 24, WORLD_WIDTH - 24),
+              clamp(gold.y + dy, 40, WORLD_HEIGHT - 40)
+            );
+            if (d) {
+              d.order = ORDER_TYPES.HARVEST;
+              d.targetResourceId = gold.id;
+              d.harvestState = 'to_resource';
+              this._goldGuardIds.push(d.id);
+            }
+          }
+          const guardOffsets = [
+            [inward * 36, -16],
+            [inward * 36, 18],
+          ];
+          for (const [dx, dy] of guardOffsets) {
+            const g = w._createUnitEntity(
+              1,
+              'bugling',
+              clamp(gold.x + dx, 24, WORLD_WIDTH - 24),
+              clamp(gold.y + dy, 40, WORLD_HEIGHT - 40)
+            );
+            if (g) {
+              g.order = ORDER_TYPES.HOLD;
+              this._goldGuardIds.push(g.id);
+            }
+          }
+        },
         getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
+          const alive = (w?.entities || []).filter(
+            (e) => this._goldGuardIds.includes(e.id) && !e.isDead && e.hp > 0
+          );
+          if (alive.length > 0) {
+            const cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+            const cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+            return { x: cx, y: cy, label: `Clear Gold Enemies (${alive.length})` };
+          }
           const hq = getTeamHq(w, 0);
           const gold = getNearestResource(w, 'gold_mineral', hq?.x ?? 270, hq?.y ?? 840);
           if (!gold) return null;
@@ -715,21 +1030,19 @@ export class TutorialController {
           return { x: bx, y: clamp(gold.y, 30, WORLD_HEIGHT - 30), label: 'Secure Mid Gold (+12)' };
         },
         isDone: (w) => {
+          if (this._goldGuardIds.length > 0) {
+            return !this._goldGuardIds.some((id) => {
+              const ent = w.getEntityById ? w.getEntityById(id) : (w.entities || []).find((e) => e.id === id);
+              return ent && !ent.isDead && ent.hp > 0;
+            });
+          }
           const goldNodes = (w?.resources || []).filter(
             (r) => r.kind === 'gold_mineral' && (r.amount == null || r.amount > 0)
           );
           const playerUnits = (w?.entities || []).filter(
             (e) => e.team === 0 && e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0
           );
-          if (
-            goldNodes.some((g) => playerUnits.some((u) => Math.hypot(u.x - g.x, u.y - g.y) <= 95))
-          ) {
-            return true;
-          }
-          const hqCount = (w?.entities || []).filter(
-            (e) => e.team === 0 && e.kind === ENTITY_KINDS.BUILDING && e.isMainBase && !e.isDead
-          ).length;
-          return hqCount >= 2;
+          return goldNodes.some((g) => playerUnits.some((u) => Math.hypot(u.x - g.x, u.y - g.y) <= 95));
         },
       },
       {
@@ -826,7 +1139,7 @@ export class TutorialController {
         id: 'destroy_hq',
         title: 'Destroy Enemy HQ to Win!',
         instruction:
-          'Primary Win Condition: destroy ALL Enemy Main Bases for instant Victory! (If tied past 3:30 Overtime, 4:30 Tiebreaker drains base HP.)',
+          'Primary Win Condition: destroy ALL Enemy Main Bases for instant Victory! (If tied past 3:30 Overtime, 6:00 Tiebreaker drains base HP.)',
         getUiTarget: (_w, ui) => this._guideArmyTab(ui),
         getBeacon: (w) => {
           const enemyHq = getTeamHq(w, 1);
@@ -984,6 +1297,147 @@ export class TutorialController {
         },
       },
     ];
+  }
+
+  _buildPart6Steps() {
+    return [
+      {
+        id: 'battle_build_army',
+        title: 'Build Your Defense Squad',
+        bannerPos: 'top',
+        instruction:
+          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll AI sends small raids every minute. Tap Barracks to train 3+ Marines!',
+        getUiTarget: (w, ui) => this._guideBuildingTrain(w, ui, 'barracks', 'marine', 'TRAIN MARINE', 'military'),
+        getBeacon: (w) => {
+          const rax = findTeamBuilding(w, 0, 'barracks');
+          return rax ? { x: rax.x, y: rax.y, label: 'Train Defense Squad' } : null;
+        },
+        isDone: (w) => countTeamUnits(w, 0, (e) => !e.isWorker) >= 5,
+      },
+      {
+        id: 'battle_defend_raid',
+        title: 'Repel the Kryll Raid!',
+        onEnter: (w) => {
+          // Pull Wave 1 forward so the player doesn't wait idly once ready
+          if (this._raidWaveCount === 0 && w && this._nextRaidTime > w.time + 5) {
+            this._nextRaidTime = w.time + 5;
+          }
+        },
+        instruction: (w) => {
+          if (this._raidWaveCount === 0) {
+            const secs = Math.max(1, Math.ceil(this._nextRaidTime - (w?.time || 0)));
+            return `Scout Alert: Small Kryll raid arrives in ${secs}s! Select your army and get ready to defend your base!`;
+          }
+          return 'Kryll raiders are attacking! Select your army and tap near the raiders to wipe them out and protect your base!';
+        },
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const alive = (w?.entities || []).filter(
+            (e) => this._activeRaidIds.includes(e.id) && !e.isDead && e.hp > 0
+          );
+          if (alive.length > 0) {
+            const cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+            const cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+            return { x: cx, y: cy, label: `Defend Raid (${alive.length})` };
+          }
+          const hq = getTeamHq(w, 0);
+          return {
+            x: hq?.x ?? 270,
+            y: clamp((hq?.y ?? 840) - 160, 120, WORLD_HEIGHT - 120),
+            label: 'Rally Defense Here',
+          };
+        },
+        isDone: (w) => {
+          if (this._raidWaveCount < 1) return false;
+          return !this._activeRaidIds.some((id) => {
+            const ent = w.getEntityById ? w.getEntityById(id) : (w.entities || []).find((e) => e.id === id);
+            return ent && !ent.isDead && ent.hp > 0;
+          });
+        },
+      },
+      {
+        id: 'battle_take_watchtower',
+        title: 'Claim Center & Grow Army',
+        bannerPos: 'bottom',
+        instruction:
+          'Nice defense! Send your army to capture the central Watchtower (or grow to 8+ troops) while holding off light 1-minute Kryll raids!',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const wt = w?.watchtower;
+          return wt ? { x: wt.x, y: wt.y, label: 'Claim Watchtower' } : null;
+        },
+        isDone: (w) =>
+          w?.watchtower?.ownerTeam === 0 || countTeamUnits(w, 0, (e) => !e.isWorker) >= 8,
+      },
+      {
+        id: 'battle_destroy_hive',
+        title: 'Destroy the Kryll Hive!',
+        bannerPos: 'bottom',
+        instruction:
+          'Time to finish the match! Select ALL ARMY, march north to the Enemy Hive, pop Commander Powers & Stim, and destroy their base to win!',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const enemyHq = getTeamHq(w, 1);
+          return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Destroy Kryll Hive!' } : null;
+        },
+        isDone: (w) => w?.status === MATCH_STATUS.ENDED && w?.winnerTeam === 0,
+      },
+    ];
+  }
+
+  _updatePart6Raids(world) {
+    if (this.partId !== 'part6_skirmish' || !world || world.status !== MATCH_STATUS.PLAYING) {
+      return;
+    }
+    const enemyHq = getTeamHq(world, 1);
+    const playerHq = getTeamHq(world, 0);
+    if (!enemyHq || !playerHq) return;
+
+    this._activeRaidIds = this._activeRaidIds.filter((id) => {
+      const ent = world.getEntityById
+        ? world.getEntityById(id)
+        : (world.entities || []).find((e) => e.id === id);
+      return Boolean(ent && !ent.isDead && ent.hp > 0);
+    });
+
+    const rem = this._nextRaidTime - (world.time || 0);
+    const upcomingWave = this._raidWaveCount + 1;
+    if (rem <= 10 && rem > 0 && this._raidWarnedForWave < upcomingWave) {
+      this._raidWarnedForWave = upcomingWave;
+      world.pushAlertForTeam?.(0, 'raid_warn', `Scout Alert: Small Kryll raid in ${Math.ceil(rem)}s!`);
+    }
+
+    if ((world.time || 0) >= this._nextRaidTime) {
+      this._raidWaveCount += 1;
+      this._nextRaidTime = (world.time || 0) + 60;
+
+      // Beginner-friendly cap so enemy raids never overwhelm the player
+      const enemyCombatCount = countTeamUnits(world, 1, (e) => !e.isWorker);
+      if (enemyCombatCount < 7) {
+        const buglingCount = this._raidWaveCount >= 3 ? 4 : 3;
+        const roachCount = this._raidWaveCount >= 2 ? 1 : 0;
+        const spawned = [
+          ...spawnUnitsNearHq(world, 1, 'bugling', buglingCount),
+          ...(roachCount > 0 ? spawnUnitsNearHq(world, 1, 'roach', roachCount) : []),
+        ].filter(Boolean);
+
+        const ids = spawned.map((u) => u.id);
+        this._activeRaidIds.push(...ids);
+        if (ids.length > 0 && typeof world.commandUnits === 'function') {
+          world.commandUnits(1, ids, {
+            type: ORDER_TYPES.ATTACK_MOVE,
+            x: playerHq.x,
+            y: playerHq.y,
+          });
+        }
+        world.pushAudioForAll?.('overtime_start');
+        world.pushAlertForTeam?.(
+          0,
+          'raid',
+          `Kryll Raid Wave ${this._raidWaveCount} Incoming! Defend your base!`
+        );
+      }
+    }
   }
 
   _buildPart5Steps() {
@@ -1262,6 +1716,147 @@ export class TutorialController {
     ];
   }
 
+  _buildPart6Steps() {
+    return [
+      {
+        id: 'battle_build_army',
+        title: 'Build Your Defense Squad',
+        bannerPos: 'top',
+        instruction:
+          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll AI sends small raids every minute. Tap Barracks to train 3+ Marines!',
+        getUiTarget: (w, ui) => this._guideBuildingTrain(w, ui, 'barracks', 'marine', 'TRAIN MARINE', 'military'),
+        getBeacon: (w) => {
+          const rax = findTeamBuilding(w, 0, 'barracks');
+          return rax ? { x: rax.x, y: rax.y, label: 'Train Defense Squad' } : null;
+        },
+        isDone: (w) => countTeamUnits(w, 0, (e) => !e.isWorker) >= 5,
+      },
+      {
+        id: 'battle_defend_raid',
+        title: 'Repel the Kryll Raid!',
+        onEnter: (w) => {
+          // Pull Wave 1 forward so the player doesn't wait idly once ready
+          if (this._raidWaveCount === 0 && w && this._nextRaidTime > w.time + 5) {
+            this._nextRaidTime = w.time + 5;
+          }
+        },
+        instruction: (w) => {
+          if (this._raidWaveCount === 0) {
+            const secs = Math.max(1, Math.ceil(this._nextRaidTime - (w?.time || 0)));
+            return `Scout Alert: Small Kryll raid arrives in ${secs}s! Select your army and get ready to defend your base!`;
+          }
+          return 'Kryll raiders are attacking! Select your army and tap near the raiders to wipe them out and protect your base!';
+        },
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const alive = (w?.entities || []).filter(
+            (e) => this._activeRaidIds.includes(e.id) && !e.isDead && e.hp > 0
+          );
+          if (alive.length > 0) {
+            const cx = alive.reduce((s, e) => s + e.x, 0) / alive.length;
+            const cy = alive.reduce((s, e) => s + e.y, 0) / alive.length;
+            return { x: cx, y: cy, label: `Defend Raid (${alive.length})` };
+          }
+          const hq = getTeamHq(w, 0);
+          return {
+            x: hq?.x ?? 270,
+            y: clamp((hq?.y ?? 840) - 160, 120, WORLD_HEIGHT - 120),
+            label: 'Rally Defense Here',
+          };
+        },
+        isDone: (w) => {
+          if (this._raidWaveCount < 1) return false;
+          return !this._activeRaidIds.some((id) => {
+            const ent = w.getEntityById ? w.getEntityById(id) : (w.entities || []).find((e) => e.id === id);
+            return ent && !ent.isDead && ent.hp > 0;
+          });
+        },
+      },
+      {
+        id: 'battle_take_watchtower',
+        title: 'Claim Center & Grow Army',
+        bannerPos: 'bottom',
+        instruction:
+          'Nice defense! Send your army to capture the central Watchtower (or grow to 8+ troops) while holding off light 1-minute Kryll raids!',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const wt = w?.watchtower;
+          return wt ? { x: wt.x, y: wt.y, label: 'Claim Watchtower' } : null;
+        },
+        isDone: (w) =>
+          w?.watchtower?.ownerTeam === 0 || countTeamUnits(w, 0, (e) => !e.isWorker) >= 8,
+      },
+      {
+        id: 'battle_destroy_hive',
+        title: 'Destroy the Kryll Hive!',
+        bannerPos: 'bottom',
+        instruction:
+          'Time to finish the match! Select ALL ARMY, march north to the Enemy Hive, pop Commander Powers & Stim, and destroy their base to win!',
+        getUiTarget: (_w, ui) => this._guideArmyTab(ui),
+        getBeacon: (w) => {
+          const enemyHq = getTeamHq(w, 1);
+          return enemyHq ? { x: enemyHq.x, y: enemyHq.y, label: 'Destroy Kryll Hive!' } : null;
+        },
+        isDone: (w) => w?.status === MATCH_STATUS.ENDED && w?.winnerTeam === 0,
+      },
+    ];
+  }
+
+  _updatePart6Raids(world) {
+    if (this.partId !== 'part6_skirmish' || !world || world.status !== MATCH_STATUS.PLAYING) {
+      return;
+    }
+    const enemyHq = getTeamHq(world, 1);
+    const playerHq = getTeamHq(world, 0);
+    if (!enemyHq || !playerHq) return;
+
+    this._activeRaidIds = this._activeRaidIds.filter((id) => {
+      const ent = world.getEntityById
+        ? world.getEntityById(id)
+        : (world.entities || []).find((e) => e.id === id);
+      return Boolean(ent && !ent.isDead && ent.hp > 0);
+    });
+
+    const rem = this._nextRaidTime - (world.time || 0);
+    const upcomingWave = this._raidWaveCount + 1;
+    if (rem <= 10 && rem > 0 && this._raidWarnedForWave < upcomingWave) {
+      this._raidWarnedForWave = upcomingWave;
+      world.pushAlertForTeam?.(0, 'raid_warn', `Scout Alert: Small Kryll raid in ${Math.ceil(rem)}s!`);
+    }
+
+    if ((world.time || 0) >= this._nextRaidTime) {
+      this._raidWaveCount += 1;
+      this._nextRaidTime = (world.time || 0) + 60;
+
+      // Beginner-friendly cap so enemy raids never overwhelm the player
+      const enemyCombatCount = countTeamUnits(world, 1, (e) => !e.isWorker);
+      if (enemyCombatCount < 7) {
+        const buglingCount = this._raidWaveCount >= 3 ? 4 : 3;
+        const roachCount = this._raidWaveCount >= 2 ? 1 : 0;
+        const spawned = [
+          ...spawnUnitsNearHq(world, 1, 'bugling', buglingCount),
+          ...(roachCount > 0 ? spawnUnitsNearHq(world, 1, 'roach', roachCount) : []),
+        ].filter(Boolean);
+
+        const ids = spawned.map((u) => u.id);
+        this._activeRaidIds.push(...ids);
+        if (ids.length > 0 && typeof world.commandUnits === 'function') {
+          world.commandUnits(1, ids, {
+            type: ORDER_TYPES.ATTACK_MOVE,
+            x: playerHq.x,
+            y: playerHq.y,
+          });
+        }
+        world.pushAudioForAll?.('overtime_start');
+        world.pushAlertForTeam?.(
+          0,
+          'raid',
+          `Kryll Raid Wave ${this._raidWaveCount} Incoming! Defend your base!`
+        );
+      }
+    }
+  }
+
   get currentStep() {
     if (this.finished || this.stepIndex >= this.steps.length) return null;
     return this.steps[this.stepIndex];
@@ -1303,19 +1898,52 @@ export class TutorialController {
         this._usedChiBlink = true;
       }
     }
-    if (
-      (cmd.type === 'command_units' || cmd.type === 'order') &&
-      (cmd.order?.type === ORDER_TYPES.HARVEST || cmd.orderType === ORDER_TYPES.HARVEST)
-    ) {
-      this._harvestOrdered = true;
-      const resId = cmd.order?.targetResourceId ?? cmd.targetResourceId;
-      const res =
-        resId != null
-          ? this.world?.getResourceById?.(resId) ||
-            (this.world?.resources || []).find((r) => r.id === resId)
-          : null;
-      if (res?.kind === 'gold_mineral') {
-        this._goldHarvestOrdered = true;
+    if (cmd.type === 'command_units' || cmd.type === 'order') {
+      const ordType = cmd.order?.type ?? cmd.orderType;
+      const unitIds = Array.isArray(cmd.unitIds) ? cmd.unitIds : [];
+      const commandedWorkers = unitIds
+        .map((id) =>
+          this.world?.getEntityById
+            ? this.world.getEntityById(id)
+            : (this.world?.entities || []).find((e) => e.id === id)
+        )
+        .filter((e) => e && e.team === 0 && e.isWorker && !e.isDead);
+
+      if (
+        (ordType === ORDER_TYPES.MOVE || ordType === ORDER_TYPES.ATTACK_MOVE) &&
+        commandedWorkers.length > 0
+      ) {
+        this._scvMoved = true;
+        this._movedScvId = commandedWorkers[0].id;
+        this._movedScvIds = commandedWorkers.map((e) => e.id);
+        const tx = cmd.order?.x ?? cmd.x;
+        const ty = cmd.order?.y ?? cmd.y;
+        this._scvMoveTarget =
+          Number.isFinite(tx) && Number.isFinite(ty) ? { x: tx, y: ty } : null;
+        this._scvMoveCmdTime = this.world?.time || 0;
+      }
+
+      if (ordType === ORDER_TYPES.HARVEST) {
+        this._harvestOrdered = true;
+        const resId = cmd.order?.targetResourceId ?? cmd.targetResourceId;
+        const res =
+          resId != null
+            ? this.world?.getResourceById?.(resId) ||
+              (this.world?.resources || []).find((r) => r.id === resId)
+            : null;
+        if (res?.kind === 'mineral' || res?.kind === 'gold_mineral') {
+          this._mineralHarvestOrdered = true;
+          this._mineralHarvestCmdTime = this.world?.time || 0;
+          if (commandedWorkers.length > 0) {
+            this._mineralHarvestWorkerIds = commandedWorkers.map((e) => e.id);
+          }
+        }
+        if (res?.kind === 'gold_mineral') {
+          this._goldHarvestOrdered = true;
+          if (commandedWorkers.length > 0) {
+            this._goldHarvestWorkerIds = commandedWorkers.map((e) => e.id);
+          }
+        }
       }
     }
   }
@@ -1330,10 +1958,25 @@ export class TutorialController {
     const active = !this.dismissed && (this.finished || Boolean(step));
     const stepInstruction =
       typeof step?.instruction === 'function' ? step.instruction(this.world) : step?.instruction || '';
+    const beacon = !this.finished && active && step?.getBeacon ? step.getBeacon(this.world) : null;
+    let bannerPos = 'top';
+    if (!this.finished && active) {
+      if (typeof step?.getBannerPos === 'function') {
+        bannerPos = step.getBannerPos(this.world, beacon) === 'bottom' ? 'bottom' : 'top';
+      } else if (step?.bannerPos === 'bottom' || step?.bannerPos === 'top') {
+        bannerPos = step.bannerPos;
+      } else if (beacon && typeof beacon.y === 'number' && beacon.y < WORLD_HEIGHT * 0.48) {
+        // Target is in upper/northern half -> dock tutorial panel at bottom so northern map stays clear
+        bannerPos = 'bottom';
+      } else {
+        bannerPos = 'top';
+      }
+    }
     return {
       active,
       dismissed: this.dismissed,
       finished: this.finished,
+      bannerPos,
       partId: this.partId,
       partNumber: this.part.number,
       totalParts: TUTORIAL_PARTS.length,
@@ -1348,7 +1991,7 @@ export class TutorialController {
           ? `Great work! Starting ${getTutorialPart(nextPartId).title} automatically...`
           : 'You completed the entire Starfront Academy! Launch an AI or Online match!'
         : stepInstruction,
-      beacon: !this.finished && active && step?.getBeacon ? step.getBeacon(this.world) : null,
+      beacon,
       uiTarget:
         !this.finished && active && step?.getUiTarget
           ? step.getUiTarget(this.world, this._lastUiState)
@@ -1402,6 +2045,10 @@ export class TutorialController {
         partCompleted: false,
         state: this.getState(this._lastUiState),
       };
+    }
+
+    if (this.partId === 'part6_skirmish') {
+      this._updatePart6Raids(world);
     }
 
     const step = this.currentStep;

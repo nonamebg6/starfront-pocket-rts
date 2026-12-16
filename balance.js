@@ -13,10 +13,10 @@ export const BALANCE = {
   // --------------------------------------------------------------------------
   match: {
     regulationSec: 210,            // 0:00 - 3:30: Normal 1x economy
-    overtimeEndSec: 270,           // 3:30 - 4:30: 2x Overdrive + Sudden Death
-    tiebreakerMaxSec: 285,         // 4:30 - 4:45: Hard cap tiebreaker resolve
+    overtimeEndSec: 360,           // 3:30 - 6:00: 2x Overdrive + Sudden Death
+    tiebreakerMaxSec: 375,         // 6:00 - 6:15: Hard cap tiebreaker resolve
     overtimeHarvestMultiplier: 2,  // Mining yield multiplier during Overtime/Tiebreaker
-    tiebreakerDrainHpPerSec: 120,  // HP/sec drained from main bases after 4:30
+    tiebreakerDrainHpPerSec: 120,  // HP/sec drained from main bases after 6:00
     watchtowerCaptureSec: 1.5,     // Seconds to capture the central Watchtower
     watchtowerRadius: 40,          // Capture circle radius (world px)
     watchtowerVisionRadius: 180,   // Fog-of-War reveal radius when captured

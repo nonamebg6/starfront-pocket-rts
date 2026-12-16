@@ -22,14 +22,18 @@ import {
   getFaction,
   getUnitDef,
 } from '../src/data/factions.js';
-import { MAP_LIST, MAPS, getMap } from '../src/data/maps.js';
+import { MAP_LIST, MAPS, getMap, getRandomMapId, resolveMapId } from '../src/data/maps.js';
+import { SoundEngine } from '../src/audio/SoundEngine.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
 import { InputController } from '../src/input/InputController.js';
 import {
+  BUILDING_SHORT_DESC,
   applyTroopCardSelection,
   collectSelectedUnitAbilities,
   computeSyncedArmySelection,
   getAllArmyTargetTypes,
+  getCompactBuildingInfo,
+  getCompactUnitInfo,
   getConstructOrderForFaction,
 } from '../src/ui/HUDController.js';
 import {
@@ -407,7 +411,8 @@ test('Economy & Clock: 1x regulation, auto-gas assignment (2 workers), 2x overti
   assert.equal(world.phase, MATCH_PHASE.OVERTIME);
   assert.equal(world.getHarvestMultiplier(), 2);
 
-  // Sudden Death elimination on HQ kill during overtime (210..270s)
+  // Sudden Death elimination on HQ kill during overtime (210..360s)
+  assert.equal(MATCH_TIMING.OVERTIME_END_SEC, 360, 'Tiebreaker must begin at 6:00 (360s)');
   const team1Hq = world.entities.find((e) => e.team === 1 && e.isMainBase);
   team1Hq.hp = 0;
   team1Hq.isDead = true;
@@ -416,7 +421,7 @@ test('Economy & Clock: 1x regulation, auto-gas assignment (2 workers), 2x overti
   assert.equal(world.winnerTeam, 0);
   assert.equal(world.winReason, 'sudden_death');
 
-  // 2. Tiebreaker resolution (270..285s): lower-HP HQ dies or higher-HP wins at 285s
+  // 2. Overtime countdown warnings & Tiebreaker resolution at 6:00 (360..375s)
   const tbWorld = new GameWorld({
     team0Faction: 'vanguard',
     team1Faction: 'swarm',
@@ -427,7 +432,52 @@ test('Economy & Clock: 1x regulation, auto-gas assignment (2 workers), 2x overti
   // Give Team 1 HQ lower HP so Team 0 clearly wins tiebreaker drain
   hq1.hp = 900;
 
-  stepSeconds(tbWorld, 271, 1.0);
+  // At 3:01 (181s) -> 30s Overtime reminder fires; at 3:21 (201s) -> 10s Overtime reminder fires
+  stepSeconds(tbWorld, 181, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.REGULATION);
+  assert.ok(
+    tbWorld.teamAlertQueues[0].some((a) => a.kind === 'overtime_warn' && a.message.includes('2X OVERTIME IN 30s')),
+    'Expected 30s Overtime reminder alert during Regulation'
+  );
+
+  stepSeconds(tbWorld, 20, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.REGULATION);
+  assert.ok(
+    tbWorld.teamAlertQueues[0].some((a) => a.kind === 'overtime_warn' && a.message.includes('2X OVERTIME IN 10s')),
+    'Expected 10s Overtime reminder alert during Regulation'
+  );
+
+  // At 4:30 (270s) match is in 2X Overtime (not Tiebreaker yet)
+  stepSeconds(tbWorld, 69, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.OVERTIME);
+  assert.ok(
+    tbWorld.teamAlertQueues[0].some((a) => a.kind === 'overtime' && a.message.includes('2X OVERTIME')),
+    'Expected 2X Overtime start alert'
+  );
+
+  // Advance to 5:01 (301s) -> 1:00 Tiebreaker reminder fires
+  stepSeconds(tbWorld, 31, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.OVERTIME);
+  assert.ok(
+    tbWorld.teamAlertQueues[0].some((a) => a.kind === 'tiebreaker_warn' && a.message.includes('TIEBREAKER IN 1:00')),
+    'Expected 1:00 Tiebreaker reminder alert during Overtime'
+  );
+
+  // Advance to 5:31 (331s) -> 30s Tiebreaker reminder fires
+  stepSeconds(tbWorld, 30, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.OVERTIME);
+  assert.ok(
+    tbWorld.teamAlertQueues[0].some((a) => a.kind === 'tiebreaker_warn' && a.message.includes('TIEBREAKER IN 30s')),
+    'Expected 30s Tiebreaker reminder alert during Overtime'
+  );
+
+  // Advance to 5:50 (350s) -> within final 15s live countdown window before Tiebreaker
+  stepSeconds(tbWorld, 19, 1.0);
+  assert.equal(tbWorld.phase, MATCH_PHASE.OVERTIME);
+  assert.ok(MATCH_TIMING.OVERTIME_END_SEC - tbWorld.time <= 15, 'Should be inside final 15s countdown window');
+
+  // Advance past 6:00 (361s) -> Tiebreaker phase begins & drains HQ HP
+  stepSeconds(tbWorld, 11, 1.0);
   assert.equal(tbWorld.phase, MATCH_PHASE.TIEBREAKER);
   assert.equal(tbWorld.status, MATCH_STATUS.PLAYING);
   assert.ok(hq0.hp < hq0.maxHp, 'Tiebreaker must drain HQ HP');
@@ -743,11 +793,12 @@ test('Testing Mode (passiveEnemy): enemy never attacks, spawns passive dummies, 
   assert.equal(hq1.hp, hq1HpBefore, 'Testing mode must not drain enemy HQ HP');
 });
 
-test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrades, Battling, Kryll Swarm, and Lotus Covenant', () => {
-  assert.equal(TUTORIAL_PARTS.length, 5);
+test('6-Part Starfront Academy Tutorial: covers SCVs/Building, Army/Upgrades, Battling, Kryll Swarm, Lotus Covenant, and Easy AI Battle', () => {
+  assert.equal(TUTORIAL_PARTS.length, 6);
   assert.equal(getNextTutorialPartId('part1_building'), 'part2_army');
   assert.equal(getNextTutorialPartId('part4_factions'), 'part5_lotus');
-  assert.equal(getNextTutorialPartId('part5_lotus'), null);
+  assert.equal(getNextTutorialPartId('part5_lotus'), 'part6_skirmish');
+  assert.equal(getNextTutorialPartId('part6_skirmish'), null);
 
   function buildOnFirstOpen(world, team, typeId) {
     const hq = world.entities.find((e) => e.team === team && e.isMainBase && !e.isDead);
@@ -780,7 +831,48 @@ test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   assert.equal(tut1.getState(s1Ui).uiTarget?.selector, '[data-hud-info="minerals"]');
 
   tut1.onHudInfoOpened('minerals');
-  const s2State = tut1.update(w1, s1Ui).state;
+  const scvTrainState = tut1.update(w1, s1Ui).state;
+  assert.equal(scvTrainState.stepId, 'train_scv');
+  assert.equal(scvTrainState.bannerPos, 'top', 'Home base tasks must place tutorial panel at top');
+
+  const cc1 = w1.entities.find((e) => e.team === 0 && e.isMainBase && !e.isDead);
+  assert.ok(cc1);
+  assert.equal(w1.trainUnit(0, cc1.id, 'scv').ok, true);
+  // Must wait for the SCV to actually finish training & spawn (not jump on queue click)
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'train_scv');
+  stepSeconds(w1, 6.0, 0.1);
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'move_scv');
+
+  const scv1 = w1.entities.find((e) => e.team === 0 && e.isWorker && !e.isDead);
+  assert.ok(scv1);
+  const moveScvCmd = {
+    type: 'command_units',
+    unitIds: [scv1.id],
+    order: { type: ORDER_TYPES.MOVE, x: cc1.x + 60, y: cc1.y - 80 },
+  };
+  assert.equal(w1.applyPlayerCommand(0, moveScvCmd).ok, true);
+  tut1.onPlayerCommand(moveScvCmd);
+  // Must wait for the SCV to actually travel and arrive before advancing
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'move_scv');
+  stepSeconds(w1, 4.0, 0.1);
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'mine_crystals_scv');
+
+  const blueCrystal = w1.resources.find((r) => r.kind === 'mineral' && r.y > WORLD_HEIGHT * 0.6);
+  assert.ok(blueCrystal);
+  const mineScvCmd = {
+    type: 'command_units',
+    unitIds: [scv1.id],
+    order: { type: ORDER_TYPES.HARVEST, targetResourceId: blueCrystal.id },
+  };
+  assert.equal(w1.applyPlayerCommand(0, mineScvCmd).ok, true);
+  tut1.onPlayerCommand(mineScvCmd);
+  // Must wait for the SCV to reach the Blue Crystal and start mining
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'mine_crystals_scv');
+  for (let i = 0; i < 100 && tut1.currentStep?.id === 'mine_crystals_scv'; i++) {
+    w1.update(0.1);
+    tut1.update(w1, s1Ui);
+  }
+  const s2State = tut1.getState(s1Ui);
   assert.equal(s2State.stepId, 'build_supply');
   assert.equal(s2State.uiTarget?.selector, '[data-build-type="depot"]');
 
@@ -798,6 +890,37 @@ test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   const worker1 = w1.entities.find((e) => e.team === 0 && e.isWorker && !e.isDead);
   const goldNode = w1.resources.find((r) => r.kind === 'gold_mineral' && r.y > WORLD_HEIGHT * 0.45);
   assert.ok(worker1 && goldNode, 'Map must provide mid-map gold_mineral node');
+
+  // Even if stale SCV IDs remain in selectedUnitIds while on Base tab, gather_gold must still guide OPEN ARMY -> SELECT SCV
+  const goldOnBaseUi = {
+    activeTab: 'base',
+    baseSubMode: 'construct',
+    selectedUnitIds: new Set([worker1.id]),
+  };
+  assert.equal(
+    tut1.getState(goldOnBaseUi).uiTarget?.selector,
+    '#tab-army',
+    'P1 7/8 gather_gold must guide OPEN ARMY when on Base tab'
+  );
+  const goldOnArmyNoScv = {
+    activeTab: 'army',
+    selectedUnitIds: new Set(),
+  };
+  assert.equal(
+    tut1.getState(goldOnArmyNoScv).uiTarget?.selector,
+    '[data-troop-type="scv"]',
+    'P1 7/8 gather_gold must guide SELECT SCV when on Army tab without an SCV selected'
+  );
+  const goldOnArmyWithScv = {
+    activeTab: 'army',
+    selectedUnitIds: new Set([worker1.id]),
+  };
+  assert.equal(
+    tut1.getState(goldOnArmyWithScv).uiTarget,
+    null,
+    'P1 7/8 gather_gold clears UI pointer once an SCV is actively selected on Army tab'
+  );
+
   const goldBeacon = tut1.getState().beacon;
   assert.ok(goldBeacon && goldBeacon.y < 600, `Part 1 gather_gold beacon must point at mid-map Gold (y=${goldBeacon?.y})`);
   const harvestCmd = {
@@ -807,7 +930,13 @@ test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   };
   assert.equal(w1.applyPlayerCommand(0, harvestCmd).ok, true);
   tut1.onPlayerCommand(harvestCmd);
-  const s5State = tut1.update(w1, { activeTab: 'base', baseSubMode: 'construct', buildFilter: 'all' }).state;
+  // Must wait until SCV reaches the mid-map Gold Crystal and starts mining
+  assert.equal(tut1.update(w1, s1Ui).state.stepId, 'gather_gold');
+  for (let i = 0; i < 160 && tut1.currentStep?.id === 'gather_gold'; i++) {
+    w1.update(0.1);
+    tut1.update(w1, { activeTab: 'base', baseSubMode: 'construct', buildFilter: 'all' });
+  }
+  const s5State = tut1.getState({ activeTab: 'base', baseSubMode: 'construct', buildFilter: 'all' });
   assert.equal(s5State.stepId, 'build_barracks');
   assert.equal(s5State.uiTarget?.selector, '[data-build-filter="military"]');
   assert.equal(
@@ -905,13 +1034,14 @@ test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   const midGoldState = tut3.update(w3).state;
   assert.equal(midGoldState.stepId, 'contest_mid_gold');
   assert.ok(midGoldState.beacon && midGoldState.beacon.label.includes('Gold'));
+  assert.equal(tut3._goldGuardIds.length, 4, 'Part 3 4/8 must spawn 2 enemy Drones + 2 guards on mid-map Gold');
 
   w3.commandUnits(0, army3.map((u) => u.id), {
-    type: ORDER_TYPES.MOVE,
+    type: ORDER_TYPES.ATTACK_MOVE,
     x: midGoldState.beacon.x,
     y: midGoldState.beacon.y,
   });
-  stepSeconds(w3, 7.0, 0.1);
+  stepSeconds(w3, 12.0, 0.1);
   assert.equal(tut3.update(w3).state.stepId, 'use_commander_power');
 
   const enemyHq3 = w3.entities.find((e) => e.team === 1 && e.isMainBase);
@@ -1067,12 +1197,77 @@ test('5-Part Starfront Academy Tutorial: covers Resources/Building, Army/Upgrade
   w5.update(0.1);
   const p5End = tut5.update(w5);
   assert.equal(p5End.finished, true);
-  assert.equal(p5End.nextPartId, null);
+  assert.equal(p5End.nextPartId, 'part6_skirmish');
+
+  // ---- PART 6: First Real Battle (Super-Easy AI with 1-Min Raids) ----
+  const w6 = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    tutorialMode: true,
+  });
+  setupTutorialWorld(w6, 'part6_skirmish');
+  assert.equal(w6.hasUpgrade(0, 'gauss_weapons'), true, 'Part 6 pre-unlocks Gauss Weapons');
+  assert.equal(w6.hasUpgrade(0, 'combat_shields'), true, 'Part 6 pre-unlocks Combat Shields');
+  assert.equal(w6.hasUpgrade(0, 'siege_calibrators'), true, 'Part 6 pre-unlocks Siege Calibrators');
+  const starterMarine6 = w6.entities.find((e) => e.team === 0 && e.typeId === 'marine');
+  assert.ok(
+    starterMarine6 && starterMarine6.maxHp > getUnitDef('vanguard', 'marine').hp,
+    'Part 6 starter Marines must have Combat Shields HP bonus'
+  );
+  const tut6 = new TutorialController(w6, 'vanguard', 'part6_skirmish');
+  assert.equal(tut6.getState().stepId, 'battle_build_army');
+  assert.equal(tut6.getState().bannerPos, 'top');
+
+  // Train 3 more Marines (on top of 2 starter Marines -> 5 combat units)
+  const rax6 = w6.entities.find((e) => e.team === 0 && e.typeId === 'barracks' && e.isConstructed);
+  assert.ok(rax6, 'Part 6 pre-builds a constructed Barracks');
+  assert.equal(w6.trainUnit(0, rax6.id, 'marine').ok, true);
+  assert.equal(w6.trainUnit(0, rax6.id, 'marine').ok, true);
+  assert.equal(w6.trainUnit(0, rax6.id, 'marine').ok, true);
+  stepSeconds(w6, 15.0, 0.2);
+  assert.equal(tut6.update(w6).state.stepId, 'battle_defend_raid');
+
+  // Step forward 6 seconds -> Wave 1 small Kryll raid launches automatically
+  stepSeconds(w6, 6.0, 0.5);
+  tut6.update(w6);
+  assert.equal(tut6._raidWaveCount, 1, 'Wave 1 small Kryll raid must launch');
+  assert.ok(tut6._activeRaidIds.length >= 3, 'Wave 1 must spawn small Kryll raiding squad');
+
+  // Eliminate Wave 1 raiders -> advances to battle_take_watchtower
+  for (const rid of tut6._activeRaidIds) {
+    const r = w6.getEntityById(rid);
+    if (r) {
+      r.hp = 0;
+      r.isDead = true;
+    }
+  }
+  w6.update(0.1);
+  const wtState = tut6.update(w6).state;
+  assert.equal(wtState.stepId, 'battle_take_watchtower');
+  assert.equal(wtState.bannerPos, 'bottom', 'Upper/mid-map objectives must dock tutorial panel at bottom');
+
+  // Capture Watchtower -> advances to battle_destroy_hive
+  w6.watchtower.ownerTeam = 0;
+  const hiveState = tut6.update(w6).state;
+  assert.equal(hiveState.stepId, 'battle_destroy_hive');
+  assert.equal(hiveState.bannerPos, 'bottom', 'Enemy Hive push must dock tutorial panel at bottom');
+
+  // Destroy Enemy Hive -> Part 6 & Academy complete!
+  const hive6 = w6.entities.find((e) => e.team === 1 && e.isMainBase && !e.isDead);
+  assert.ok(hive6);
+  hive6.hp = 0;
+  hive6.isDead = true;
+  w6.update(0.1);
+  const p6End = tut6.update(w6);
+  assert.equal(p6End.finished, true);
+  assert.equal(p6End.partCompleted, true);
+  assert.equal(p6End.nextPartId, null);
 
   // Verify skipStep & dismiss
   const skipTut = new TutorialController(w1, 'vanguard', 'part1_building');
   skipTut.skipStep(w1);
-  assert.equal(skipTut.getState().stepId, 'build_supply');
+  assert.equal(skipTut.getState().stepId, 'train_scv');
   skipTut.dismiss();
   assert.equal(skipTut.getState().active, false);
 });
@@ -1693,7 +1888,8 @@ test('Tutorial: destroying enemy HQ before patrol completes chapter and advances
   const cases = [
     { partId: 'part3_battling', faction: 'vanguard', enemyFaction: 'swarm', stepId: 'win_skirmish', expectedNext: 'part4_factions' },
     { partId: 'part4_factions', faction: 'swarm', enemyFaction: 'vanguard', stepId: 'swarm_skirmish', expectedNext: 'part5_lotus' },
-    { partId: 'part5_lotus', faction: 'lotus', enemyFaction: 'vanguard', stepId: 'lotus_skirmish', expectedNext: null },
+    { partId: 'part5_lotus', faction: 'lotus', enemyFaction: 'vanguard', stepId: 'lotus_skirmish', expectedNext: 'part6_skirmish' },
+    { partId: 'part6_skirmish', faction: 'vanguard', enemyFaction: 'swarm', stepId: 'battle_defend_raid', expectedNext: null },
   ];
 
   for (const tc of cases) {
@@ -1737,5 +1933,68 @@ test('Tutorial: destroying enemy HQ before patrol completes chapter and advances
     const nextTick = tut.update(world);
     assert.equal(nextTick.advanced, false, `${tc.partId}: subsequent update should not re-trigger advance`);
     assert.equal(nextTick.finished, true);
+  }
+});
+
+test('SoundEngine: master, SFX, and UI volume controls clamp to [0, 1] and sync with mute state', () => {
+  const sfx = new SoundEngine();
+  assert.equal(sfx.isMuted(), false);
+  assert.equal(sfx.getMasterVolume(), 0.8);
+  assert.equal(sfx.getSfxVolume(), 1.0);
+  assert.equal(sfx.getUiVolume(), 1.0);
+
+  sfx.setMasterVolume(0.5);
+  sfx.setSfxVolume(0.65);
+  sfx.setUiVolume(0.35);
+  assert.equal(sfx.getMasterVolume(), 0.5);
+  assert.equal(sfx.getSfxVolume(), 0.65);
+  assert.equal(sfx.getUiVolume(), 0.35);
+
+  // Out-of-bounds and NaN values must clamp safely
+  sfx.setMasterVolume(2.5);
+  sfx.setSfxVolume(-0.4);
+  sfx.setUiVolume(Number.NaN);
+  assert.equal(sfx.getMasterVolume(), 1);
+  assert.equal(sfx.getSfxVolume(), 0);
+  assert.equal(sfx.getUiVolume(), 0);
+
+  sfx.setMuted(true);
+  assert.equal(sfx.isMuted(), true);
+  sfx.setMuted(false);
+  assert.equal(sfx.isMuted(), false);
+});
+
+test('Map shuffle: resolveMapId supports explicit maps, random shuffle, and rejects prototype keys', () => {
+  assert.equal(resolveMapId('twin_bridges'), 'twin_bridges');
+  assert.equal(resolveMapId('volcano_basin'), 'volcano_basin');
+  assert.equal(resolveMapId('astro_deck'), 'astro_deck');
+
+  // Deterministic RNG verifies every map in MAP_LIST can be shuffled
+  assert.equal(resolveMapId('random', () => 0.0), MAP_LIST[0].id);
+  assert.equal(resolveMapId('random', () => 0.5), MAP_LIST[1].id);
+  assert.equal(resolveMapId('random', () => 0.99), MAP_LIST[2].id);
+  assert.ok(Object.hasOwn(MAPS, getRandomMapId()));
+
+  // Invalid / prototype keys fall back safely
+  assert.equal(resolveMapId('__proto__'), 'twin_bridges');
+  assert.equal(resolveMapId('toString'), 'twin_bridges');
+  assert.equal(resolveMapId(null), 'twin_bridges');
+});
+
+test('Hold-for-info compact cards: all buildings have <= 4 word descriptions and all troops have main stats', () => {
+  for (const faction of FACTION_LIST) {
+    for (const [bId, bDef] of Object.entries(faction.buildings || {})) {
+      const desc = BUILDING_SHORT_DESC[bId];
+      assert.ok(desc, `Missing short description for ${faction.id}.${bId}`);
+      const wordCount = desc.trim().split(/\s+/).length;
+      assert.ok(wordCount <= 4, `Description for ${faction.id}.${bId} exceeds 4 words: "${desc}" (${wordCount})`);
+      const info = getCompactBuildingInfo(faction.id, bId);
+      assert.ok(info && info.statsLine.includes(`HP ${bDef.hp}`), `Expected HP in compact building stats for ${bId}`);
+    }
+    for (const [uId, uDef] of Object.entries(faction.units || {})) {
+      const info = getCompactUnitInfo(faction.id, uId);
+      assert.ok(info && info.statsLine.includes(`HP ${uDef.hp}`), `Expected HP in compact unit stats for ${uId}`);
+      assert.ok(info.detailLine.length > 0, `Expected combat/role detail line for ${faction.id}.${uId}`);
+    }
   }
 });

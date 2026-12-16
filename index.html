@@ -110,7 +110,7 @@
             <div id="tutorial-mode-note" class="tutorial-mode-note hidden">
               <div class="tut-mode-intro">
                 <span class="ico-slot" data-ico="mode_tutorial" data-ico-class="ico-sm"></span>
-                <span><strong>Starfront Academy (5 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
+                <span><strong>Starfront Academy (6 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
               </div>
               <div id="tutorial-part-list" class="tut-part-grid">
                 <button class="tut-part-card active" type="button" data-tut-part="part1_building">
@@ -118,8 +118,8 @@
                     <span class="tut-part-num">PART 1</span>
                     <span id="tut-done-part1_building" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>Resources &amp; Building</span></div>
-                  <div class="tut-part-desc">Minerals, Gold, Gas, Capacity &amp; Barracks</div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>SCVs, Resources &amp; Building</span></div>
+                  <div class="tut-part-desc">SCVs, Blue/Gold Crystals, Gas &amp; Barracks</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part2_army">
                   <div class="tut-part-top">
@@ -145,7 +145,7 @@
                   <div class="tut-part-name"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Kryll Swarm Faction</span></div>
                   <div class="tut-part-desc">Bio-Creep, Twin Buglings, Roaches &amp; Frenzy</div>
                 </button>
-                <button class="tut-part-card tut-part-wide" type="button" data-tut-part="part5_lotus">
+                <button class="tut-part-card" type="button" data-tut-part="part5_lotus">
                   <div class="tut-part-top">
                     <span class="tut-part-num">PART 5</span>
                     <span id="tut-done-part5_lotus" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
@@ -153,15 +153,24 @@
                   <div class="tut-part-name"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Covenant Faction</span></div>
                   <div class="tut-part-desc">Chi Shields, Set Warp-In Point, Blink &amp; Chrono</div>
                 </button>
+                <button class="tut-part-card" type="button" data-tut-part="part6_skirmish">
+                  <div class="tut-part-top">
+                    <span class="tut-part-num">PART 6</span>
+                    <span id="tut-done-part6_skirmish" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
+                  </div>
+                  <div class="tut-part-name"><span class="ico-slot" data-ico="trophy" data-ico-class="ico-sm"></span><span>First Real Battle</span></div>
+                  <div class="tut-part-desc">Super-Easy AI: Defend 1-Min Raids &amp; Push Hive</div>
+                </button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Arena Map Selection -->
-        <div class="cartoon-panel">
+        <!-- Arena Map Selection (vs AI, Testing & 1v1 Live) -->
+        <div id="arena-panel" class="cartoon-panel">
           <div class="panel-label">ARENA BATTLEFIELD</div>
-          <div id="arena-cards" class="card-grid three-col">
+          <div id="arena-mp-note" class="arena-mp-note hidden">Room Creator picks the arena · Quick Match plays a Random map</div>
+          <div id="arena-cards" class="card-grid two-col">
             <button class="select-card arena-card active" type="button" data-map="twin_bridges">
               <div class="arena-swatch swatch-bridges"></div>
               <div class="card-title-sm">Twin Bridges</div>
@@ -176,6 +185,11 @@
               <div class="arena-swatch swatch-astro"></div>
               <div class="card-title-sm">Astro-Deck</div>
               <div class="card-meta">Space Station</div>
+            </button>
+            <button class="select-card arena-card" type="button" data-map="random">
+              <div class="arena-swatch swatch-random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-sm"></span></div>
+              <div class="card-title-sm">Random</div>
+              <div class="card-meta">Shuffle Arena</div>
             </button>
           </div>
         </div>
@@ -223,7 +237,7 @@
         </div>
 
         <div class="hud-right">
-          <button id="hud-clock" class="hud-clock" type="button" data-hud-info="clock" title="Match Clock">3:30</button>
+          <button id="hud-clock" class="hud-clock" type="button" data-hud-info="clock" title="Match Clock"><span class="clock-phase"></span><span class="clock-time">3:30</span></button>
           <button id="btn-hud-mute" class="hud-mini-btn" type="button" aria-label="Mute Sound" title="Sound"><span class="ico-slot" data-ico="sound_on"></span></button>
           <button id="btn-hud-pause" class="hud-mini-btn" type="button" aria-label="Pause and Guide" title="Pause / Guide"><span class="ico-slot" data-ico="pause"></span></button>
         </div>
@@ -238,28 +252,26 @@
         <div id="hud-info-body" class="hud-info-body"></div>
       </div>
 
-      <!-- Interactive Tutorial Banner (docked above canvas — never blocks the map!) -->
-      <div id="tutorial-banner" class="tutorial-banner hidden" role="status" aria-live="polite">
-        <div class="tut-main">
+      <!-- Center Battlefield Canvas (flex: 1, 100% map visible — never resized by overlays) -->
+      <main id="arena-wrap" class="arena-wrap">
+        <canvas id="battle-canvas" class="battle-canvas"></canvas>
+
+        <!-- Floating Interactive Tutorial Panel (overlaid strategically on top or bottom of map) -->
+        <div id="tutorial-banner" class="tutorial-banner pos-top hidden" role="status" aria-live="polite">
           <div class="tut-top">
-            <span id="tutorial-step-badge" class="tut-badge">STEP 1/9</span>
+            <span id="tutorial-step-badge" class="tut-badge">STEP 1/8</span>
             <span id="tutorial-title" class="tut-title">Build Capacity</span>
             <div class="tut-progress-track">
-              <div id="tutorial-progress-fill" class="tut-progress-fill" style="width:11%"></div>
+              <div id="tutorial-progress-fill" class="tut-progress-fill" style="width:12%"></div>
+            </div>
+            <div class="tut-actions">
+              <button id="btn-tutorial-next" class="tut-btn tut-next hidden" type="button" title="Continue to Next Part"><span>Next Part</span><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span></button>
+              <button id="btn-tutorial-skip" class="tut-btn tut-skip" type="button" title="Skip this step"><span>Skip</span><span class="ico-slot" data-ico="skip" data-ico-class="ico-sm"></span></button>
+              <button id="btn-tutorial-close" class="tut-btn tut-close" type="button" title="Hide tutorial"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
             </div>
           </div>
           <div id="tutorial-text" class="tut-text">Tap or drag a Capacity building onto open grass near your base.</div>
         </div>
-        <div class="tut-actions">
-          <button id="btn-tutorial-next" class="tut-btn tut-next hidden" type="button" title="Continue to Next Part"><span>Next Part</span><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span></button>
-          <button id="btn-tutorial-skip" class="tut-btn tut-skip" type="button" title="Skip this step"><span>Skip</span><span class="ico-slot" data-ico="skip" data-ico-class="ico-sm"></span></button>
-          <button id="btn-tutorial-close" class="tut-btn tut-close" type="button" title="Hide tutorial"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
-        </div>
-      </div>
-
-      <!-- Center Battlefield Canvas (flex: 1, 100% map visible) -->
-      <main id="arena-wrap" class="arena-wrap">
-        <canvas id="battle-canvas" class="battle-canvas"></canvas>
 
         <!-- Tutorial Map Callout (matches floating UI pointer bob speed & smoothness) -->
         <div id="tutorial-map-tag" class="tut-map-tag above hidden" aria-hidden="true">
@@ -267,14 +279,23 @@
           <span class="tut-map-arrow"></span>
         </div>
 
-        <!-- Floating Context Prompt / Toast Chip -->
+        <!-- Floating Context Prompt (Ability Targeting / Rally Cancel only) -->
         <div id="arena-prompt-chip" class="arena-prompt-chip hidden">
-          <span id="arena-prompt-text">Tap map to send units</span>
+          <span id="arena-prompt-text"></span>
           <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
         </div>
 
-        <!-- Brief Alert Toast -->
-        <div id="arena-alert-toast" class="arena-alert-toast hidden"></div>
+        <!-- Center-of-Map Phase Reminder Banner (Overtime / Tiebreaker) -->
+        <div id="arena-phase-banner" class="arena-phase-banner hidden" aria-live="polite">
+          <div id="arena-phase-title" class="arena-phase-title"></div>
+          <div id="arena-phase-sub" class="arena-phase-sub"></div>
+        </div>
+
+        <!-- Center-of-Map Final 15-Second Tiebreaker Countdown -->
+        <div id="arena-countdown" class="arena-countdown hidden" aria-live="polite">
+          <span class="arena-countdown-label">TIEBREAKER IN</span>
+          <span id="arena-countdown-num" class="arena-countdown-num">15</span>
+        </div>
       </main>
 
       <!-- Bottom Command Deck (~175px) -->
@@ -357,17 +378,17 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.2 · Build 25</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.3 · Build 26</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
         <div id="inmatch-pause-bar" class="inmatch-pause-bar hidden">
           <button id="btn-pause-resume" class="chunky-btn btn-lime btn-sm" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span><span>Resume</span></button>
-          <button id="btn-pause-mute" class="chunky-btn btn-white btn-sm" type="button"><span class="ico-slot" data-ico="sound_on" data-ico-class="ico-sm"></span><span>Sound</span></button>
           <button id="btn-pause-quit" class="chunky-btn btn-coral btn-sm" type="button"><span class="ico-slot" data-ico="quit" data-ico-class="ico-sm"></span><span>Quit to Lobby</span></button>
         </div>
 
         <div class="guide-tabs">
+          <button class="guide-tab" type="button" data-gtab="settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-sm"></span><span>Settings</span></button>
           <button class="guide-tab active" type="button" data-gtab="howto">How to Play</button>
           <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard Tech</span></button>
           <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm Tech</span></button>

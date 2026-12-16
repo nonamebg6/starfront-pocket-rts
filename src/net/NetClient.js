@@ -249,7 +249,7 @@ export class NetClient {
     });
   }
 
-  quickMatch({ faction = 'vanguard', mapId = 'twin_bridges' } = {}) {
+  quickMatch({ faction = 'vanguard', mapId = 'random' } = {}) {
     this.faction = faction;
     this.mapId = mapId;
     return this._send({ type: 'quick_match', faction, mapId });

@@ -365,3 +365,18 @@ export const MAP_LIST = Object.freeze([twin_bridges, volcano_basin, astro_deck])
 export function getMap(mapId) {
   return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? MAPS[mapId] : null;
 }
+
+export function getRandomMapId(rng = Math.random) {
+  const n = MAP_LIST.length;
+  if (n <= 0) return 'twin_bridges';
+  const r = Number(rng());
+  const idx = Number.isFinite(r) ? Math.abs(Math.floor(r * n)) % n : 0;
+  return MAP_LIST[idx]?.id || 'twin_bridges';
+}
+
+export function resolveMapId(mapId, rng = Math.random) {
+  if (mapId === 'random') {
+    return getRandomMapId(rng);
+  }
+  return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? mapId : 'twin_bridges';
+}
