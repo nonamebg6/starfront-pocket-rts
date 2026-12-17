@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v59';
+const CACHE_NAME = 'starfront-pocket-v61';
 
 const PRECACHE_URLS = [
   '/',
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === '/ws' || url.pathname === '/health') return;
+  if (url.pathname === '/ws' || url.pathname === '/health' || url.pathname.startsWith('/api/')) return;
 
   const netReq =
     request.mode === 'navigate'

@@ -347,6 +347,39 @@ h6 {
   padding: 8px 10px;
 }
 
+.online-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #fffdf5;
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+  font-family: var(--font-main);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 1.5px solid var(--ink);
+  flex-shrink: 0;
+}
+
+.online-label {
+  color: #475569;
+  font-weight: 400;
+}
+
 .brand-logo {
   width: 40px;
   height: 40px;

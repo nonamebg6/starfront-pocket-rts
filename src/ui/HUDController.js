@@ -384,7 +384,8 @@ export class HUDController {
     this._el = {
       lobbyScreen: id('lobby-screen'),
       gameScreen: id('game-screen'),
-      btnLobbySound: id('btn-lobby-sound'),
+      lobbyOnlinePill: id('lobby-online-pill'),
+      lobbyOnlineCount: id('lobby-online-count'),
       btnModeAi: id('btn-mode-ai'),
       btnModeMp: id('btn-mode-mp'),
       btnModeTutorial: id('btn-mode-tutorial'),
@@ -536,8 +537,7 @@ export class HUDController {
       this._syncLobbyUI();
     });
 
-    // Sound buttons
-    el.btnLobbySound?.addEventListener('click', () => this.callbacks.onToggleMute?.());
+    // Sound button
     el.btnHudMute?.addEventListener('click', () => this.callbacks.onToggleMute?.());
 
     // Faction cards
@@ -1337,8 +1337,19 @@ export class HUDController {
 
   setMuteUI(muted) {
     const iconHtml = renderIcon(muted ? 'sound_off' : 'sound_on');
-    if (this._el.btnLobbySound) this._el.btnLobbySound.innerHTML = iconHtml;
     if (this._el.btnHudMute) this._el.btnHudMute.innerHTML = iconHtml;
+  }
+
+  setOnlineCount(count) {
+    const pill = this._el.lobbyOnlinePill;
+    const val = this._el.lobbyOnlineCount;
+    if (!pill || !val) return;
+    if (count == null || !Number.isFinite(count) || count < 0) {
+      pill.classList.add('hidden');
+      return;
+    }
+    pill.classList.remove('hidden');
+    val.textContent = String(Math.max(1, Math.floor(count)));
   }
 
   showLobbyScreen() {

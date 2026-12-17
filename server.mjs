@@ -83,6 +83,16 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
   const rooms = new MultiplayerRooms(roomLimits);
+  const presenceMap = new Map(); // sid -> expiresAtMs
+  const PRESENCE_TTL_MS = 45000;
+  const MAX_PRESENCE_ENTRIES = 2000;
+  const SID_RE = /^[A-Za-z0-9_-]{8,40}$/;
+
+  function prunePresence(now) {
+    for (const [sid, exp] of presenceMap) {
+      if (exp <= now) presenceMap.delete(sid);
+    }
+  }
 
   const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
@@ -100,6 +110,31 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
     }
     const qIdx = rawUrl.indexOf('?');
     const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+
+    if (rawPathname === '/api/presence') {
+      const now = Date.now();
+      prunePresence(now);
+      const queryStr = qIdx === -1 ? '' : rawUrl.slice(qIdx + 1);
+      const params = new URLSearchParams(queryStr);
+      const sid = params.get('sid') || '';
+      if (SID_RE.test(sid)) {
+        if (params.get('leave') === '1') {
+          presenceMap.delete(sid);
+        } else if (presenceMap.has(sid) || presenceMap.size < MAX_PRESENCE_ENTRIES) {
+          presenceMap.set(sid, now + PRESENCE_TTL_MS);
+        }
+      }
+      const online = Math.max(presenceMap.size, rooms.clients.size);
+      const payload = Buffer.from(JSON.stringify({ ok: true, online }), 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': payload.length,
+        'Cache-Control': 'no-store',
+        ...SECURITY_HEADERS,
+      });
+      res.end(method === 'HEAD' ? undefined : payload);
+      return;
+    }
 
     if (rawPathname === '/health') {
       const payload = Buffer.from(

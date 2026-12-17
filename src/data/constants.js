@@ -1,7 +1,7 @@
 import { BALANCE } from '../../balance.js';
 
-export const APP_VERSION = '1.1.3';
-export const APP_BUILD = 26;
+export const APP_VERSION = '1.1.4';
+export const APP_BUILD = 27;
 export const APP_VERSION_LABEL = `v${APP_VERSION} · Build ${APP_BUILD}`;
 
 export const WORLD_WIDTH = 540;

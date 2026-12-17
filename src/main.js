@@ -411,6 +411,7 @@ class StarfrontApp {
     this._wireNetworkEvents();
     this._bindGlobalListeners();
     this._registerServiceWorker();
+    this._startPresenceHeartbeat();
     const initialSettings = this.hud.getSettings();
     this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
     this.sound.setSfxVolume((initialSettings.sfxVolume ?? 100) / 100);
@@ -448,6 +449,54 @@ class StarfrontApp {
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
     window.addEventListener('resize', () => this.renderer.resize());
+  }
+
+  _createPresenceSid() {
+    try {
+      const bytes = new Uint8Array(10);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch {
+      return `tab_${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
+    }
+  }
+
+  _startPresenceHeartbeat() {
+    this._presenceSid = this._createPresenceSid();
+    const ping = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try {
+        const res = await fetch(
+          `/api/presence?sid=${encodeURIComponent(this._presenceSid)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data?.online === 'number') {
+          this.hud.setOnlineCount(data.online);
+        }
+      } catch {
+        // Offline / static file fallback: leave current pill untouched
+      }
+    };
+
+    ping();
+    this._presenceTimer = window.setInterval(ping, 18000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        ping();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      try {
+        fetch(`/api/presence?sid=${encodeURIComponent(this._presenceSid)}&leave=1`, {
+          keepalive: true,
+          cache: 'no-store',
+        }).catch(() => {});
+      } catch {
+        // Ignore unload errors
+      }
+    });
   }
 
   _registerServiceWorker() {

@@ -550,3 +550,30 @@ test('Multiplayer map rules: room creator chooses map (or random), Quick Match a
   assert.ok(validMaps.has(qm0.mapId), `Quick Match must pick a valid arena, got ${qm0.mapId}`);
   assert.equal(qm0.mapId, qm1.mapId, 'Both Quick Match players must share the same rolled arena');
 });
+
+test('Presence API: tracks active player count, handles leave=1, and ignores malformed session IDs', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  t.after(async () => {
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const p1 = await httpGet(port, '/api/presence?sid=player_session_01');
+  assert.equal(p1.status, 200);
+  assert.equal(p1.headers['cache-control'], 'no-store');
+  assert.equal(JSON.parse(p1.body.toString('utf8')).online, 1);
+
+  const p2 = await httpGet(port, '/api/presence?sid=player_session_02');
+  assert.equal(JSON.parse(p2.body.toString('utf8')).online, 2);
+
+  // Malformed SID should not inflate count
+  const bad = await httpGet(port, '/api/presence?sid=bad!id');
+  assert.equal(JSON.parse(bad.body.toString('utf8')).online, 2);
+
+  // Leaving decrements active count immediately
+  const leave1 = await httpGet(port, '/api/presence?sid=player_session_01&leave=1');
+  assert.equal(JSON.parse(leave1.body.toString('utf8')).online, 1);
+});
