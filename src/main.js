@@ -134,6 +134,7 @@ class StarfrontApp {
       onDragPlaceDrop: (clientX, clientY, pointerType) =>
         this.input?.confirmPlacementAtClientPoint(clientX, clientY, pointerType),
       onRematch: () => this.handleRematch(),
+      onSurrender: () => this.surrenderMatch(),
       onQuitToLobby: () => this.returnToLobby(),
       onHudInfoOpened: (key) => {
         this.tutorial?.onHudInfoOpened?.(key);
@@ -924,6 +925,38 @@ class StarfrontApp {
       this.net.requestRematch();
       this.hud.setPostMatchMpStatus('Voted for Rematch! Waiting for opponent...', true);
     }
+  }
+
+  surrenderMatch() {
+    this._clearTutorialAutoAdvance();
+    if (this.mode === 'ai' && this.world) {
+      this.world.applyPlayerCommand(this.viewerTeam, { type: 'surrender' });
+      const snap = this.world.serializeForTeam(this.viewerTeam);
+      const adapted = adaptSnapshotForRenderer(snap);
+      this.currentSnapshot = adapted;
+      if (adapted.audioEvents?.length) {
+        this.sound.processEvents(normalizeAudioEvents(adapted.audioEvents));
+      }
+      this.hud.updateFromSnapshot(adapted);
+      this.renderer.render(adapted, this.hud.uiState);
+      return;
+    }
+    if (this.mode === 'mp') {
+      const sent = this.net.sendCommand({ type: 'surrender' });
+      if (!sent) {
+        const snap = this.currentSnapshot || {};
+        this.hud.showPostMatch({
+          ...snap,
+          status: MATCH_STATUS.ENDED,
+          viewerTeam: this.viewerTeam,
+          winnerTeam: 1 - this.viewerTeam,
+          winReason: 'surrender',
+        });
+        this.hud.setPostMatchMpStatus('Disconnected from server.', true);
+      }
+      return;
+    }
+    this.returnToLobby();
   }
 
   returnToLobby() {

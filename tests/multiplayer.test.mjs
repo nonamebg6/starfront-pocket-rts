@@ -390,6 +390,19 @@ test('WebSocket RFC-6455 multiplayer room lifecycle, dual-team commands, and str
     false,
     'Team 1 must still not see Team 0 buildings/units after build commands'
   );
+
+  // 5. Team 0 surrenders -> both clients receive ended snapshot with Team 1 victorious
+  ws0.sendJson({ type: 'cmd', cmd: { type: 'surrender' } });
+  const [surrenderAck, endSnap0, endSnap1] = await Promise.all([
+    ws0.waitForMessage((m) => m.type === 'cmd_ack'),
+    ws0.waitForMessage((m) => m.type === 'state' && m.snapshot.status === 'ended'),
+    ws1.waitForMessage((m) => m.type === 'state' && m.snapshot.status === 'ended'),
+  ]);
+  assert.equal(surrenderAck.ok, true);
+  assert.equal(endSnap0.snapshot.winnerTeam, 1);
+  assert.equal(endSnap0.snapshot.winReason, 'surrender');
+  assert.equal(endSnap1.snapshot.winnerTeam, 1);
+  assert.equal(endSnap1.snapshot.winReason, 'surrender');
 });
 
 function rawWsUpgradeRequest(port, extraHeaders = []) {

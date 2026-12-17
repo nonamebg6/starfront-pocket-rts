@@ -2172,3 +2172,25 @@ test('Hold-for-info compact cards: all buildings have <= 4 word descriptions and
     }
   }
 });
+
+test('Surrender: ends match immediately with opponent winning and winReason="surrender"', () => {
+  const world = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  assert.equal(world.status, MATCH_STATUS.PLAYING);
+
+  const res = world.applyPlayerCommand(0, { type: 'surrender' });
+  assert.equal(res.ok, true);
+  assert.equal(world.status, MATCH_STATUS.ENDED);
+  assert.equal(world.winnerTeam, 1);
+  assert.equal(world.winReason, 'surrender');
+
+  const snap0 = world.serializeForTeam(0);
+  const snap1 = world.serializeForTeam(1);
+  assert.equal(snap0.status, MATCH_STATUS.ENDED);
+  assert.equal(snap0.winnerTeam, 1);
+  assert.equal(snap0.winReason, 'surrender');
+  assert.ok(snap0.endStats, 'Surrender snapshot must include endStats for post-match screen');
+  assert.equal(snap1.winnerTeam, 1);
+
+  const dup = world.applyPlayerCommand(1, { type: 'surrender' });
+  assert.equal(dup.ok, false, 'Cannot surrender after match already ended');
+});

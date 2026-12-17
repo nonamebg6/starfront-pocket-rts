@@ -965,7 +965,11 @@ export class HUDController {
     el.btnPauseResume?.addEventListener('click', () => this.closeGuideModal());
     el.btnPauseQuit?.addEventListener('click', () => {
       this.closeGuideModal();
-      this.callbacks.onQuitToLobby?.();
+      if (this.callbacks.onSurrender) {
+        this.callbacks.onSurrender();
+      } else {
+        this.callbacks.onQuitToLobby?.();
+      }
     });
     el.guideModal?.querySelectorAll('[data-gtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3753,6 +3757,7 @@ export class HUDController {
       elimination: 'HQ ELIMINATION',
       sudden_death: 'OVERTIME SUDDEN DEATH',
       tiebreaker: 'TIEBREAKER',
+      surrender: 'SURRENDER',
     };
     const reasonText = reasonMap[snapshot.winReason] || String(snapshot.winReason || 'MATCH ENDED').toUpperCase();
     const durStr = formatClock(endStats?.duration ?? snapshot.time ?? 0);

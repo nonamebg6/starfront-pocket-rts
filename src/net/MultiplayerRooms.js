@@ -539,6 +539,11 @@ export class MultiplayerRooms {
     }
 
     this._send(client, { type: 'cmd_ack', ok, reason });
+
+    if (room.world.status === 'ended') {
+      this._broadcastTeamSnapshots(room);
+      this._stopRoomLoop(room);
+    }
   }
 
   _onRematchVote(client) {

@@ -1436,6 +1436,9 @@ export class GameWorld {
       case 'command_ability':
         return this.useCommandAbility(t, cmd.abilityId, cmd.target || null);
 
+      case 'surrender':
+        return this.surrender(t);
+
       default:
         return { ok: false, reason: `Unknown command type: ${cmd.type}` };
     }
@@ -2010,6 +2013,15 @@ export class GameWorld {
       }
       this._endMatch(winner, 'tiebreaker');
     }
+  }
+
+  surrender(team) {
+    if (this.status === MATCH_STATUS.ENDED) {
+      return { ok: false, reason: 'Match already ended' };
+    }
+    const t = team === 1 ? 1 : 0;
+    this._endMatch(1 - t, 'surrender');
+    return { ok: true };
   }
 
   _endMatch(winnerTeam, winReason) {
