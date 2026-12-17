@@ -70,7 +70,7 @@
 
         <!-- Faction Selection -->
         <div class="cartoon-panel">
-          <div class="panel-label">YOUR FACTION</div>
+          <div id="player-faction-label" class="panel-label">YOUR FACTION</div>
           <div id="player-faction-cards" class="card-grid three-col">
             <button class="select-card faction-card active" type="button" data-faction="vanguard">
               <div class="card-badge badge-cyan">MECH &amp; LASER</div>
@@ -95,6 +95,7 @@
           </div>
 
           <!-- Bot Opponent Settings -->
+          <div id="tutorial-panel-label" class="panel-label hidden">STARFRONT ACADEMY</div>
           <div id="ai-options-wrap" class="ai-options-wrap">
             <div id="ai-opponent-row" class="sub-row">
               <span class="sub-label">OPPONENT</span>
@@ -354,7 +355,6 @@
             <span id="placement-status-label" class="placement-label">Tap/Drag Map to Place</span>
             <div class="placement-actions">
               <button id="btn-place-cancel" class="chunky-btn btn-coral btn-xs" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
-              <button id="btn-place-confirm" class="chunky-btn btn-lime btn-xs" type="button"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span><span>Place</span></button>
             </div>
           </div>
 
@@ -411,7 +411,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.5 · Build 28</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.6 · Build 29</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -532,7 +532,7 @@
           </div>
         </div>
 
-        <button id="btn-test-settings-done" class="chunky-btn btn-lime btn-sm test-settings-done-btn" type="button">
+        <button id="btn-test-settings-done" class="chunky-btn btn-yellow btn-sm test-settings-done-btn" type="button">
           <span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span>
           <span>Resume Testing</span>
         </button>

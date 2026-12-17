@@ -406,7 +406,9 @@ export class HUDController {
       mpStatusText: id('mp-status-text'),
       btnMpCancel: id('btn-mp-cancel'),
       mpErrorText: id('mp-error-text'),
+      playerFactionLabel: id('player-faction-label'),
       playerFactionCards: id('player-faction-cards'),
+      tutorialPanelLabel: id('tutorial-panel-label'),
       aiOptionsWrap: id('ai-options-wrap'),
       aiOpponentRow: id('ai-opponent-row'),
       aiFactionPills: id('ai-faction-pills'),
@@ -461,7 +463,6 @@ export class HUDController {
       placementConfirmBar: id('placement-confirm-bar'),
       placementStatusLabel: id('placement-status-label'),
       btnPlaceCancel: id('btn-place-cancel'),
-      btnPlaceConfirm: id('btn-place-confirm'),
       deckDragCancelWrap: id('deck-drag-cancel-wrap'),
       deckDragCancel: id('deck-drag-cancel'),
       deckDragCancelSub: id('deck-drag-cancel-sub'),
@@ -739,11 +740,6 @@ export class HUDController {
     el.deckDragCancel?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('cancel');
       this.cancelTransientModes();
-    });
-    el.btnPlaceConfirm?.addEventListener('click', () => {
-      const pm = this.uiState.placementMode;
-      if (!pm || pm.tileX == null || pm.tileY == null || !pm.valid) return;
-      this.callbacks.onConfirmPlacement?.(pm.buildingTypeId, pm.tileX, pm.tileY);
     });
 
     // Bottom Command Deck Tabs
@@ -1074,7 +1070,11 @@ export class HUDController {
     el.btnModeTutorial?.classList.toggle('active', isTut);
     el.btnModeTest?.classList.toggle('active', isTest);
     el.mpPanel?.classList.toggle('hidden', !isMp);
+    el.playerFactionLabel?.classList.toggle('hidden', isTut);
+    el.playerFactionCards?.classList.toggle('hidden', isTut);
+    el.tutorialPanelLabel?.classList.toggle('hidden', !isTut);
     el.aiOptionsWrap?.classList.toggle('hidden', isMp);
+    el.aiOptionsWrap?.classList.toggle('is-tutorial', isTut);
     el.aiOpponentRow?.classList.toggle('hidden', isTut);
     el.aiDiffRow?.classList.toggle('hidden', isTest || isTut);
     el.aiStyleRow?.classList.toggle('hidden', isTest || isTut);
@@ -3255,9 +3255,6 @@ export class HUDController {
           } else {
             el.placementStatusLabel.innerHTML = `${renderIcon('cancel', 'ico-sm')}<span>${escapeHtml(pm.reason)}</span>`;
           }
-        }
-        if (el.btnPlaceConfirm) {
-          el.btnPlaceConfirm.disabled = !(pm.tileX != null && pm.tileY != null && pm.valid);
         }
       }
     }

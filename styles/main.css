@@ -744,7 +744,7 @@ h6 {
 
 .faction-card-random {
   grid-column: 1 / -1;
-  margin-top: 5px;
+  margin-top: 3px;
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -940,6 +940,12 @@ h6 {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.ai-options-wrap.is-tutorial {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 .sub-row {
@@ -1501,7 +1507,7 @@ h6 {
 }
 
 .tut-next {
-  background: var(--lime);
+  background: var(--yellow);
 }
 
 .tut-close {
@@ -2007,7 +2013,7 @@ h6 {
 }
 
 .build-card.armed {
-  background: var(--lime-bright);
+  background: var(--yellow);
   outline: 2px solid var(--ink);
 }
 
@@ -2236,7 +2242,7 @@ h6 {
 }
 
 .chip-order.active {
-  background: #a3e635;
+  background: #facc15;
 }
 
 .chip-bind {
@@ -2713,7 +2719,7 @@ h6 {
 }
 
 .settings-toggle.is-on {
-  background: #a3e635;
+  background: #facc15;
   color: var(--ink);
 }
 
@@ -2894,7 +2900,7 @@ h6 {
 
 .test-choice-btn.active {
   border: 2px solid var(--ink);
-  background: #a3e635;
+  background: #facc15;
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
