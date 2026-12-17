@@ -1,6 +1,6 @@
 import { BALANCE } from '../balance.js';
 import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
-import { getBuildingDef, getFaction } from './data/factions.js';
+import { getBuildingDef, getFaction, resolveFactionId } from './data/factions.js';
 import { getMap, resolveMapId } from './data/maps.js';
 import { GameWorld } from './sim/GameWorld.js';
 import { Pathing } from './sim/Pathing.js';
@@ -86,6 +86,7 @@ class StarfrontApp {
     this.world = null;
     this.ai = null;
     this.tutorial = null;
+    this.testSettings = null;
     this.viewerTeam = 0;
     this.mpPathing = null;
     this.mpFactionIds = ['vanguard', 'swarm'];
@@ -119,6 +120,7 @@ class StarfrontApp {
         this.sound.setMuted(Boolean(settings.muted));
         this.hud.setMuteUI(this.sound.isMuted());
       },
+      onTestSettingsChange: (patch) => this.updateTestSettings(patch),
       onLaunchAi: (cfg) => this.startAiMatch(cfg),
       onMpCreateRoom: (cfg) => this.mpCreateRoom(cfg),
       onMpJoinRoom: (code, cfg) => this.mpJoinRoom(code, cfg),
@@ -461,13 +463,38 @@ class StarfrontApp {
     }
   }
 
+  _getPresenceIdentity() {
+    const SID_KEY = 'starfront_presence_sid_v1';
+    const GEN_KEY = 'starfront_presence_gen_v1';
+    let sid = '';
+    let gen = 1;
+    try {
+      const storedSid = window.sessionStorage?.getItem(SID_KEY);
+      if (storedSid && /^[A-Za-z0-9_-]{8,40}$/.test(storedSid)) {
+        sid = storedSid;
+      } else {
+        sid = this._createPresenceSid();
+        window.sessionStorage?.setItem(SID_KEY, sid);
+      }
+      const prevGen = Number.parseInt(window.sessionStorage?.getItem(GEN_KEY) || '0', 10);
+      gen = Number.isFinite(prevGen) && prevGen > 0 ? prevGen + 1 : 1;
+      window.sessionStorage?.setItem(GEN_KEY, String(gen));
+    } catch {
+      sid = sid || this._createPresenceSid();
+      gen = 1;
+    }
+    return { sid, gen };
+  }
+
   _startPresenceHeartbeat() {
-    this._presenceSid = this._createPresenceSid();
+    const { sid, gen } = this._getPresenceIdentity();
+    this._presenceSid = sid;
+    this._presenceGen = gen;
     const ping = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
         const res = await fetch(
-          `/api/presence?sid=${encodeURIComponent(this._presenceSid)}`,
+          `/api/presence?sid=${encodeURIComponent(this._presenceSid)}&gen=${this._presenceGen}`,
           { cache: 'no-store' }
         );
         if (!res.ok) return;
@@ -489,10 +516,13 @@ class StarfrontApp {
     });
     window.addEventListener('pagehide', () => {
       try {
-        fetch(`/api/presence?sid=${encodeURIComponent(this._presenceSid)}&leave=1`, {
-          keepalive: true,
-          cache: 'no-store',
-        }).catch(() => {});
+        fetch(
+          `/api/presence?sid=${encodeURIComponent(this._presenceSid)}&gen=${this._presenceGen}&leave=1`,
+          {
+            keepalive: true,
+            cache: 'no-store',
+          }
+        ).catch(() => {});
       } catch {
         // Ignore unload errors
       }
@@ -550,6 +580,7 @@ class StarfrontApp {
       this.world = null;
       this.ai = null;
       this.tutorial = null;
+      this.testSettings = null;
       this.viewerTeam = msg.team === 1 ? 1 : 0;
       this.mpMapId = msg.mapId || 'twin_bridges';
       this.mpFactionIds = [
@@ -559,6 +590,8 @@ class StarfrontApp {
       const map = getMap(this.mpMapId) || getMap('twin_bridges');
       this.mpPathing = new Pathing(map);
 
+      this.hud.setAiMatchInfo(null);
+      this.hud.setTestSettingsState(null);
       this.hud.setMpRoomState({ visible: false });
       this.hud.showGameScreen();
       this.renderer.resize();
@@ -676,12 +709,12 @@ class StarfrontApp {
     const tutPart = isTutorial
       ? getTutorialPart(cfg.tutorialPartId || this.hud.lobbyConfig.tutorialPartId || 'part1_building')
       : null;
-    const playerFaction = isTutorial ? tutPart.faction : cfg.playerFaction;
-    const aiFaction = isTutorial ? tutPart.enemyFaction : cfg.aiFaction;
+    const playerFaction = isTutorial ? tutPart.faction : resolveFactionId(cfg.playerFaction);
+    const aiFaction = isTutorial ? tutPart.enemyFaction : resolveFactionId(cfg.aiFaction);
     this._lastLobbyConfig = {
       ...cfg,
-      playerFaction,
-      aiFaction,
+      playerFaction: isTutorial ? tutPart.faction : cfg.playerFaction,
+      aiFaction: isTutorial ? tutPart.enemyFaction : cfg.aiFaction,
       tutorialPartId: tutPart?.id || cfg.tutorialPartId,
     };
     this.mode = 'ai';
@@ -694,18 +727,43 @@ class StarfrontApp {
       team1Faction: aiFaction,
       mapId: chosenMapId,
       passiveEnemy: isTesting,
+      testingMode: isTesting,
+      passiveTeam: isTesting ? 1 : null,
       tutorialMode: isTutorial,
     });
     if (isTutorial && tutPart) {
       setupTutorialWorld(this.world, tutPart.id);
     }
+    this.testSettings = isTesting
+      ? {
+          enabled: true,
+          viewerTeam: 0,
+          opponentMode: 'static', // 'static' | 'bot'
+          botDifficulty: cfg.difficulty || 'veteran',
+          botPersonality: cfg.aiPersonality || 'random',
+          fogEnabled: true,
+          instantBuild: false,
+          zeroCost: false,
+          team0Faction: playerFaction,
+          team1Faction: aiFaction,
+        }
+      : null;
     this.ai =
       isTesting || isTutorial
         ? null
         : new AICommander(this.world, {
             team: 1,
             difficulty: cfg.difficulty,
+            personality: cfg.aiPersonality || 'random',
           });
+    this.hud.setAiMatchInfo(
+      this.ai
+        ? {
+            difficultyLabel: this.ai.getDifficultyLabel(),
+            personalityLabel: this.ai.getPersonalityLabel(),
+          }
+        : null
+    );
     this.tutorial = isTutorial
       ? new TutorialController(this.world, playerFaction, tutPart.id)
       : null;
@@ -713,6 +771,7 @@ class StarfrontApp {
     this.hud.cancelTransientModes();
     this.hud.openConstructMenu();
     this.hud.showGameScreen();
+    this.hud.setTestSettingsState(this.testSettings);
     this.hud.uiState.tutorialSuppressPostMatch = Boolean(
       isTutorial && tutPart && getNextTutorialPartId(tutPart.id)
     );
@@ -729,6 +788,78 @@ class StarfrontApp {
     this.input.attach();
     this.sound.playUi('match_start');
     this._startLoop();
+  }
+
+  updateTestSettings(patch = {}) {
+    if (this.mode !== 'ai' || !this.world || !this.testSettings?.enabled) return;
+
+    const prevTeam = this.testSettings.viewerTeam;
+    if (patch.viewerTeam === 0 || patch.viewerTeam === 1) {
+      this.testSettings.viewerTeam = patch.viewerTeam;
+    }
+    if (patch.opponentMode === 'static' || patch.opponentMode === 'bot') {
+      this.testSettings.opponentMode = patch.opponentMode;
+    }
+    if (typeof patch.botDifficulty === 'string' && patch.botDifficulty) {
+      this.testSettings.botDifficulty = patch.botDifficulty;
+    }
+    if (typeof patch.botPersonality === 'string' && patch.botPersonality) {
+      this.testSettings.botPersonality = patch.botPersonality;
+    }
+    if (typeof patch.fogEnabled === 'boolean') {
+      this.testSettings.fogEnabled = patch.fogEnabled;
+      this.world.setFogEnabled(patch.fogEnabled);
+    }
+    if (typeof patch.instantBuild === 'boolean') {
+      this.testSettings.instantBuild = patch.instantBuild;
+    }
+    if (typeof patch.zeroCost === 'boolean') {
+      this.testSettings.zeroCost = patch.zeroCost;
+    }
+
+    const nextTeam = this.testSettings.viewerTeam;
+    if (nextTeam !== prevTeam) {
+      this.viewerTeam = nextTeam;
+      this.hud.resetForTeamSwitch();
+    }
+
+    const opponentTeam = 1 - this.viewerTeam;
+    if (this.testSettings.opponentMode === 'bot') {
+      this.world.setPassiveTeam(null);
+      this.world.setInstantBuild(this.testSettings.instantBuild, this.viewerTeam);
+      this.world.setZeroCost(this.testSettings.zeroCost, this.viewerTeam);
+      const needsNewAi =
+        !this.ai ||
+        this.ai.team !== opponentTeam ||
+        this.ai.difficulty !== this.testSettings.botDifficulty ||
+        this.ai.requestedPersonality !== this.testSettings.botPersonality;
+      if (needsNewAi) {
+        this.ai = new AICommander(this.world, {
+          team: opponentTeam,
+          difficulty: this.testSettings.botDifficulty,
+          personality: this.testSettings.botPersonality,
+        });
+      }
+      this.hud.setAiMatchInfo({
+        difficultyLabel: this.ai.getDifficultyLabel(),
+        personalityLabel: this.ai.getPersonalityLabel(),
+      });
+    } else {
+      this.ai = null;
+      this.world.setPassiveTeam(opponentTeam);
+      this.world.setInstantBuild(this.testSettings.instantBuild, null);
+      this.world.setZeroCost(this.testSettings.zeroCost, null);
+      this.hud.setAiMatchInfo(null);
+    }
+
+    this.hud.setTestSettingsState(this.testSettings);
+
+    // Refresh snapshot & render immediately so the switched perspective appears right away
+    const snap = this.world.serializeForTeam(this.viewerTeam);
+    const adapted = adaptSnapshotForRenderer(snap);
+    this.currentSnapshot = adapted;
+    this.hud.updateFromSnapshot(adapted);
+    this.renderer.render(adapted, this.hud.uiState);
   }
 
   validatePlacement(buildingTypeId, tileX, tileY) {
@@ -805,9 +936,11 @@ class StarfrontApp {
     this.world = null;
     this.ai = null;
     this.tutorial = null;
+    this.testSettings = null;
     this.mode = null;
     this.currentSnapshot = null;
     this.hud.updateTutorialBanner(null);
+    this.hud.setTestSettingsState(null);
     this.hud.setMpRoomState({ visible: false });
     this.hud.showLobbyScreen();
   }
@@ -822,7 +955,10 @@ class StarfrontApp {
       let snap = null;
       if (this.mode === 'ai' && this.world) {
         const guideOpen = !document.getElementById('guide-modal')?.classList.contains('hidden');
-        if (!guideOpen && this.world.status === MATCH_STATUS.PLAYING) {
+        const testSettingsOpen = !document
+          .getElementById('test-settings-modal')
+          ?.classList.contains('hidden');
+        if (!guideOpen && !testSettingsOpen && this.world.status === MATCH_STATUS.PLAYING) {
           this.world.update(dt);
           this.ai?.update(dt);
         }

@@ -83,14 +83,14 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
   const rooms = new MultiplayerRooms(roomLimits);
-  const presenceMap = new Map(); // sid -> expiresAtMs
+  const presenceMap = new Map(); // sid -> { exp, gen }
   const PRESENCE_TTL_MS = 45000;
   const MAX_PRESENCE_ENTRIES = 2000;
   const SID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 
   function prunePresence(now) {
-    for (const [sid, exp] of presenceMap) {
-      if (exp <= now) presenceMap.delete(sid);
+    for (const [sid, entry] of presenceMap) {
+      if (entry.exp <= now) presenceMap.delete(sid);
     }
   }
 
@@ -117,11 +117,18 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
       const queryStr = qIdx === -1 ? '' : rawUrl.slice(qIdx + 1);
       const params = new URLSearchParams(queryStr);
       const sid = params.get('sid') || '';
+      const rawGen = params.get('gen');
+      const parsedGen = rawGen !== null ? Number.parseInt(rawGen, 10) : 0;
+      const gen = Number.isFinite(parsedGen) && parsedGen > 0 ? parsedGen : 0;
       if (SID_RE.test(sid)) {
+        const existing = presenceMap.get(sid);
         if (params.get('leave') === '1') {
-          presenceMap.delete(sid);
-        } else if (presenceMap.has(sid) || presenceMap.size < MAX_PRESENCE_ENTRIES) {
-          presenceMap.set(sid, now + PRESENCE_TTL_MS);
+          if (!existing || gen === 0 || gen >= existing.gen) {
+            presenceMap.delete(sid);
+          }
+        } else if (existing || presenceMap.size < MAX_PRESENCE_ENTRIES) {
+          const nextGen = existing ? Math.max(existing.gen, gen) : gen;
+          presenceMap.set(sid, { exp: now + PRESENCE_TTL_MS, gen: nextGen });
         }
       }
       const online = Math.max(presenceMap.size, rooms.clients.size);

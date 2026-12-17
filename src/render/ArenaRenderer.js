@@ -332,7 +332,7 @@ export class ArenaRenderer {
     this._drawEffects(ctx, viewSnapshot?.effects, viewerTeam, now);
 
     // 14. 3-State Cartoon Fog of War Layer
-    if (viewSnapshot?.fogGrid) {
+    if (viewSnapshot?.fogGrid && viewSnapshot?.fogEnabled !== false) {
       this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam, now);
     }
 

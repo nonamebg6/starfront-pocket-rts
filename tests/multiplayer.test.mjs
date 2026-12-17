@@ -533,12 +533,13 @@ test('Multiplayer map rules: room creator chooses map (or random), Quick Match a
   const createdRandom = await r0.waitForMessage((m) => m.type === 'room_created');
   assert.ok(validMaps.has(createdRandom.mapId), `Expected valid shuffled map, got ${createdRandom.mapId}`);
 
-  // 3. Quick Match ignores client map choice and starts both players on a valid random arena
+  // 3. Quick Match ignores client map choice and starts both players on a valid random arena (and resolves random faction)
+  const validFactions = new Set(['vanguard', 'swarm', 'lotus']);
   const q0 = await connectRawWsClient(port, '/ws');
   const q1 = await connectRawWsClient(port, '/ws');
   cleanupSockets.push(q0.socket, q1.socket);
 
-  q0.sendJson({ type: 'quick_match', faction: 'vanguard', mapId: 'twin_bridges' });
+  q0.sendJson({ type: 'quick_match', faction: 'random', mapId: 'twin_bridges' });
   const queued = await q0.waitForMessage((m) => m.type === 'quick_match_queued');
   assert.equal(queued.mapId, 'random');
 
@@ -549,6 +550,7 @@ test('Multiplayer map rules: room creator chooses map (or random), Quick Match a
   ]);
   assert.ok(validMaps.has(qm0.mapId), `Quick Match must pick a valid arena, got ${qm0.mapId}`);
   assert.equal(qm0.mapId, qm1.mapId, 'Both Quick Match players must share the same rolled arena');
+  assert.ok(validFactions.has(qm0.team0Faction), `Random Quick Match faction must resolve to a valid faction, got ${qm0.team0Faction}`);
 });
 
 test('Presence API: tracks active player count, handles leave=1, and ignores malformed session IDs', async (t) => {
@@ -576,4 +578,12 @@ test('Presence API: tracks active player count, handles leave=1, and ignores mal
   // Leaving decrements active count immediately
   const leave1 = await httpGet(port, '/api/presence?sid=player_session_01&leave=1');
   assert.equal(JSON.parse(leave1.body.toString('utf8')).online, 1);
+
+  // Refreshing same sid with newer gen keeps online count steady, and stale leave=1 is ignored
+  const refresh2 = await httpGet(port, '/api/presence?sid=player_session_02&gen=2');
+  assert.equal(JSON.parse(refresh2.body.toString('utf8')).online, 1);
+  const staleLeave = await httpGet(port, '/api/presence?sid=player_session_02&gen=1&leave=1');
+  assert.equal(JSON.parse(staleLeave.body.toString('utf8')).online, 1);
+  const currentLeave = await httpGet(port, '/api/presence?sid=player_session_02&gen=2&leave=1');
+  assert.equal(JSON.parse(currentLeave.body.toString('utf8')).online, 0);
 });

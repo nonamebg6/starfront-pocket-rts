@@ -306,9 +306,10 @@ export class HUDController {
     this.lobbyConfig = {
       mode: 'ai', // 'ai' | 'mp' | 'tutorial' | 'test'
       playerFaction: 'vanguard',
-      aiFaction: 'swarm',
+      aiFaction: 'random',
       difficulty: 'veteran',
-      mapId: 'twin_bridges',
+      aiPersonality: 'random',
+      mapId: 'random',
       tutorialPartId: 'part1_building',
     };
 
@@ -339,6 +340,7 @@ export class HUDController {
     };
 
     this._latestSnapshot = null;
+    this._aiMatchInfo = null;
     this._lastToastTime = 0;
     this._toastTimer = null;
     this._centerBannerTimer = null;
@@ -372,6 +374,9 @@ export class HUDController {
     this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
+    this._testFogEnabled = true;
+    this._testInstantBuild = false;
+    this._testZeroCost = false;
 
     this._el = {};
     this._bindElements();
@@ -407,6 +412,8 @@ export class HUDController {
       aiFactionPills: id('ai-faction-pills'),
       aiDiffRow: id('ai-diff-row'),
       aiDiffPills: id('ai-diff-pills'),
+      aiStyleRow: id('ai-style-row'),
+      aiStylePills: id('ai-style-pills'),
       testModeNote: id('test-mode-note'),
       tutorialModeNote: id('tutorial-mode-note'),
       tutorialPartList: id('tutorial-part-list'),
@@ -490,6 +497,28 @@ export class HUDController {
       btnPauseQuit: id('btn-pause-quit'),
       guideBody: id('guide-body'),
 
+      // Testing Mode Game Settings dock & modal
+      testSettingsDock: id('test-settings-dock'),
+      btnTestSettings: id('btn-test-settings'),
+      testSettingsSideBadge: id('test-settings-side-badge'),
+      testSettingsModal: id('test-settings-modal'),
+      btnCloseTestSettings: id('btn-close-test-settings'),
+      btnTestSettingsDone: id('btn-test-settings-done'),
+      btnTestSide0: id('btn-test-side-0'),
+      btnTestSide1: id('btn-test-side-1'),
+      testSide0Ico: id('test-side-0-ico'),
+      testSide0Sub: id('test-side-0-sub'),
+      testSide1Ico: id('test-side-1-ico'),
+      testSide1Sub: id('test-side-1-sub'),
+      btnTestOppStatic: id('btn-test-opp-static'),
+      btnTestOppBot: id('btn-test-opp-bot'),
+      testBotOptions: id('test-bot-options'),
+      testBotDiffPills: id('test-bot-diff-pills'),
+      testBotStylePills: id('test-bot-style-pills'),
+      setTestFogToggle: id('set-test-fog-toggle'),
+      setTestInstantBuildToggle: id('set-test-instant-build-toggle'),
+      setTestZeroCostToggle: id('set-test-zero-cost-toggle'),
+
       // Post-match modal
       postmatchModal: id('postmatch-modal'),
       postmatchBanner: id('postmatch-banner'),
@@ -561,6 +590,13 @@ export class HUDController {
       btn.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
         this.lobbyConfig.difficulty = btn.dataset.diff;
+        this._syncLobbyUI();
+      });
+    });
+    el.aiStylePills?.querySelectorAll('[data-ai-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        this.lobbyConfig.aiPersonality = btn.dataset.aiStyle;
         this._syncLobbyUI();
       });
     });
@@ -943,6 +979,78 @@ export class HUDController {
       });
     });
 
+    // Testing Game Settings Dock & Modal (hover uncovers/covers, single click opens)
+    el.testSettingsDock?.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') {
+        this._setTestDockContracted(false);
+      }
+    });
+    el.testSettingsDock?.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'touch') {
+        this._setTestDockContracted(true);
+      }
+    });
+    el.btnTestSettings?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.callbacks.onUiSound?.('click');
+      this._setTestDockContracted(true);
+      this.openTestSettingsModal();
+    });
+    el.btnCloseTestSettings?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.closeTestSettingsModal();
+    });
+    el.btnTestSettingsDone?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('confirm');
+      this.closeTestSettingsModal();
+    });
+    el.testSettingsModal?.addEventListener('click', (e) => {
+      if (e.target === el.testSettingsModal) {
+        this.callbacks.onUiSound?.('click');
+        this.closeTestSettingsModal();
+      }
+    });
+    el.btnTestSide0?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ viewerTeam: 0 });
+    });
+    el.btnTestSide1?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ viewerTeam: 1 });
+    });
+    el.btnTestOppStatic?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ opponentMode: 'static' });
+    });
+    el.btnTestOppBot?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ opponentMode: 'bot' });
+    });
+    el.testBotDiffPills?.querySelectorAll('[data-test-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        this.callbacks.onTestSettingsChange?.({ botDifficulty: btn.dataset.testDiff });
+      });
+    });
+    el.testBotStylePills?.querySelectorAll('[data-test-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        this.callbacks.onTestSettingsChange?.({ botPersonality: btn.dataset.testStyle });
+      });
+    });
+    el.setTestFogToggle?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ fogEnabled: !this._testFogEnabled });
+    });
+    el.setTestInstantBuildToggle?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ instantBuild: !this._testInstantBuild });
+    });
+    el.setTestZeroCostToggle?.addEventListener('click', () => {
+      this.callbacks.onUiSound?.('click');
+      this.callbacks.onTestSettingsChange?.({ zeroCost: !this._testZeroCost });
+    });
+
     // Post-Match Modal
     el.btnRematch?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('launch');
@@ -969,6 +1077,7 @@ export class HUDController {
     el.aiOptionsWrap?.classList.toggle('hidden', isMp);
     el.aiOpponentRow?.classList.toggle('hidden', isTut);
     el.aiDiffRow?.classList.toggle('hidden', isTest || isTut);
+    el.aiStyleRow?.classList.toggle('hidden', isTest || isTut);
     el.testModeNote?.classList.toggle('hidden', !isTest);
     el.tutorialModeNote?.classList.toggle('hidden', !isTut);
     el.arenaPanel?.classList.toggle('hidden', isTut);
@@ -985,6 +1094,9 @@ export class HUDController {
     el.aiDiffPills?.querySelectorAll('[data-diff]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === this.lobbyConfig.difficulty);
     });
+    el.aiStylePills?.querySelectorAll('[data-ai-style]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aiStyle === this.lobbyConfig.aiPersonality);
+    });
     el.arenaCards?.querySelectorAll('[data-map]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.map === this.lobbyConfig.mapId);
     });
@@ -993,19 +1105,19 @@ export class HUDController {
       if (isTut) {
         const activePart = getTutorialPart(this.lobbyConfig.tutorialPartId);
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_tutorial', 'ico-md')}<span>START PART ${activePart.number}!</span>`;
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_tutorial', 'ico-lg')}<span>START PART ${activePart.number}!</span>`;
       } else if (isTest) {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_test', 'ico-md')}<span>LAUNCH TESTING!</span>`;
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_test', 'ico-lg')}<span>LAUNCH TESTING!</span>`;
       } else if (!isMp) {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.innerHTML = `${renderIcon('play', 'ico-md')}<span>LAUNCH BATTLE!</span>`;
+        el.btnLaunchBattle.innerHTML = `${renderIcon('play', 'ico-lg')}<span>LAUNCH BATTLE!</span>`;
       } else if (this._mpWaiting) {
         el.btnLaunchBattle.disabled = true;
         el.btnLaunchBattle.innerHTML = `${renderIcon('hourglass', 'ico-md')}<span>WAITING FOR OPPONENT...</span>`;
       } else {
         el.btnLaunchBattle.disabled = false;
-        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_mp', 'ico-md')}<span>QUICK MATCH!</span>`;
+        el.btnLaunchBattle.innerHTML = `${renderIcon('mode_mp', 'ico-lg')}<span>QUICK MATCH!</span>`;
       }
     }
   }
@@ -1361,6 +1473,7 @@ export class HUDController {
     this.cancelTransientModes();
     this.hidePostMatch();
     this.closeGuideModal();
+    this.setTestSettingsState(null);
     this._el.lobbyScreen?.classList.remove('hidden');
     this._el.gameScreen?.classList.add('hidden');
   }
@@ -1386,6 +1499,9 @@ export class HUDController {
     this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
+    this._testFogEnabled = true;
+    this._testInstantBuild = false;
+    this._testZeroCost = false;
 
     this.uiState.activeTab = 'base';
     this.uiState.baseSubMode = 'construct';
@@ -1406,6 +1522,7 @@ export class HUDController {
     this.cancelTransientModes();
     this.hidePostMatch();
     this.closeGuideModal();
+    this.closeTestSettingsModal();
 
     this._el.lobbyScreen?.classList.add('hidden');
     this._el.gameScreen?.classList.remove('hidden');
@@ -2083,11 +2200,13 @@ export class HUDController {
     }
 
     // 2 Commander powers
+    const isZeroCost = Boolean(snapshot.zeroCost);
     const abilities = faction ? Object.values(faction.commandAbilities || {}) : [];
     const btns = [el.btnPower0, el.btnPower1];
     btns.forEach((btn, idx) => {
       const ab = abilities[idx];
       if (!btn || !ab) return;
+      const effCost = isZeroCost ? 0 : ab.energyCost;
       btn.dataset.abilityId = ab.id;
       btn.classList.toggle('swarm-pwr', factionId === 'swarm');
       btn.classList.toggle('lotus-pwr', factionId === 'lotus');
@@ -2095,11 +2214,11 @@ export class HUDController {
       const isTargeting =
         this.uiState.targetingAbility?.kind === 'command' &&
         this.uiState.targetingAbility?.abilityId === ab.id;
-      const notReady = cd > 0 || energy < ab.energyCost;
+      const notReady = cd > 0 || energy < effCost;
       btn.classList.toggle('targeting', isTargeting);
       btn.classList.toggle('not-ready', notReady);
       btn.disabled = snapshot.status !== MATCH_STATUS.PLAYING;
-      const nextTitle = `${ab.name} (${ab.energyCost} Energy): ${ab.description}`;
+      const nextTitle = `${ab.name} (${effCost} Energy): ${ab.description}`;
       if (btn.title !== nextTitle) btn.title = nextTitle;
       const icoEl = btn.querySelector('.pwr-ico');
       const costEl = btn.querySelector('.pwr-cost');
@@ -2107,13 +2226,13 @@ export class HUDController {
         icoEl.dataset.icoKey = ab.icon;
         icoEl.innerHTML = renderIcon(ab.icon);
       }
-      const costKey = cd > 0 ? `cd:${cd}` : `e:${ab.energyCost}`;
+      const costKey = cd > 0 ? `cd:${cd}` : `e:${effCost}`;
       if (costEl && costEl.dataset.costKey !== costKey) {
         costEl.dataset.costKey = costKey;
         costEl.innerHTML =
           cd > 0
             ? `<span>${cd}s</span>`
-            : `${renderIcon('energy', 'ico-xs')}<span>${ab.energyCost}</span>`;
+            : `${renderIcon('energy', 'ico-xs')}<span>${effCost}</span>`;
       }
     });
   }
@@ -2128,8 +2247,9 @@ export class HUDController {
     const ts = snap.teamState || {};
     const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
     const energy = Math.floor(ts.energy ?? 0);
+    const effCost = snap.zeroCost ? 0 : ab.energyCost;
 
-    if (cd > 0 || energy < ab.energyCost) {
+    if (cd > 0 || energy < effCost) {
       this.callbacks.onUiSound?.('error');
       return;
     }
@@ -2233,10 +2353,12 @@ export class HUDController {
       return activeFilter === 'all' || def.category === activeFilter;
     });
 
+    const isZeroCost = Boolean(snapshot.zeroCost);
     const sig = [
       'construct',
       faction.id,
       activeFilter,
+      isZeroCost ? '1' : '0',
       Math.floor(ts.minerals ?? 0),
       Math.floor(ts.gas ?? 0),
       this.uiState.placementMode?.buildingTypeId || '',
@@ -2340,8 +2462,10 @@ export class HUDController {
 
       const missingReq = (def.requires || []).filter((req) => !completedTypes.has(req));
       const locked = missingReq.length > 0;
+      const effMin = isZeroCost ? 0 : def.mineralCost;
+      const effGas = isZeroCost ? 0 : (def.gasCost || 0);
       const canAfford =
-        (ts.minerals ?? 0) >= def.mineralCost && (ts.gas ?? 0) >= (def.gasCost || 0);
+        isZeroCost || ((ts.minerals ?? 0) >= effMin && (ts.gas ?? 0) >= effGas);
       const isArmed = this.uiState.placementMode?.buildingTypeId === typeId;
 
       card.classList.toggle('locked', locked);
@@ -2361,6 +2485,11 @@ export class HUDController {
         reqEl?.classList.add('hidden');
         if (costEl) {
           costEl.classList.remove('hidden');
+          const costKey = `${effMin}:${effGas}`;
+          if (costEl.dataset.costKey !== costKey) {
+            costEl.dataset.costKey = costKey;
+            costEl.innerHTML = renderCostHtml(effMin, effGas);
+          }
           costEl.style.color = canAfford ? '#0369a1' : '#dc2626';
         }
       }
@@ -2378,9 +2507,11 @@ export class HUDController {
       .join(',');
     const mainBaseCount = this._getFriendlyBuildings(snapshot).filter((b) => b.isMainBase).length;
 
+    const isZeroCost = Boolean(snapshot.zeroCost);
     const sig = [
       'insp',
       building.id,
+      isZeroCost ? '1' : '0',
       building.isConstructed ? '1' : Math.round((building.buildProgress || 0) * 20),
       Math.round(building.hp),
       Math.round(building.shield || 0),
@@ -2664,13 +2795,20 @@ export class HUDController {
     if (building.isConstructed) {
       for (const tRef of refs.trainCardRefs) {
         const { uDef, card, costEl } = tRef;
+        const effMin = isZeroCost ? 0 : uDef.mineralCost;
+        const effGas = isZeroCost ? 0 : (uDef.gasCost || 0);
         const canAfford =
-          (ts.minerals ?? 0) >= uDef.mineralCost && (ts.gas ?? 0) >= (uDef.gasCost || 0);
+          isZeroCost || ((ts.minerals ?? 0) >= effMin && (ts.gas ?? 0) >= effGas);
         const hasSupply = (ts.supplyUsed ?? 0) + (uDef.supplyCost || 0) <= (ts.supplyCap ?? 0);
         card.disabled = q.length >= 5;
         card.dataset.canAfford = canAfford ? '1' : '0';
         card.dataset.hasSupply = hasSupply ? '1' : '0';
         if (costEl) {
+          const costKey = `${effMin}:${effGas}`;
+          if (costEl.dataset.costKey !== costKey) {
+            costEl.dataset.costKey = costKey;
+            costEl.innerHTML = renderCostHtml(effMin, effGas);
+          }
           costEl.style.color = canAfford && hasSupply ? '#0369a1' : '#dc2626';
         }
       }
@@ -2683,8 +2821,10 @@ export class HUDController {
         const inProgress = allPlayerBuildings.some((b) =>
           (b.queue || []).some((item) => item.kind === 'upgrade' && item.typeId === upgId)
         );
+        const effMin = isZeroCost ? 0 : upgDef.mineralCost;
+        const effGas = isZeroCost ? 0 : (upgDef.gasCost || 0);
         const canAfford =
-          (ts.minerals ?? 0) >= upgDef.mineralCost && (ts.gas ?? 0) >= (upgDef.gasCost || 0);
+          isZeroCost || ((ts.minerals ?? 0) >= effMin && (ts.gas ?? 0) >= effGas);
 
         card.disabled = isDone || inProgress || q.length >= 5;
         card.dataset.isDone = isDone ? '1' : '0';
@@ -2697,7 +2837,7 @@ export class HUDController {
           costEl.style.color = isDone ? '#15803d' : canAfford ? '#0369a1' : '#dc2626';
           costEl.innerHTML = isDone
             ? `${renderIcon('check', 'ico-sm')}<span>Active</span>`
-            : renderCostHtml(upgDef.mineralCost, upgDef.gasCost || 0);
+            : renderCostHtml(effMin, effGas);
         }
       }
     }
@@ -3147,6 +3287,7 @@ export class HUDController {
 
   // ==================== GUIDE / PAUSE MODAL ====================
   openGuideModal(inMatch = false) {
+    this.closeTestSettingsModal();
     this._isInMatchGuide = inMatch;
     this._guideTab = inMatch ? 'settings' : 'howto';
     this._el.inmatchPauseBar?.classList.toggle('hidden', !inMatch);
@@ -3266,7 +3407,7 @@ export class HUDController {
     if (this._guideTab === 'howto') {
       body.innerHTML = `
         <div class="guide-box">
-          <h4>${renderIcon('trophy', 'ico-sm')} 3-Minute Victory Rules</h4>
+          <h4>${renderIcon('trophy', 'ico-sm')} 5-Minute Victory Rules</h4>
           <ul>
             <li><b>0:00 – 3:30 Regulation:</b> Harvest Minerals &amp; Gas, expand to high-yield flank <b>Gold Minerals</b>, and capture the center <b>Watchtower</b> for wide vision &amp; bonus Energy!</li>
             <li><b>3:30 – 6:00 2X Overtime:</b> Double resource &amp; Energy speed — Sudden Death with a live countdown to Tiebreaker!</li>
@@ -3478,6 +3619,124 @@ export class HUDController {
     `;
   }
 
+  setAiMatchInfo(info) {
+    this._aiMatchInfo = info || null;
+  }
+
+  // ==================== TESTING GAME SETTINGS MODAL ====================
+  _setTestDockContracted(contracted) {
+    this._el.testSettingsDock?.classList.toggle('is-contracted', Boolean(contracted));
+  }
+
+  openTestSettingsModal() {
+    this.closeGuideModal();
+    this.hideHudInfo();
+    this.cancelTransientModes();
+    this._setTestDockContracted(true);
+    this._el.testSettingsModal?.classList.remove('hidden');
+  }
+
+  closeTestSettingsModal() {
+    this._el.testSettingsModal?.classList.add('hidden');
+    this._setTestDockContracted(true);
+  }
+
+  resetForTeamSwitch() {
+    this.hideHudInfo();
+    this.cancelTransientModes();
+    this.uiState.selectedBuildingId = null;
+    this.uiState.baseSubMode = 'construct';
+    this.uiState.buildFilter = 'all';
+    this._syncBuildFilterButtons();
+    this.uiState.allArmyMode = false;
+    this.uiState.selectedUnitTypes.clear();
+    this.uiState.lassoUnitIds = null;
+    this.uiState.subsetMode = 'all';
+    this.uiState.selectedUnitIds.clear();
+    this.uiState.hasSelectedArmy = false;
+    this._userDeselectedArmy = false;
+
+    this._lastBaseSig = '';
+    this._constructLayoutSig = '';
+    this._constructCardRefs.clear();
+    this._inspectorLayoutSig = '';
+    this._inspectorRefs = null;
+    this._lastArmyCardsSig = '';
+    this._armyLayoutSig = '';
+    this._armyCardRefs.clear();
+    this._armyAllTargetTypes = [];
+    this._unitAbilityBtnRefs.clear();
+    this._abilityLayoutSig = '';
+    this._lastAbilitySig = '';
+    this._lastTroopCardTap = null;
+    this._syncArmyRow1Buttons();
+  }
+
+  setTestSettingsState(state) {
+    const el = this._el;
+    if (!state || !state.enabled) {
+      el.testSettingsDock?.classList.add('hidden');
+      this._setTestDockContracted(true);
+      this.closeTestSettingsModal();
+      return;
+    }
+
+    const wasHidden = el.testSettingsDock?.classList.contains('hidden');
+    const viewerTeam = state.viewerTeam === 1 ? 1 : 0;
+    const isBot = state.opponentMode === 'bot';
+    const fogEnabled = state.fogEnabled !== false;
+    const instantBuild = Boolean(state.instantBuild);
+    const zeroCost = Boolean(state.zeroCost);
+    this._testFogEnabled = fogEnabled;
+    this._testInstantBuild = instantBuild;
+    this._testZeroCost = zeroCost;
+    const f0 = getFaction(state.team0Faction || 'vanguard');
+    const f1 = getFaction(state.team1Faction || 'swarm');
+
+    el.testSettingsDock?.classList.remove('hidden');
+    el.testSettingsDock?.classList.toggle('is-enemy-side', viewerTeam === 1);
+    if (wasHidden) {
+      this._setTestDockContracted(true);
+    }
+    if (el.testSettingsSideBadge) {
+      el.testSettingsSideBadge.textContent = `${viewerTeam === 1 ? 'Enemy' : 'Player'} · ${isBot ? 'Bot' : 'Static'}`;
+    }
+
+    el.btnTestSide0?.classList.toggle('active', viewerTeam === 0);
+    el.btnTestSide1?.classList.toggle('active', viewerTeam === 1);
+    if (el.testSide0Ico && f0) el.testSide0Ico.innerHTML = renderIcon(f0.id, 'ico-sm');
+    if (el.testSide0Sub && f0) el.testSide0Sub.textContent = f0.name;
+    if (el.testSide1Ico && f1) el.testSide1Ico.innerHTML = renderIcon(f1.id, 'ico-sm');
+    if (el.testSide1Sub && f1) el.testSide1Sub.textContent = f1.name;
+
+    el.btnTestOppStatic?.classList.toggle('active', !isBot);
+    el.btnTestOppBot?.classList.toggle('active', isBot);
+    el.testBotOptions?.classList.toggle('hidden', !isBot);
+
+    el.testBotDiffPills?.querySelectorAll('[data-test-diff]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.testDiff === (state.botDifficulty || 'veteran'));
+    });
+    el.testBotStylePills?.querySelectorAll('[data-test-style]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.testStyle === (state.botPersonality || 'random'));
+    });
+
+    if (el.setTestFogToggle) {
+      el.setTestFogToggle.classList.toggle('is-on', fogEnabled);
+      el.setTestFogToggle.setAttribute('aria-pressed', String(fogEnabled));
+      el.setTestFogToggle.textContent = fogEnabled ? 'ON' : 'OFF';
+    }
+    if (el.setTestInstantBuildToggle) {
+      el.setTestInstantBuildToggle.classList.toggle('is-on', instantBuild);
+      el.setTestInstantBuildToggle.setAttribute('aria-pressed', String(instantBuild));
+      el.setTestInstantBuildToggle.textContent = instantBuild ? 'ON' : 'OFF';
+    }
+    if (el.setTestZeroCostToggle) {
+      el.setTestZeroCostToggle.classList.toggle('is-on', zeroCost);
+      el.setTestZeroCostToggle.setAttribute('aria-pressed', String(zeroCost));
+      el.setTestZeroCostToggle.textContent = zeroCost ? 'ON' : 'OFF';
+    }
+  }
+
   // ==================== POST-MATCH SCOREBOARD ====================
   showPostMatch(snapshot) {
     const el = this._el;
@@ -3501,7 +3760,10 @@ export class HUDController {
     const reasonText = reasonMap[snapshot.winReason] || String(snapshot.winReason || 'MATCH ENDED').toUpperCase();
     const durStr = formatClock(endStats?.duration ?? snapshot.time ?? 0);
     if (el.postmatchReason) {
-      el.postmatchReason.textContent = `${reasonText} · ${durStr}`;
+      const aiSuffix = this._aiMatchInfo
+        ? ` · vs ${this._aiMatchInfo.difficultyLabel} (${this._aiMatchInfo.personalityLabel})`
+        : '';
+      el.postmatchReason.textContent = `${reasonText} · ${durStr}${aiSuffix}`;
     }
 
     // SVG Army Value timeline chart

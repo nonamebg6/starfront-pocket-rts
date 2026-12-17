@@ -21,7 +21,7 @@
           <img src="/assets/icon.svg" alt="Starfront Emblem" class="brand-logo" />
           <div class="brand-titles">
             <h1 class="brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
-            <p class="brand-sub">3-Min Action RTS · Vanguard · Swarm · Lotus</p>
+            <p class="brand-sub">5-Min Action RTS · Vanguard · Swarm · Lotus</p>
           </div>
           <div id="lobby-online-pill" class="online-pill" title="Active Players Online" aria-live="polite">
             <span class="online-dot" aria-hidden="true"></span>
@@ -36,7 +36,7 @@
         <div class="cartoon-panel mode-panel">
           <div class="panel-label">BATTLE MODE</div>
           <div class="segmented-switch" role="tablist" aria-label="Battle Mode">
-            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs AI</span></button>
+            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs Bots</span></button>
             <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp"><span class="ico-slot" data-ico="mode_mp"></span><span>1v1 Live</span></button>
             <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial"><span class="ico-slot" data-ico="mode_tutorial"></span><span>Tutorial</span></button>
             <button id="btn-mode-test" class="seg-btn" type="button" data-mode="test"><span class="ico-slot" data-ico="mode_test"></span><span>Testing</span></button>
@@ -75,32 +75,38 @@
             <button class="select-card faction-card active" type="button" data-faction="vanguard">
               <div class="card-badge badge-cyan">MECH &amp; LASER</div>
               <div class="card-title"><span class="ico-slot" data-ico="vanguard"></span><span>Terran Vanguard</span></div>
-              <div class="card-desc">Auto-lowering Depots, Medics, Siege Tanks &amp; Radar Scan!</div>
+              <div class="card-desc">Steel-clad space marines who fortify the line with grit and heavy fire.</div>
             </button>
             <button class="select-card faction-card" type="button" data-faction="swarm">
               <div class="card-badge badge-purple">BIO &amp; CREEP</div>
               <div class="card-title"><span class="ico-slot" data-ico="swarm"></span><span>Kryll Swarm</span></div>
-              <div class="card-desc">Twin Buglings, Bio-Creep Heal, Mutalisks &amp; Frenzy!</div>
+              <div class="card-desc">A ravenous alien hive that evolves fast and swarms in endless waves.</div>
             </button>
             <button class="select-card faction-card" type="button" data-faction="lotus">
               <div class="card-badge badge-magenta">CHI &amp; WARP</div>
               <div class="card-title"><span class="ico-slot" data-ico="lotus"></span><span>Lotus Covenant</span></div>
-              <div class="card-desc">Chi Shields, Frontline Warp-In, Blink Monks &amp; Astral Storm!</div>
+              <div class="card-desc">Mystic warrior monks who bend astral chi and warp straight into battle.</div>
+            </button>
+            <button class="select-card faction-card faction-card-random" type="button" data-faction="random">
+              <div class="card-badge badge-yellow">SHUFFLE</div>
+              <div class="card-title"><span class="ico-slot" data-ico="shuffle"></span><span>Random Faction</span></div>
+              <div class="card-desc">Roll Vanguard, Swarm, or Lotus at match start!</div>
             </button>
           </div>
 
-          <!-- AI Opponent Settings -->
+          <!-- Bot Opponent Settings -->
           <div id="ai-options-wrap" class="ai-options-wrap">
             <div id="ai-opponent-row" class="sub-row">
               <span class="sub-label">OPPONENT</span>
               <div class="mini-pills" id="ai-faction-pills">
+                <button class="pill-btn active" type="button" data-ai-faction="random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-sm"></span><span>Random</span></button>
                 <button class="pill-btn" type="button" data-ai-faction="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard</span></button>
-                <button class="pill-btn active" type="button" data-ai-faction="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm</span></button>
+                <button class="pill-btn" type="button" data-ai-faction="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm</span></button>
                 <button class="pill-btn" type="button" data-ai-faction="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus</span></button>
               </div>
             </div>
             <div id="ai-diff-row" class="sub-row">
-              <span class="sub-label">AI LEVEL</span>
+              <span class="sub-label">BOT LEVEL</span>
               <div class="mini-pills" id="ai-diff-pills">
                 <button class="pill-btn" type="button" data-diff="recruit">Recruit</button>
                 <button class="pill-btn active" type="button" data-diff="veteran">Veteran</button>
@@ -108,8 +114,19 @@
                 <button class="pill-btn" type="button" data-diff="grandmaster">GM</button>
               </div>
             </div>
+            <div id="ai-style-row" class="sub-row">
+              <span class="sub-label">BOT STYLE</span>
+              <div class="mini-pills" id="ai-style-pills">
+                <button class="pill-btn active" type="button" data-ai-style="random">Random</button>
+                <button class="pill-btn" type="button" data-ai-style="aggressive">Rusher</button>
+                <button class="pill-btn" type="button" data-ai-style="balanced">Tactician</button>
+                <button class="pill-btn" type="button" data-ai-style="macro">Expand</button>
+                <button class="pill-btn" type="button" data-ai-style="tech">Tech</button>
+                <button class="pill-btn" type="button" data-ai-style="turtle">Fortress</button>
+              </div>
+            </div>
             <div id="test-mode-note" class="test-mode-note hidden">
-              <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span> <strong>Sandbox Testing:</strong> Enemy units &amp; defenses will never attack you, and there is no match timer limit.
+              <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span> Sandbox Testing: Use Game Settings in-match to switch between Player &amp; Enemy or toggle a Bot vs Static opponent — no match timer limit.
             </div>
             <div id="tutorial-mode-note" class="tutorial-mode-note hidden">
               <div class="tut-mode-intro">
@@ -163,19 +180,24 @@
                     <span id="tut-done-part6_skirmish" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="trophy" data-ico-class="ico-sm"></span><span>First Real Battle</span></div>
-                  <div class="tut-part-desc">Super-Easy AI: Defend 1-Min Raids &amp; Push Hive</div>
+                  <div class="tut-part-desc">Super-Easy Bot: Defend 1-Min Raids &amp; Push Hive</div>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Arena Map Selection (vs AI, Testing & 1v1 Live) -->
+        <!-- Arena Map Selection (vs Bots, Testing & 1v1 Live) -->
         <div id="arena-panel" class="cartoon-panel">
           <div class="panel-label">ARENA BATTLEFIELD</div>
           <div id="arena-mp-note" class="arena-mp-note hidden">Room Creator picks the arena · Quick Match plays a Random map</div>
-          <div id="arena-cards" class="card-grid two-col">
-            <button class="select-card arena-card active" type="button" data-map="twin_bridges">
+          <div id="arena-cards" class="card-grid four-col">
+            <button class="select-card arena-card active" type="button" data-map="random">
+              <div class="arena-swatch swatch-random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-xs"></span></div>
+              <div class="card-title-sm">Random</div>
+              <div class="card-meta">Shuffle Arena</div>
+            </button>
+            <button class="select-card arena-card" type="button" data-map="twin_bridges">
               <div class="arena-swatch swatch-bridges"></div>
               <div class="card-title-sm">Twin Bridges</div>
               <div class="card-meta">Choke Bridges</div>
@@ -190,19 +212,14 @@
               <div class="card-title-sm">Astro-Deck</div>
               <div class="card-meta">Space Station</div>
             </button>
-            <button class="select-card arena-card" type="button" data-map="random">
-              <div class="arena-swatch swatch-random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-sm"></span></div>
-              <div class="card-title-sm">Random</div>
-              <div class="card-meta">Shuffle Arena</div>
-            </button>
           </div>
         </div>
       </div>
 
       <!-- Lobby Footer CTAs -->
       <footer class="lobby-footer">
-        <button id="btn-open-guide" class="chunky-btn btn-white" type="button"><span class="ico-slot" data-ico="guide"></span><span>Field Guide</span></button>
-        <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play"></span><span>LAUNCH BATTLE!</span></button>
+        <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-lg"></span><span>LAUNCH BATTLE!</span></button>
+        <button id="btn-open-guide" class="chunky-btn btn-white btn-guide" type="button"><span class="ico-slot" data-ico="guide" data-ico-class="ico-md"></span><span>Field Guide</span></button>
       </footer>
     </section>
 
@@ -287,6 +304,18 @@
         <div id="arena-prompt-chip" class="arena-prompt-chip hidden">
           <span id="arena-prompt-text"></span>
           <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
+        </div>
+
+        <!-- Retractable Testing Mode Game Settings Dock (auto-uncovers on hover, 1-click open) -->
+        <div id="test-settings-dock" class="test-settings-dock is-contracted hidden">
+          <button id="btn-test-settings" class="test-settings-btn" type="button" aria-label="Testing Game Settings" title="Game Settings">
+            <span class="test-settings-handle-arrow" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+            <span class="ico-slot test-settings-gear" data-ico="settings" data-ico-class="ico-sm"></span>
+            <span class="test-settings-expanded">
+              <span class="test-settings-btn-text">Game Settings</span>
+              <span id="test-settings-side-badge" class="test-side-badge">Player</span>
+            </span>
+          </button>
         </div>
 
         <!-- Center-of-Map Phase Reminder Banner (Overtime / Tiebreaker) -->
@@ -382,7 +411,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.4 · Build 27</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.5 · Build 28</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -400,6 +429,113 @@
         </div>
 
         <div id="guide-body" class="guide-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== TESTING GAME SETTINGS MODAL ==================== -->
+    <div id="test-settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Testing Game Settings">
+      <div class="modal-card cartoon-panel test-settings-modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title"><span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span><span>GAME SETTINGS</span></h2>
+          <button id="btn-close-test-settings" class="icon-btn btn-sm" type="button" aria-label="Close Game Settings"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
+        </div>
+
+        <div class="test-settings-body settings-panel">
+          <div class="settings-card">
+            <div class="settings-card-title"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>Controlled Side</span></div>
+            <div class="settings-sub">Switch between the Player and Enemy side to build armies, test counters, and practice tactics.</div>
+            <div class="test-choice-grid" id="test-side-choices">
+              <button id="btn-test-side-0" class="test-choice-btn active" type="button" data-test-side="0">
+                <span class="test-choice-head">
+                  <span id="test-side-0-ico" class="test-choice-ico"></span>
+                  <span class="test-choice-title">Player Side</span>
+                </span>
+                <span id="test-side-0-sub" class="test-choice-sub">Terran Vanguard</span>
+              </button>
+              <button id="btn-test-side-1" class="test-choice-btn" type="button" data-test-side="1">
+                <span class="test-choice-head">
+                  <span id="test-side-1-ico" class="test-choice-ico"></span>
+                  <span class="test-choice-title">Enemy Side</span>
+                </span>
+                <span id="test-side-1-sub" class="test-choice-sub">Kryll Swarm</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title"><span class="ico-slot" data-ico="mode_ai" data-ico-class="ico-sm"></span><span>Opponent Control</span></div>
+            <div class="settings-sub">Let a Bot take control of the opponent side, or keep the opponent static so it never attacks.</div>
+            <div class="test-choice-grid" id="test-opponent-choices">
+              <button id="btn-test-opp-static" class="test-choice-btn active" type="button" data-test-opponent="static">
+                <span class="test-choice-head">
+                  <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span>
+                  <span class="test-choice-title">Static</span>
+                </span>
+                <span class="test-choice-sub">Passive, never attacks</span>
+              </button>
+              <button id="btn-test-opp-bot" class="test-choice-btn" type="button" data-test-opponent="bot">
+                <span class="test-choice-head">
+                  <span class="ico-slot" data-ico="mode_ai" data-ico-class="ico-sm"></span>
+                  <span class="test-choice-title">Bot Control</span>
+                </span>
+                <span class="test-choice-sub">AI commands opponent</span>
+              </button>
+            </div>
+
+            <div id="test-bot-options" class="test-bot-options hidden">
+              <div class="sub-row">
+                <span class="sub-label">BOT LEVEL</span>
+                <div class="mini-pills" id="test-bot-diff-pills">
+                  <button class="pill-btn" type="button" data-test-diff="recruit">Recruit</button>
+                  <button class="pill-btn active" type="button" data-test-diff="veteran">Veteran</button>
+                  <button class="pill-btn" type="button" data-test-diff="commander">Commander</button>
+                  <button class="pill-btn" type="button" data-test-diff="grandmaster">GM</button>
+                </div>
+              </div>
+              <div class="sub-row">
+                <span class="sub-label">BOT STYLE</span>
+                <div class="mini-pills" id="test-bot-style-pills">
+                  <button class="pill-btn active" type="button" data-test-style="random">Random</button>
+                  <button class="pill-btn" type="button" data-test-style="aggressive">Rusher</button>
+                  <button class="pill-btn" type="button" data-test-style="balanced">Tactician</button>
+                  <button class="pill-btn" type="button" data-test-style="macro">Expand</button>
+                  <button class="pill-btn" type="button" data-test-style="tech">Tech</button>
+                  <button class="pill-btn" type="button" data-test-style="turtle">Fortress</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title"><span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span><span>Sandbox Rules</span></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Fog of War</div>
+                <div class="settings-sub">Hide unscouted enemy armies &amp; bases, or turn OFF to reveal the whole map</div>
+              </div>
+              <button id="set-test-fog-toggle" class="settings-toggle is-on" type="button" aria-pressed="true">ON</button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Immediate Build</div>
+                <div class="settings-sub">Construct buildings, train units, and finish research instantly</div>
+              </div>
+              <button id="set-test-instant-build-toggle" class="settings-toggle" type="button" aria-pressed="false">OFF</button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Cost 0</div>
+                <div class="settings-sub">Build, train, research, and cast Commander Powers for free</div>
+              </div>
+              <button id="set-test-zero-cost-toggle" class="settings-toggle" type="button" aria-pressed="false">OFF</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-test-settings-done" class="chunky-btn btn-lime btn-sm test-settings-done-btn" type="button">
+          <span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span>
+          <span>Resume Testing</span>
+        </button>
       </div>
     </div>
 

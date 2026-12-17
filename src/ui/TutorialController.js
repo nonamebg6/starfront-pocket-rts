@@ -63,11 +63,11 @@ export const TUTORIAL_PARTS = Object.freeze([
     id: 'part6_skirmish',
     number: 6,
     shortTitle: 'First Real Battle',
-    title: 'Part 6: First Real Battle (Easy AI)',
+    title: 'Part 6: First Real Battle (Easy Bot)',
     faction: 'vanguard',
     enemyFaction: 'swarm',
     icon: 'trophy',
-    summary: 'Super-Easy AI: Defend 1-Min Raids & Push Hive',
+    summary: 'Super-Easy Bot: Defend 1-Min Raids & Push Hive',
   }),
 ]);
 
@@ -1306,7 +1306,7 @@ export class TutorialController {
         title: 'Build Your Defense Squad',
         bannerPos: 'top',
         instruction:
-          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll AI sends small raids every minute. Tap Barracks to train 3+ Marines!',
+          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll Bot sends small raids every minute. Tap Barracks to train 3+ Marines!',
         getUiTarget: (w, ui) => this._guideBuildingTrain(w, ui, 'barracks', 'marine', 'TRAIN MARINE', 'military'),
         getBeacon: (w) => {
           const rax = findTeamBuilding(w, 0, 'barracks');
@@ -1723,7 +1723,7 @@ export class TutorialController {
         title: 'Build Your Defense Squad',
         bannerPos: 'top',
         instruction:
-          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll AI sends small raids every minute. Tap Barracks to train 3+ Marines!',
+          'Welcome to your first real battle! All Tech Upgrades are already unlocked for you, and a super-easy Kryll Bot sends small raids every minute. Tap Barracks to train 3+ Marines!',
         getUiTarget: (w, ui) => this._guideBuildingTrain(w, ui, 'barracks', 'marine', 'TRAIN MARINE', 'military'),
         getBeacon: (w) => {
           const rax = findTeamBuilding(w, 0, 'barracks');
@@ -1989,7 +1989,7 @@ export class TutorialController {
       instruction: this.finished
         ? nextPartId
           ? `Great work! Starting ${getTutorialPart(nextPartId).title} automatically...`
-          : 'You completed the entire Starfront Academy! Launch an AI or Online match!'
+          : 'You completed the entire Starfront Academy! Launch a Bot or Online match!'
         : stepInstruction,
       beacon,
       uiTarget:

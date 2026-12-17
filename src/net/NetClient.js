@@ -234,7 +234,7 @@ export class NetClient {
     return true;
   }
 
-  createRoom({ faction = 'vanguard', mapId = 'twin_bridges' } = {}) {
+  createRoom({ faction = 'vanguard', mapId = 'random' } = {}) {
     this.faction = faction;
     this.mapId = mapId;
     return this._send({ type: 'create_room', faction, mapId });

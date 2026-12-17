@@ -20,10 +20,13 @@ import {
   FACTION_LIST,
   getBuildingDef,
   getFaction,
+  getRandomFactionId,
   getUnitDef,
+  resolveFactionId,
 } from '../src/data/factions.js';
 import { MAP_LIST, MAPS, getMap, getRandomMapId, resolveMapId } from '../src/data/maps.js';
 import { SoundEngine } from '../src/audio/SoundEngine.js';
+import { AICommander } from '../src/ai/AICommander.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
 import { InputController } from '../src/input/InputController.js';
 import {
@@ -791,6 +794,162 @@ test('Testing Mode (passiveEnemy): enemy never attacks, spawns passive dummies, 
   assert.equal(world.phase, MATCH_PHASE.REGULATION, 'Testing mode must stay in Regulation phase');
   assert.equal(hq0.hp, hq0HpBefore, 'Testing mode must not drain HQ HP');
   assert.equal(hq1.hp, hq1HpBefore, 'Testing mode must not drain enemy HQ HP');
+});
+
+test('Testing Game Settings: switching controlled side (Team 0 <-> Team 1) and toggling Bot vs Static opponent', () => {
+  const world = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    testingMode: true,
+    passiveTeam: 1,
+  });
+
+  // Switch controlled side to Enemy (Team 1) while Opponent (Team 0) is Static
+  world.setPassiveTeam(0);
+  assert.equal(world.passiveTeam, 0, 'Team 0 should now be the static opponent');
+
+  // Create a Team 0 Marine and a Team 1 Hydralisk facing each other
+  const t0Marine = world._createUnitEntity(0, 'marine', 270, 500);
+  t0Marine.hp = 200;
+  t0Marine.maxHp = 200;
+  const t1Hydra = world._createUnitEntity(1, 'hydralisk', 270, 440);
+  t1Hydra.hp = 200;
+  t1Hydra.maxHp = 200;
+  t1Hydra.order = ORDER_TYPES.ATTACK_TARGET;
+  t1Hydra.targetEntityId = t0Marine.id;
+  world.fog.update(world);
+
+  stepSeconds(world, 1.5, 0.1);
+  assert.equal(t1Hydra.hp, 200, 'Static Team 0 opponent must deal 0 damage to player-controlled Team 1');
+  assert.ok(t0Marine.hp < 200, 'Player-controlled Team 1 unit should attack and damage static Team 0');
+
+  // Toggle Opponent Control to Bot (passiveTeam = null): Team 0 fights back and Bot can command Team 0
+  world.setPassiveTeam(null);
+  assert.equal(world.passiveTeam, null, 'Neither team should be static when Bot controls opponent');
+  assert.equal(world.testingMode, true, 'Testing mode flag must stay active so match timer stays disabled');
+
+  const bot = new AICommander(world, { team: 0, difficulty: 'veteran', personality: 'aggressive' });
+  world.teams[0].minerals = 500;
+  const hydraHpBefore = t1Hydra.hp;
+  for (let i = 0; i < 20; i++) {
+    world.update(0.1);
+    bot.update(0.1);
+  }
+  assert.ok(t1Hydra.hp < hydraHpBefore, 'Once switched to Bot control, Team 0 opponent must fight back');
+
+  // Verify no tiebreaker timeout in Testing mode even while Bot is active
+  world.time = MATCH_TIMING.TIEBREAKER_MAX_SEC + 15;
+  world.update(0.1);
+  assert.equal(world.status, MATCH_STATUS.PLAYING, 'Testing mode with Bot must still skip tiebreaker timeout');
+  assert.equal(world.phase, MATCH_PHASE.REGULATION, 'Testing mode with Bot must stay in Regulation phase');
+
+  // Toggle Fog of War OFF and verify whole map & enemy HQ are visible in serialized snapshot
+  const enemyHq = world.entities.find((e) => e.team === 1 && e.isMainBase);
+  assert.ok(enemyHq, 'Enemy main base should exist');
+  const snapWithFog = world.serializeForTeam(0);
+  assert.equal(snapWithFog.fogEnabled, true, 'Fog of War should be enabled by default');
+  assert.equal(
+    snapWithFog.entities.some((e) => e.id === enemyHq.id),
+    false,
+    'Unscouted enemy HQ should be hidden while Fog of War is ON'
+  );
+
+  world.setFogEnabled(false);
+  const snapNoFog = world.serializeForTeam(0);
+  assert.equal(snapNoFog.fogEnabled, false, 'Snapshot should report fogEnabled=false when toggled OFF');
+  assert.ok(
+    snapNoFog.fogGrid.every((s) => s === FOG_STATE.VISIBLE),
+    'All fog tiles must be VISIBLE when Fog of War is OFF'
+  );
+  assert.equal(
+    snapNoFog.entities.some((e) => e.id === enemyHq.id),
+    true,
+    'Enemy HQ should be visible across the map when Fog of War is OFF'
+  );
+
+  // Toggle Fog of War back ON and verify unscouted enemy HQ hides again
+  world.setFogEnabled(true);
+  const snapFogRestored = world.serializeForTeam(0);
+  assert.equal(snapFogRestored.fogEnabled, true, 'Snapshot should report fogEnabled=true after restoring Fog');
+  assert.equal(
+    snapFogRestored.entities.some((e) => e.id === enemyHq.id),
+    false,
+    'Unscouted enemy HQ should be hidden again when Fog of War is turned back ON'
+  );
+
+  // Toggle Immediate Build ON for Team 0 (while Team 1 Bot builds at normal speed)
+  world.teams[0].minerals = 1500;
+  world.teams[0].gas = 500;
+  world.teams[1].minerals = 1500;
+  world.setInstantBuild(true, 0);
+
+  const raxRes = world.buildStructureOnTile(0, 'barracks', 6, 36);
+  assert.equal(raxRes.ok, true, raxRes.reason);
+  assert.equal(raxRes.building.isConstructed, true, 'Immediate Build must construct player building instantly');
+  assert.equal(raxRes.building.hp, raxRes.building.maxHp, 'Instant building must spawn at full HP');
+
+  const marinesBefore = world.entities.filter((e) => e.team === 0 && e.typeId === 'marine').length;
+  const trainRes = world.trainUnit(0, raxRes.building.id, 'marine');
+  assert.equal(trainRes.ok, true, trainRes.reason);
+  const marinesAfter = world.entities.filter((e) => e.team === 0 && e.typeId === 'marine').length;
+  assert.equal(marinesAfter, marinesBefore + 1, 'Immediate Build must train queued unit instantly');
+
+  const labRes = world.buildStructureOnTile(0, 'techlab', 10, 36);
+  assert.equal(labRes.ok, true, labRes.reason);
+  assert.equal(labRes.building.isConstructed, true, 'Immediate Build must construct Tech Lab instantly');
+  const resUpg = world.researchUpgrade(0, labRes.building.id, 'gauss_weapons');
+  assert.equal(resUpg.ok, true, resUpg.reason);
+  assert.equal(world.hasUpgrade(0, 'gauss_weapons'), true, 'Immediate Build must finish research instantly');
+
+  // Verify Team 1 still constructs at normal speed when scoped to Team 0
+  const poolRes = world.buildStructureOnTile(1, 'pool', 6, 10);
+  assert.equal(poolRes.ok, true, poolRes.reason);
+  assert.equal(poolRes.building.isConstructed, false, 'Team 1 Bot should still build normally when scoped to Team 0');
+
+  // Enabling Immediate Build globally (team=null) finishes Team 1 in-progress Pool immediately too
+  world.setInstantBuild(true, null);
+  assert.equal(poolRes.building.isConstructed, true, 'Toggling global Immediate Build must finish in-progress buildings immediately');
+
+  // Toggle Cost 0 ON for Team 0 with 0 minerals, 0 gas, and 0 energy
+  world.teams[0].minerals = 0;
+  world.teams[0].gas = 0;
+  world.teams[0].energy = 0;
+  world.setZeroCost(true, 0);
+  world.setInstantBuild(true, 0);
+
+  const depotRes = world.buildStructureOnTile(0, 'depot', 20, 36);
+  assert.equal(depotRes.ok, true, depotRes.reason);
+  assert.equal(world.teams[0].minerals, 0, 'Cost 0 should deduct 0 minerals when building');
+
+  const ghostRes = world.buildStructureOnTile(0, 'factory', 14, 36);
+  assert.equal(ghostRes.ok, true, ghostRes.reason);
+  assert.equal(world.teams[0].minerals, 0, 'Cost 0 must allow gas/mineral structures at 0/0 resources');
+  assert.equal(world.teams[0].gas, 0, 'Cost 0 must deduct 0 gas');
+
+  const tankTrain = world.trainUnit(0, ghostRes.building.id, 'tank');
+  assert.equal(tankTrain.ok, true, tankTrain.reason);
+  assert.equal(world.teams[0].minerals, 0, 'Cost 0 must train Gas units at 0 resources');
+
+  const techRes = world.researchUpgrade(0, labRes.building.id, 'combat_shields');
+  assert.equal(techRes.ok, true, techRes.reason);
+  assert.equal(world.hasUpgrade(0, 'combat_shields'), true, 'Cost 0 must allow free research');
+
+  const scanRes = world.useCommandAbility(0, 'scanner_sweep', { x: 270, y: 200 });
+  assert.equal(scanRes.ok, true, scanRes.reason);
+  assert.equal(world.teams[0].energy, 0, 'Cost 0 must allow Commander Powers at 0 energy');
+
+  // Salvaging a Cost 0 building must refund 0 resources
+  const salvageRes = world.salvageStructure(0, depotRes.building.id);
+  assert.equal(salvageRes.ok, true, salvageRes.reason);
+  assert.equal(world.teams[0].minerals, 0, 'Salvaging a Cost 0 structure should not grant free minerals');
+
+  // Verify snapshot zeroCost flag and Team 1 Bot isolation
+  assert.equal(world.serializeForTeam(0).zeroCost, true, 'Team 0 snapshot should report zeroCost=true');
+  assert.equal(world.serializeForTeam(1).zeroCost, false, 'Team 1 Bot snapshot should still pay normal costs');
+  world.teams[1].minerals = 0;
+  const botBlocked = world.buildStructureOnTile(1, 'biopod', 20, 10);
+  assert.equal(botBlocked.ok, false, 'Team 1 Bot should still require resources when Cost 0 is scoped to Team 0');
 });
 
 test('6-Part Starfront Academy Tutorial: covers SCVs/Building, Army/Upgrades, Battling, Kryll Swarm, Lotus Covenant, and Easy AI Battle', () => {
@@ -1979,6 +2138,21 @@ test('Map shuffle: resolveMapId supports explicit maps, random shuffle, and reje
   assert.equal(resolveMapId('__proto__'), 'twin_bridges');
   assert.equal(resolveMapId('toString'), 'twin_bridges');
   assert.equal(resolveMapId(null), 'twin_bridges');
+});
+
+test('Faction shuffle: resolveFactionId supports explicit factions, random shuffle, and rejects prototype keys', () => {
+  assert.equal(resolveFactionId('vanguard'), 'vanguard');
+  assert.equal(resolveFactionId('swarm'), 'swarm');
+  assert.equal(resolveFactionId('lotus'), 'lotus');
+
+  assert.equal(resolveFactionId('random', () => 0.0), FACTION_LIST[0].id);
+  assert.equal(resolveFactionId('random', () => 0.5), FACTION_LIST[1].id);
+  assert.equal(resolveFactionId('random', () => 0.99), FACTION_LIST[2].id);
+  assert.ok(Object.hasOwn(FACTIONS, getRandomFactionId()));
+
+  assert.equal(resolveFactionId('__proto__'), 'vanguard');
+  assert.equal(resolveFactionId('toString'), 'vanguard');
+  assert.equal(resolveFactionId(null), 'vanguard');
 });
 
 test('Hold-for-info compact cards: all buildings have <= 4 word descriptions and all troops have main stats', () => {

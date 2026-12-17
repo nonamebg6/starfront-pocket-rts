@@ -94,7 +94,7 @@ const vanguard = Object.freeze({
   id: 'vanguard',
   name: 'Terran Vanguard',
   shortName: 'Vanguard',
-  tagline: 'Armored mechs, lowering bunker gates, and heavy artillery.',
+  tagline: 'Steel-clad space marines who fortify the line with grit and heavy fire.',
   color: '#38bdf8',
   accentColor: '#facc15',
   hasCreep: false,
@@ -415,7 +415,7 @@ const swarm = Object.freeze({
   id: 'swarm',
   name: 'Kryll Swarm',
   shortName: 'Swarm',
-  tagline: 'Fast bio-creep broods, burrowing bruisers, and sky glaives.',
+  tagline: 'A ravenous alien hive that evolves fast and swarms in endless waves.',
   color: '#a855f7',
   accentColor: '#84cc16',
   hasCreep: true,
@@ -738,7 +738,7 @@ const lotus = Object.freeze({
   id: 'lotus',
   name: 'Lotus Covenant',
   shortName: 'Lotus',
-  tagline: 'Elite energy-bending monks, regenerating Chi Shields, and frontline Spirit Warp-In.',
+  tagline: 'Mystic warrior monks who bend astral chi and warp straight into battle.',
   color: '#f5cba7',
   accentColor: '#ff2e93',
   hasCreep: false,
@@ -1060,6 +1060,23 @@ export function getFaction(factionId) {
   return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
     ? FACTIONS[factionId]
     : null;
+}
+
+export function getRandomFactionId(rng = Math.random) {
+  const n = FACTION_LIST.length;
+  if (n <= 0) return 'vanguard';
+  const r = Number(rng());
+  const idx = Number.isFinite(r) ? Math.abs(Math.floor(r * n)) % n : 0;
+  return FACTION_LIST[idx]?.id || 'vanguard';
+}
+
+export function resolveFactionId(factionId, rng = Math.random) {
+  if (factionId === 'random') {
+    return getRandomFactionId(rng);
+  }
+  return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
+    ? factionId
+    : 'vanguard';
 }
 
 export function getUnitDef(factionId, unitTypeId) {

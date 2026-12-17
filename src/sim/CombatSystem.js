@@ -516,6 +516,25 @@ export class CombatSystem {
         entity.frenzyTimer = Math.max(0, entity.frenzyTimer - dt);
       }
 
+      // Passive team in Testing mode: static team never fires, heals, casts, or chases
+      const passiveTeam =
+        world.passiveTeam === 0 || world.passiveTeam === 1
+          ? world.passiveTeam
+          : world.passiveEnemy
+            ? 1
+            : null;
+      if (passiveTeam !== null && entity.team === passiveTeam) {
+        if (entity.kind === ENTITY_KINDS.UNIT) {
+          entity.healTargetId = null;
+          entity.pendingAbility = null;
+          if (!entity.isWorker || entity.order !== ORDER_TYPES.HARVEST) {
+            entity.wantsMove = false;
+            entity.moveTarget = null;
+          }
+        }
+        continue;
+      }
+
       if (entity.kind === ENTITY_KINDS.UNIT) {
         // Roach tunnel_regen
         if (entity.burrowTimer > 0) {
@@ -649,12 +668,6 @@ export class CombatSystem {
           }
           continue;
         }
-      }
-
-      // Passive enemy testing mode: Team 1 never fires or chases Team 0
-      if (world.passiveEnemy && entity.team === 1) {
-        entity.wantsMove = false;
-        continue;
       }
 
       // Buildings: only constructed static defenses participate in combat

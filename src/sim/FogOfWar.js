@@ -11,6 +11,7 @@ export class FogOfWar {
     this.cols = cols;
     this.rows = rows;
     this.tileCount = cols * rows;
+    this.enabled = true;
 
     // Terrain is known from the start; enemies are hidden under EXPLORED shroud.
     this.grids = [
@@ -49,7 +50,33 @@ export class FogOfWar {
     }
   }
 
+  setEnabled(enabled, world = null) {
+    this.enabled = Boolean(enabled);
+    if (!this.enabled) {
+      for (let team = 0; team < 2; team++) {
+        this.grids[team].fill(FOG_STATE.VISIBLE);
+        this.ghostBuildings[team].clear();
+      }
+      return;
+    }
+    for (let team = 0; team < 2; team++) {
+      this.grids[team].fill(FOG_STATE.EXPLORED);
+      this.ghostBuildings[team].clear();
+    }
+    if (world) {
+      this.update(world);
+    }
+  }
+
   update(world) {
+    if (!this.enabled) {
+      for (let team = 0; team < 2; team++) {
+        this.grids[team].fill(FOG_STATE.VISIBLE);
+        this.ghostBuildings[team].clear();
+      }
+      return;
+    }
+
     for (let team = 0; team < 2; team++) {
       const grid = this.grids[team];
       // Reset previously visible tiles back to EXPLORED.
@@ -151,6 +178,9 @@ export class FogOfWar {
   isTileVisibleToTeam(team, col, row) {
     if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) {
       return false;
+    }
+    if (!this.enabled) {
+      return true;
     }
     const grid = this.grids[team === 1 ? 1 : 0];
     return grid[row * this.cols + col] === FOG_STATE.VISIBLE;

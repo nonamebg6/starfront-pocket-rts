@@ -4,7 +4,7 @@ Mobile-first real-time strategy game combining **StarCraft macro, free tile-grid
 
 ## Features
 - **Modes**:
-  - `🤖 vs AI` (Recruit → Grandmaster across 3 arenas)
+  - `🤖 vs Bots` (Recruit → Grandmaster across 3 arenas)
   - `⚡ 1v1 Live` (4-letter Room Codes + Quick Match via `/ws`)
   - `🎓 Tutorial` (9-step guided interactive mission)
   - `🧪 Testing` (sandbox mode where enemies never attack)

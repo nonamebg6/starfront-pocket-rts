@@ -10,10 +10,15 @@ import {
   GRID_COLS,
   GRID_ROWS,
   MATCH_STATUS,
+  ORDER_TYPES,
 } from '../src/data/constants.js';
 import { getFaction } from '../src/data/factions.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
-import { AICommander } from '../src/ai/AICommander.js';
+import {
+  AICommander,
+  AI_PERSONALITY_IDS,
+  resolvePersonality,
+} from '../src/ai/AICommander.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -239,6 +244,213 @@ for (const [mapId, f0, f1] of MATCHUPS) {
     assert.ok(totalDamage > 0, `${mapId} (${f0} vs ${f1}): AI armies must battle (damageDealt=${totalDamage})`);
   });
 }
+
+test('AICommander resolvePersonality handles random, explicit styles, and unsafe keys', () => {
+  assert.deepEqual(
+    [...AI_PERSONALITY_IDS].sort(),
+    ['aggressive', 'balanced', 'macro', 'tech', 'turtle']
+  );
+  assert.equal(resolvePersonality('aggressive'), 'aggressive');
+  assert.equal(resolvePersonality('macro'), 'macro');
+  assert.equal(resolvePersonality('tech'), 'tech');
+  assert.equal(resolvePersonality('turtle'), 'turtle');
+  assert.equal(resolvePersonality('random', () => 0.0), AI_PERSONALITY_IDS[0]);
+  assert.equal(
+    resolvePersonality('random', () => 0.99),
+    AI_PERSONALITY_IDS[AI_PERSONALITY_IDS.length - 1]
+  );
+  assert.equal(resolvePersonality('__proto__'), 'balanced');
+  assert.equal(resolvePersonality('nonexistent'), 'balanced');
+
+  const world = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const randomAi = new AICommander(world, { team: 1, difficulty: 'veteran', personality: 'random', rng: () => 0.65 });
+  assert.equal(randomAi.requestedPersonality, 'random');
+  assert.ok(AI_PERSONALITY_IDS.includes(randomAi.personality));
+  assert.ok(randomAi.getPersonalityLabel().length > 0);
+  assert.equal(randomAi.getDifficultyLabel(), 'Veteran');
+});
+
+test('AICommander 5 personalities exhibit genuinely distinct openings and playstyles', () => {
+  function runProfile(personality, maxSec = 170) {
+    const world = new GameWorld({
+      team0Faction: 'vanguard',
+      team1Faction: 'vanguard',
+      mapId: 'twin_bridges',
+    });
+    const ai = new AICommander(world, { team: 1, difficulty: 'commander', personality });
+    let firstPushTime = null;
+    let firstExpandTime = null;
+    let firstTier3Time = null;
+    let maxDef = 0;
+    let maxWorkers = 0;
+    let maxArmySupply = 0;
+
+    for (let s = 0; s < maxSec * 10; s++) {
+      if (world.status === MATCH_STATUS.ENDED) break;
+      ai.update(0.1);
+      world.update(0.1);
+
+      const own = world.entities.filter((e) => !e.isDead && e.hp > 0 && e.team === 1);
+      const blds = own.filter((e) => e.kind === ENTITY_KINDS.BUILDING);
+      const units = own.filter((e) => e.kind === ENTITY_KINDS.UNIT);
+      const workers = units.filter((u) => u.isWorker && !u.isMule);
+      const combat = units.filter((u) => !u.isWorker);
+      const armySup = combat.reduce((sum, u) => sum + (u.supplyCost || 1), 0);
+
+      maxWorkers = Math.max(maxWorkers, workers.length);
+      maxArmySupply = Math.max(maxArmySupply, armySup);
+      maxDef = Math.max(maxDef, blds.filter((b) => b.isStaticDefense).length);
+
+      if (firstPushTime === null && (ai.posture === 'PUSH' || ai.posture === 'COUNTER_ATTACK')) {
+        firstPushTime = world.time;
+      }
+      if (firstExpandTime === null && blds.filter((b) => b.isMainBase).length >= 2) {
+        firstExpandTime = world.time;
+      }
+      if (firstTier3Time === null && blds.some((b) => b.typeId === 'starport')) {
+        firstTier3Time = world.time;
+      }
+    }
+    return {
+      firstPushTime,
+      firstExpandTime,
+      firstTier3Time,
+      maxDef,
+      maxWorkers,
+      maxArmySupply,
+      mineralsHarvested: world.teams[1].stats.mineralsHarvested,
+    };
+  }
+
+  const rusher = runProfile('aggressive');
+  const macro = runProfile('macro');
+  const tech = runProfile('tech');
+  const fortress = runProfile('turtle');
+
+  // Rusher attacks much earlier than Macro, Tech, and Fortress
+  assert.ok(rusher.firstPushTime !== null && rusher.firstPushTime < 85, `Rusher must push early (got ${rusher.firstPushTime})`);
+  assert.ok(macro.firstPushTime === null || rusher.firstPushTime < macro.firstPushTime - 25, 'Rusher pushes much earlier than Macro');
+  assert.ok(fortress.firstPushTime === null || rusher.firstPushTime < fortress.firstPushTime - 35, 'Rusher pushes much earlier than Fortress');
+
+  // Macro takes an early Gold Expansion and out-mines Rusher
+  assert.ok(macro.firstExpandTime !== null && macro.firstExpandTime < 85, `Macro must fast-expand (got ${macro.firstExpandTime})`);
+  assert.ok(macro.maxWorkers >= 11, `Macro trains extra workers (got ${macro.maxWorkers})`);
+  assert.ok(macro.mineralsHarvested > rusher.mineralsHarvested * 1.5, 'Macro harvests far more minerals than Rusher');
+
+  // Tech rushes Tier-3 (Starport) promptly
+  assert.ok(tech.firstTier3Time !== null && tech.firstTier3Time < 115, `Tech must reach Starport quickly (got ${tech.firstTier3Time})`);
+
+  // Fortress builds heavier static defenses and amasses a much larger army before pushing
+  assert.ok(fortress.maxDef >= 3, `Fortress must build heavy static defense (got ${fortress.maxDef})`);
+  assert.ok(fortress.maxDef > rusher.maxDef, 'Fortress builds more static defense than Rusher');
+  assert.ok(fortress.maxArmySupply > rusher.maxArmySupply, 'Fortress builds a larger late-game army than Rusher');
+});
+
+test('AICommander skill ladder: Recruit is beginner-friendly and higher tiers defeat lower tiers', () => {
+  // 1. Recruit respects weak/beginner caps (5 workers, no Tier-3, no upgrades, no expansion, capped army)
+  const soloWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const recruitAi = new AICommander(soloWorld, { team: 1, difficulty: 'recruit', personality: 'macro' });
+  let maxRecruitWorkers = 0;
+  let builtTier3 = false;
+  let builtExpansion = false;
+  for (let s = 0; s < 1600; s++) {
+    if (soloWorld.status === MATCH_STATUS.ENDED) break;
+    recruitAi.update(0.1);
+    soloWorld.update(0.1);
+    const own = soloWorld.entities.filter((e) => !e.isDead && e.hp > 0 && e.team === 1);
+    const workers = own.filter((e) => e.kind === ENTITY_KINDS.UNIT && e.isWorker && !e.isMule);
+    const blds = own.filter((e) => e.kind === ENTITY_KINDS.BUILDING);
+    maxRecruitWorkers = Math.max(maxRecruitWorkers, workers.length);
+    if (blds.some((b) => b.typeId === 'starport')) builtTier3 = true;
+    if (blds.filter((b) => b.isMainBase).length >= 2) builtExpansion = true;
+  }
+  assert.equal(maxRecruitWorkers, 5, 'Recruit stays capped at 5 workers');
+  assert.equal(builtTier3, false, 'Recruit never builds Tier-3');
+  assert.equal(builtExpansion, false, 'Recruit never takes Gold expansions');
+  assert.equal(soloWorld.teams[1].upgrades.length, 0, 'Recruit never researches upgrades');
+
+  // 2. Monotonic mirror duels across skill tiers
+  function duel(d0, d1, faction) {
+    const w = new GameWorld({ team0Faction: faction, team1Faction: faction, mapId: 'twin_bridges' });
+    const a0 = new AICommander(w, { team: 0, difficulty: d0, personality: 'balanced' });
+    const a1 = new AICommander(w, { team: 1, difficulty: d1, personality: 'balanced' });
+    for (let s = 0; s < 3850; s++) {
+      if (w.status === MATCH_STATUS.ENDED) break;
+      a0.update(0.1);
+      a1.update(0.1);
+      w.update(0.1);
+    }
+    return w.winnerTeam;
+  }
+
+  assert.equal(duel('recruit', 'veteran', 'vanguard'), 1, 'Veteran must beat Recruit');
+  assert.equal(duel('veteran', 'commander', 'vanguard'), 1, 'Commander must beat Veteran');
+  assert.equal(duel('commander', 'grandmaster', 'lotus'), 1, 'Grandmaster must beat Commander');
+});
+
+test('AICommander reactivity is strictly Fog-of-War fair and responds to air threats, losing fights, and repelled attacks', () => {
+  // 1. FoW fairness + Air reaction
+  const world = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const ai = new AICommander(world, { team: 1, difficulty: 'commander', personality: 'balanced' });
+
+  // Spawn 3 enemy Wraiths hidden in Team 0 base (outside Team 1 Fog of War)
+  world._createUnitEntity(0, 'wraith', 270, 820);
+  world._createUnitEntity(0, 'wraith', 290, 820);
+  world._createUnitEntity(0, 'wraith', 250, 820);
+  world.fog.update(world);
+  ai._runTacticalAndMicro();
+  assert.equal(ai._intel.enemyAirSupply, 0, 'AI must NOT detect hidden air units in Fog of War');
+  assert.equal(ai._getReactiveNeeds().needAntiAir, false);
+
+  // Move enemy Wraiths into Team 1 vision near Team 1 base
+  for (const e of world.entities) {
+    if (e.team === 0 && e.typeId === 'wraith') {
+      e.x = 270;
+      e.y = 180;
+    }
+  }
+  world.fog.update(world);
+  ai._runTacticalAndMicro();
+  assert.ok(ai._intel.enemyAirSupply >= 6, 'AI detects visible enemy air supply');
+  assert.equal(ai._getReactiveNeeds().needAntiAir, true, 'AI activates anti-air reaction on seeing flyers');
+
+  // 2. Tactical Retreat when outmatched during a PUSH
+  const world2 = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const ai2 = new AICommander(world2, { team: 1, difficulty: 'commander', personality: 'balanced' });
+  world2.time = 80;
+  const attackers = [
+    world2._createUnitEntity(1, 'marine', 270, 620),
+    world2._createUnitEntity(1, 'marine', 285, 620),
+    world2._createUnitEntity(1, 'marine', 255, 620),
+    world2._createUnitEntity(1, 'marine', 270, 635),
+  ];
+  // Overwhelming visible enemy force right in front of attackers
+  for (let i = 0; i < 4; i++) {
+    world2._createUnitEntity(0, 'tank', 240 + i * 20, 690);
+  }
+  world2.fog.update(world2);
+  ai2.posture = 'PUSH';
+  ai2._postureEnteredAt = 70;
+  ai2._pushUnitIds = new Set(attackers.map((u) => u.id));
+  ai2._pushCommittedSupply = 4;
+  ai2._runTacticalAndMicro();
+  assert.equal(ai2.posture, 'RETREAT', 'AI must tactically retreat when heavily outmatched in enemy half');
+  assert.equal(attackers[0].order, ORDER_TYPES.MOVE, 'Retreating units must disengage with MOVE order');
+
+  // 3. Reactive Counter-Attack after cleanly repelling an attack
+  const world3 = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const ai3 = new AICommander(world3, { team: 1, difficulty: 'commander', personality: 'balanced' });
+  world3.time = 90;
+  for (let i = 0; i < 12; i++) {
+    world3._createUnitEntity(1, 'marine', 220 + (i % 6) * 18, 220 + Math.floor(i / 6) * 18);
+  }
+  ai3.posture = 'DEFEND';
+  ai3._defendPeakThreatSupply = 6;
+  ai3._lastPushEndTime = 0;
+  world3.fog.update(world3);
+  ai3._runTacticalAndMicro();
+  assert.equal(ai3.posture, 'COUNTER_ATTACK', 'AI must launch a counter-attack after repelling a real assault');
+});
 
 test('Static ES-module import audit across every file in src/', async () => {
   const requiredDirs = ['data', 'sim', 'ai', 'audio', 'net', 'render', 'input', 'ui'];

@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { GameWorld } from '../sim/GameWorld.js';
-import { FACTIONS } from '../data/factions.js';
-import { MAPS, getRandomMapId, resolveMapId } from '../data/maps.js';
+import { getRandomFactionId, resolveFactionId } from '../data/factions.js';
+import { getRandomMapId, resolveMapId } from '../data/maps.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes O and I to prevent O/0 and I/1 confusion
 const TICK_MS = 50; // 20 Hz simulation loop
@@ -9,9 +9,7 @@ const TICK_DT = 0.05;
 const PING_INTERVAL_MS = 25000; // Keep WebSocket connections alive through cloud reverse proxies
 
 function normalizeFaction(factionId) {
-  return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
-    ? factionId
-    : 'vanguard';
+  return resolveFactionId(factionId);
 }
 
 function normalizeMap(mapId) {
@@ -116,6 +114,7 @@ export class MultiplayerRooms {
       roomCode: null,
       team: null,
       faction: 'vanguard',
+      randomFaction: false,
       inQueue: false,
       closed: false,
       msgWindowStart: now,
@@ -245,6 +244,7 @@ export class MultiplayerRooms {
       return;
     }
 
+    const randomFaction = msg.faction === 'random';
     const faction = normalizeFaction(msg.faction);
     const randomMap = msg.mapId === 'random';
     const mapId = normalizeMap(msg.mapId);
@@ -276,6 +276,7 @@ export class MultiplayerRooms {
     client.roomCode = code;
     client.team = 0;
     client.faction = faction;
+    client.randomFaction = randomFaction;
 
     this._send(client, {
       type: 'room_created',
@@ -321,11 +322,13 @@ export class MultiplayerRooms {
     this._leaveCurrentRoom(client, true);
     this._removeFromQueue(client);
 
+    const randomFaction = msg.faction === 'random';
     const faction = normalizeFaction(msg.faction);
     room.clients[1] = client;
     client.roomCode = room.code;
     client.team = 1;
     client.faction = faction;
+    client.randomFaction = randomFaction;
 
     this._send(client, {
       type: 'room_joined',
@@ -343,8 +346,10 @@ export class MultiplayerRooms {
     this._leaveCurrentRoom(client, true);
     this._removeFromQueue(client);
 
+    const randomFaction = msg.faction === 'random';
     const faction = normalizeFaction(msg.faction);
     client.faction = faction;
+    client.randomFaction = randomFaction;
 
     // Pop first still-connected waiting opponent
     let opponent = null;
@@ -550,6 +555,11 @@ export class MultiplayerRooms {
     if (room.rematchVotes.has(0) && room.rematchVotes.has(1)) {
       if (room.isQuickMatch || room.randomMap) {
         room.mapId = getRandomMapId();
+      }
+      for (const c of room.clients) {
+        if (c?.randomFaction) {
+          c.faction = getRandomFactionId();
+        }
       }
       this._startMatch(room);
     }

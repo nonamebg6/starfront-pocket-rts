@@ -55,6 +55,8 @@ export class GameWorld {
     enemyFaction,
     mapId = 'twin_bridges',
     passiveEnemy = false,
+    testingMode = false,
+    passiveTeam = undefined,
     tutorialMode = false,
   } = {}) {
     const f0 = playerFaction || team0Faction || 'vanguard';
@@ -69,7 +71,20 @@ export class GameWorld {
     this.map = map;
     this.mapId = map.id;
     this.teamFactions = [f0, f1];
-    this.passiveEnemy = Boolean(passiveEnemy);
+    this.testingMode = Boolean(testingMode || passiveEnemy);
+    this.passiveTeam =
+      passiveTeam === 0 || passiveTeam === 1
+        ? passiveTeam
+        : passiveTeam === null
+          ? null
+          : passiveEnemy
+            ? 1
+            : null;
+    this.passiveEnemy = this.passiveTeam !== null;
+    this.instantBuild = false;
+    this.instantBuildTeam = null;
+    this.zeroCost = false;
+    this.zeroCostTeam = null;
     this.tutorialMode = Boolean(tutorialMode);
 
     this.time = 0;
@@ -148,6 +163,92 @@ export class GameWorld {
     this.fog.update(this);
   }
 
+  setPassiveTeam(team) {
+    const prevPassive = this.passiveTeam;
+    const nextPassive = team === 0 || team === 1 ? team : null;
+    this.passiveTeam = nextPassive;
+    this.passiveEnemy = nextPassive !== null;
+
+    if (prevPassive !== null && prevPassive !== nextPassive) {
+      // Unfreeze any HOLD units on the team that is no longer passive so Player or Bot can command them naturally
+      for (const e of this.entities) {
+        if (
+          e.kind === ENTITY_KINDS.UNIT &&
+          !e.isDead &&
+          e.team === prevPassive &&
+          !e.isWorker &&
+          e.order === ORDER_TYPES.HOLD
+        ) {
+          e.order = ORDER_TYPES.IDLE;
+        }
+      }
+    }
+
+    if (nextPassive !== null) {
+      // Immediately halt combat units on the newly static team (workers keep harvesting quietly)
+      for (const e of this.entities) {
+        if (e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.team === nextPassive) {
+          e.healTargetId = null;
+          e.pendingAbility = null;
+          if (!e.isWorker || e.order !== ORDER_TYPES.HARVEST) {
+            e.wantsMove = false;
+            e.moveTarget = null;
+            e.targetEntityId = null;
+            e.order = ORDER_TYPES.HOLD;
+          }
+        }
+      }
+    }
+  }
+
+  setFogEnabled(enabled) {
+    this.fog.setEnabled(Boolean(enabled), this);
+  }
+
+  _isInstantBuildForTeam(team) {
+    return Boolean(this.instantBuild && (this.instantBuildTeam === null || this.instantBuildTeam === team));
+  }
+
+  _isZeroCostForTeam(team) {
+    return Boolean(this.zeroCost && (this.zeroCostTeam === null || this.zeroCostTeam === team));
+  }
+
+  setZeroCost(enabled, team = null) {
+    this.zeroCost = Boolean(enabled);
+    this.zeroCostTeam = team === 0 || team === 1 ? team : null;
+  }
+
+  setInstantBuild(enabled, team = null) {
+    this.instantBuild = Boolean(enabled);
+    this.instantBuildTeam = team === 0 || team === 1 ? team : null;
+    if (!this.instantBuild) return;
+
+    let completedAny = false;
+    for (const b of [...this.entities]) {
+      if (
+        b.kind !== ENTITY_KINDS.BUILDING ||
+        b.isDead ||
+        b.hp <= 0 ||
+        !this._isInstantBuildForTeam(b.team)
+      ) {
+        continue;
+      }
+      if (!b.isConstructed) {
+        this._completeBuildingConstruction(b);
+        completedAny = true;
+      }
+      while (b.queue && b.queue.length > 0) {
+        this._completeBuildingQueueHead(b);
+        completedAny = true;
+      }
+    }
+    if (completedAny) {
+      this._recomputeTeamSupplyAndStats();
+      this.pathing.updateGrid(this);
+      this.fog.update(this);
+    }
+  }
+
   _spawnStartingForces() {
     for (let team = 0; team < 2; team++) {
       const faction = getFaction(this.teamFactions[team]);
@@ -184,7 +285,7 @@ export class GameWorld {
       }
     }
 
-    if (this.passiveEnemy) {
+    if (this.testingMode) {
       const enemyFactionId = this.teamFactions[1];
       const staging = this.map.stagingPoints?.[1] || { x: WORLD_WIDTH * 0.5, y: 355 };
       const dummyTypes =
@@ -571,22 +672,26 @@ export class GameWorld {
     }
 
     const teamState = this.teams[t];
-    if (teamState.minerals < def.mineralCost || teamState.gas < def.gasCost) {
+    const freeCost = this._isZeroCostForTeam(t);
+    const minCost = freeCost ? 0 : def.mineralCost;
+    const gasCost = freeCost ? 0 : def.gasCost;
+    if (teamState.minerals < minCost || teamState.gas < gasCost) {
       return { ok: false, reason: 'Insufficient resources' };
     }
 
-    teamState.minerals -= def.mineralCost;
-    teamState.gas -= def.gasCost;
+    teamState.minerals -= minCost;
+    teamState.gas -= gasCost;
     teamState.stats.buildingsBuilt += 1;
 
     const finalX = place.tileX ?? tileX;
     const finalY = place.tileY ?? tileY;
+    const immediate = this._isInstantBuildForTeam(t);
     const building = this._createBuildingEntity(
       t,
       buildingTypeId,
       finalX,
       finalY,
-      false,
+      immediate,
       place.geyser ? place.geyser.id : null
     );
 
@@ -594,9 +699,19 @@ export class GameWorld {
       this._pushGroundUnitsOutOfRect(finalX, finalY, def.tileW, def.tileH);
     }
 
-    this.pathing.updateGrid(this);
-    this.fog.update(this);
-    this.pushAudioForTeam(t, 'build_start', building.x, building.y);
+    if (immediate) {
+      if (building.isGasExtractor) {
+        this._assignWorkersToCompletedExtractor(building);
+      }
+      this._recomputeTeamSupplyAndStats();
+      this.pathing.updateGrid(this);
+      this.fog.update(this);
+      this.pushAudioForTeam(t, 'building_complete', building.x, building.y);
+    } else {
+      this.pathing.updateGrid(this);
+      this.fog.update(this);
+      this.pushAudioForTeam(t, 'build_start', building.x, building.y);
+    }
 
     return { ok: true, buildingId: building.id, building };
   }
@@ -671,23 +786,35 @@ export class GameWorld {
     if (teamState.supplyUsed + pendingSupply + uDef.supplyCost > teamState.supplyCap) {
       return { ok: false, reason: 'Capacity limit reached' };
     }
-    if (teamState.minerals < uDef.mineralCost || teamState.gas < uDef.gasCost) {
+    const freeCost = this._isZeroCostForTeam(t);
+    const minCost = freeCost ? 0 : uDef.mineralCost;
+    const gasCost = freeCost ? 0 : uDef.gasCost;
+    if (teamState.minerals < minCost || teamState.gas < gasCost) {
       return { ok: false, reason: 'Insufficient resources' };
     }
 
-    teamState.minerals -= uDef.mineralCost;
-    teamState.gas -= uDef.gasCost;
+    teamState.minerals -= minCost;
+    teamState.gas -= gasCost;
 
     building.queue.push({
       kind: 'unit',
       typeId: unitTypeId,
       totalTime: uDef.buildTime,
       remaining: uDef.buildTime,
-      mineralCost: uDef.mineralCost,
-      gasCost: uDef.gasCost,
+      mineralCost: minCost,
+      gasCost: gasCost,
     });
 
-    this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    if (this._isInstantBuildForTeam(t)) {
+      while (building.queue.length > 0) {
+        this._completeBuildingQueueHead(building);
+      }
+      this._recomputeTeamSupplyAndStats();
+      this.pathing.updateGrid(this);
+      this.fog.update(this);
+    } else {
+      this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    }
     return { ok: true };
   }
 
@@ -738,23 +865,33 @@ export class GameWorld {
     if (!upgDef) {
       return { ok: false, reason: 'Unknown upgrade' };
     }
-    if (teamState.minerals < upgDef.mineralCost || teamState.gas < upgDef.gasCost) {
+    const freeCost = this._isZeroCostForTeam(t);
+    const minCost = freeCost ? 0 : upgDef.mineralCost;
+    const gasCost = freeCost ? 0 : upgDef.gasCost;
+    if (teamState.minerals < minCost || teamState.gas < gasCost) {
       return { ok: false, reason: 'Insufficient resources' };
     }
 
-    teamState.minerals -= upgDef.mineralCost;
-    teamState.gas -= upgDef.gasCost;
+    teamState.minerals -= minCost;
+    teamState.gas -= gasCost;
 
     building.queue.push({
       kind: 'upgrade',
       typeId: upgradeId,
       totalTime: upgDef.researchTime,
       remaining: upgDef.researchTime,
-      mineralCost: upgDef.mineralCost,
-      gasCost: upgDef.gasCost,
+      mineralCost: minCost,
+      gasCost: gasCost,
     });
 
-    this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    if (this._isInstantBuildForTeam(t)) {
+      while (building.queue.length > 0) {
+        this._completeBuildingQueueHead(building);
+      }
+      this._recomputeTeamSupplyAndStats();
+    } else {
+      this.pushAudioForTeam(t, 'ui_queue', building.x, building.y);
+    }
     return { ok: true };
   }
 
@@ -821,7 +958,7 @@ export class GameWorld {
     building.queue.length = 0;
 
     const bDef = getBuildingDef(building.factionId, building.typeId);
-    if (bDef) {
+    if (bDef && !this._isZeroCostForTeam(t)) {
       const ratio = BALANCE.economy.salvageRefundRatio;
       this.teams[t].minerals += Math.round((bDef.mineralCost || 0) * ratio);
       this.teams[t].gas += Math.round((bDef.gasCost || 0) * ratio);
@@ -1133,11 +1270,12 @@ export class GameWorld {
     if ((teamState.commandCooldowns[abilityId] || 0) > 0) {
       return { ok: false, reason: 'Command ability on cooldown' };
     }
-    if (teamState.energy < def.energyCost) {
+    const energyCost = this._isZeroCostForTeam(t) ? 0 : def.energyCost;
+    if (teamState.energy < energyCost) {
       return { ok: false, reason: 'Insufficient energy' };
     }
 
-    teamState.energy -= def.energyCost;
+    teamState.energy -= energyCost;
     teamState.commandCooldowns[abilityId] = def.cooldown;
 
     const tx = safeCoord(target?.x, WORLD_WIDTH / 2, 16, WORLD_WIDTH - 16);
@@ -1466,12 +1604,228 @@ export class GameWorld {
     }
   }
 
+  _completeBuildingConstruction(b) {
+    if (!b || b.isConstructed) return;
+    b.buildProgress = 1;
+    b.isConstructed = true;
+    b.hp = b.maxHp;
+    if (b.maxShield > 0) {
+      b.shield = b.maxShield;
+    }
+    this.pushAudioForTeam(b.team, 'building_complete', b.x, b.y);
+    if (b.isGasExtractor) {
+      this._assignWorkersToCompletedExtractor(b);
+    }
+  }
+
+  _completeBuildingQueueHead(b) {
+    if (!b?.queue?.length) return;
+    const item = b.queue.shift();
+    if (item.kind === 'unit') {
+      const def = getUnitDef(b.factionId, item.typeId);
+      const count = def?.spawnCount || 1;
+
+      // Lotus Spirit Warp-In: non-worker combat units warp directly at the Set Point if inside any Warp Field (Shrine/Monastery),
+      // at the closest Warp Field edge if Set Point is outside, or at the forward Shrine closest to map center when no custom rally is set.
+      let spawnOrigin = b;
+      let didWarpIn = false;
+      let directWarpPoint = null;
+      let warpLandedAtRally = false;
+      const factionDef = getFaction(b.factionId);
+      if (factionDef?.hasWarpIn && !def?.isWorker) {
+        const warpRadius = factionDef.warpRadius || BALANCE.lotus.warpRadius || 130;
+        const anchors = this.entities.filter(
+          (cand) =>
+            cand.kind === ENTITY_KINDS.BUILDING &&
+            !cand.isDead &&
+            cand.hp > 0 &&
+            cand.team === b.team &&
+            cand.isConstructed &&
+            cand.isWarpAnchor
+        );
+
+        if (b.hasCustomRally && b.rallyPoint && anchors.length > 0) {
+          const insideAnchor = anchors.find(
+            (a) => Math.hypot(b.rallyPoint.x - a.x, b.rallyPoint.y - a.y) <= warpRadius
+          );
+          if (insideAnchor) {
+            directWarpPoint = { x: b.rallyPoint.x, y: b.rallyPoint.y };
+            didWarpIn = true;
+            warpLandedAtRally = true;
+          } else {
+            let bestAnchor = anchors[0];
+            let bestDistSq = Infinity;
+            for (const a of anchors) {
+              const dSq = (a.x - b.rallyPoint.x) ** 2 + (a.y - b.rallyPoint.y) ** 2;
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestAnchor = a;
+              }
+            }
+            const dxA = b.rallyPoint.x - bestAnchor.x;
+            const dyA = b.rallyPoint.y - bestAnchor.y;
+            const distA = Math.hypot(dxA, dyA) || 1;
+            const ux = dxA / distA;
+            const uy = dyA / distA;
+            const minOut = Math.max(bestAnchor.tileW, bestAnchor.tileH) * TILE_SIZE * 0.5 + 14;
+            const edgeDist = Math.max(minOut, Math.min(warpRadius - 10, distA));
+            directWarpPoint = {
+              x: clamp(bestAnchor.x + ux * edgeDist, 14, WORLD_WIDTH - 14),
+              y: clamp(bestAnchor.y + uy * edgeDist, 14, WORLD_HEIGHT - 14),
+            };
+            didWarpIn = true;
+            warpLandedAtRally = false;
+          }
+        } else {
+          const refX = WORLD_WIDTH / 2;
+          const refY = WORLD_HEIGHT / 2;
+          let bestShrine = null;
+          let bestDistSq = Infinity;
+          for (const cand of anchors) {
+            if (cand.typeId !== 'shrine') continue;
+            const dSq = (cand.x - refX) ** 2 + (cand.y - refY) ** 2;
+            if (dSq < bestDistSq) {
+              bestDistSq = dSq;
+              bestShrine = cand;
+            }
+          }
+          if (bestShrine) {
+            spawnOrigin = bestShrine;
+            didWarpIn = true;
+          }
+        }
+      }
+
+      const dx = (b.rallyPoint?.x ?? spawnOrigin.x) - spawnOrigin.x;
+      const dy = (b.rallyPoint?.y ?? spawnOrigin.y) - spawnOrigin.y;
+      const baseAngle =
+        dx === 0 && dy === 0
+          ? b.team === 0
+            ? -Math.PI / 2
+            : Math.PI / 2
+          : Math.atan2(dy, dx);
+      const spawnDist = Math.max(spawnOrigin.tileW, spawnOrigin.tileH) * TILE_SIZE * 0.5 + 14;
+
+      for (let i = 0; i < count; i++) {
+        const offsetAngle = baseAngle + (i - (count - 1) / 2) * 0.35;
+        let sx;
+        let sy;
+        if (directWarpPoint) {
+          const spreadX = count > 1 ? (i - (count - 1) / 2) * 14 : 0;
+          sx = clamp(directWarpPoint.x + spreadX, 14, WORLD_WIDTH - 14);
+          sy = clamp(directWarpPoint.y, 14, WORLD_HEIGHT - 14);
+        } else {
+          sx = spawnOrigin.x + Math.cos(offsetAngle) * spawnDist;
+          sy = spawnOrigin.y + Math.sin(offsetAngle) * spawnDist;
+        }
+        if (!def?.isFlying) {
+          const col = clamp(Math.floor(sx / TILE_SIZE), 0, GRID_COLS - 1);
+          const row = clamp(Math.floor(sy / TILE_SIZE), 0, GRID_ROWS - 1);
+          if (!this.pathing.isTileWalkable(b.team, col, row)) {
+            const grid = this.pathing.teamGrids[b.team === 1 ? 1 : 0];
+            const [wc, wr] = this.pathing._findNearestWalkableTile(grid, col, row);
+            sx = (wc + 0.5) * TILE_SIZE;
+            sy = (wr + 0.5) * TILE_SIZE;
+          }
+        }
+        const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);
+        this.pathing._pushOutOfObstacles(this, unit);
+        this.teams[b.team].stats.unitsTrained += 1;
+
+        if (didWarpIn) {
+          this.addEffect({
+            team: b.team,
+            kind: 'warp_in',
+            x: unit.x,
+            y: unit.y,
+            radius: (unit.radius || 10) + 18,
+            duration: 0.65,
+            remaining: 0.65,
+          });
+        }
+
+        if (unit.isWorker) {
+          const mineral = this._findNearestResource(unit.x, unit.y, 'mineral');
+          if (mineral) {
+            unit.order = ORDER_TYPES.HARVEST;
+            unit.targetResourceId = mineral.id;
+            unit.harvestState = 'to_resource';
+          }
+        } else if (
+          b.rallyPoint &&
+          (!didWarpIn || (b.hasCustomRally && !warpLandedAtRally))
+        ) {
+          this.commandUnits(b.team, [unit.id], {
+            type: ORDER_TYPES.ATTACK_MOVE,
+            x: b.rallyPoint.x,
+            y: b.rallyPoint.y,
+          });
+        }
+      }
+      this.pushAudioForTeam(
+        b.team,
+        didWarpIn ? 'warp_in' : 'unit_ready',
+        directWarpPoint ? directWarpPoint.x : spawnOrigin.x,
+        directWarpPoint ? directWarpPoint.y : spawnOrigin.y
+      );
+    } else if (item.kind === 'upgrade') {
+      const teamState = this.teams[b.team];
+      if (!teamState.upgrades.includes(item.typeId)) {
+        teamState.upgrades.push(item.typeId);
+      }
+      if (item.typeId === 'combat_shields') {
+        const shieldHp = BALANCE.vanguard.upgrades.combat_shields.hpBonus;
+        for (const u of this.entities) {
+          if (
+            u.kind === ENTITY_KINDS.UNIT &&
+            !u.isDead &&
+            u.hp > 0 &&
+            u.team === b.team &&
+            u.factionId === 'vanguard' &&
+            (u.typeId === 'marine' || u.typeId === 'medic')
+          ) {
+            u.maxHp += shieldHp;
+            u.hp += shieldHp;
+          }
+        }
+      } else if (item.typeId === 'harmonic_barrier') {
+        const mult = BALANCE.lotus.upgrades.harmonic_barrier.shieldMultiplier;
+        for (const u of this.entities) {
+          if (
+            u.kind === ENTITY_KINDS.UNIT &&
+            !u.isDead &&
+            u.hp > 0 &&
+            u.team === b.team &&
+            u.factionId === 'lotus' &&
+            u.maxShield > 0
+          ) {
+            const oldMax = u.maxShield;
+            const newMax = Math.round(oldMax * mult);
+            u.maxShield = newMax;
+            u.shield = Math.min(newMax, u.shield + (newMax - oldMax));
+          }
+        }
+      }
+      const upgDef = getUpgradeDef(b.factionId, item.typeId);
+      this.pushAudioForTeam(b.team, 'upgrade_complete', b.x, b.y);
+      this.pushAlertForTeam(
+        b.team,
+        'upgrade',
+        `${upgDef?.name || item.typeId} Complete!`
+      );
+    }
+  }
+
   _updateBuildings(dt) {
     for (const b of this.entities) {
       if (b.kind !== ENTITY_KINDS.BUILDING || b.isDead || b.hp <= 0) continue;
       const tutRate = this.tutorialMode && b.team === 0 ? 1.75 : 1;
 
       if (!b.isConstructed) {
+        if (this._isInstantBuildForTeam(b.team)) {
+          this._completeBuildingConstruction(b);
+          continue;
+        }
         const dur = Math.max(0.1, b.buildTime || 1);
         b.buildProgress = Math.min(1, b.buildProgress + (dt * tutRate) / dur);
         b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.75 * dt * tutRate) / dur);
@@ -1479,12 +1833,7 @@ export class GameWorld {
           b.shield = Math.min(b.maxShield, b.shield + (b.maxShield * 0.75 * dt * tutRate) / dur);
         }
         if (b.buildProgress >= 1) {
-          b.buildProgress = 1;
-          b.isConstructed = true;
-          this.pushAudioForTeam(b.team, 'building_complete', b.x, b.y);
-          if (b.isGasExtractor) {
-            this._assignWorkersToCompletedExtractor(b);
-          }
+          this._completeBuildingConstruction(b);
         }
         continue;
       }
@@ -1506,6 +1855,12 @@ export class GameWorld {
 
       // Production & research queue
       if (b.queue.length > 0) {
+        if (this._isInstantBuildForTeam(b.team)) {
+          while (b.queue.length > 0) {
+            this._completeBuildingQueueHead(b);
+          }
+          continue;
+        }
         const item = b.queue[0];
         const chronoRate =
           b.factionId === 'lotus' && (this.teams[b.team]?.buffs?.chronoMeditationTimer || 0) > 0
@@ -1513,200 +1868,7 @@ export class GameWorld {
             : 1;
         item.remaining -= dt * tutRate * chronoRate;
         if (item.remaining <= 0) {
-          b.queue.shift();
-          if (item.kind === 'unit') {
-            const def = getUnitDef(b.factionId, item.typeId);
-            const count = def?.spawnCount || 1;
-
-            // Lotus Spirit Warp-In: non-worker combat units warp directly at the Set Point if inside any Warp Field (Shrine/Monastery),
-            // at the closest Warp Field edge if Set Point is outside, or at the forward Shrine closest to map center when no custom rally is set.
-            let spawnOrigin = b;
-            let didWarpIn = false;
-            let directWarpPoint = null;
-            let warpLandedAtRally = false;
-            const factionDef = getFaction(b.factionId);
-            if (factionDef?.hasWarpIn && !def?.isWorker) {
-              const warpRadius = factionDef.warpRadius || BALANCE.lotus.warpRadius || 130;
-              const anchors = this.entities.filter(
-                (cand) =>
-                  cand.kind === ENTITY_KINDS.BUILDING &&
-                  !cand.isDead &&
-                  cand.hp > 0 &&
-                  cand.team === b.team &&
-                  cand.isConstructed &&
-                  cand.isWarpAnchor
-              );
-
-              if (b.hasCustomRally && b.rallyPoint && anchors.length > 0) {
-                const insideAnchor = anchors.find(
-                  (a) => Math.hypot(b.rallyPoint.x - a.x, b.rallyPoint.y - a.y) <= warpRadius
-                );
-                if (insideAnchor) {
-                  directWarpPoint = { x: b.rallyPoint.x, y: b.rallyPoint.y };
-                  didWarpIn = true;
-                  warpLandedAtRally = true;
-                } else {
-                  let bestAnchor = anchors[0];
-                  let bestDistSq = Infinity;
-                  for (const a of anchors) {
-                    const dSq = (a.x - b.rallyPoint.x) ** 2 + (a.y - b.rallyPoint.y) ** 2;
-                    if (dSq < bestDistSq) {
-                      bestDistSq = dSq;
-                      bestAnchor = a;
-                    }
-                  }
-                  const dxA = b.rallyPoint.x - bestAnchor.x;
-                  const dyA = b.rallyPoint.y - bestAnchor.y;
-                  const distA = Math.hypot(dxA, dyA) || 1;
-                  const ux = dxA / distA;
-                  const uy = dyA / distA;
-                  const minOut = Math.max(bestAnchor.tileW, bestAnchor.tileH) * TILE_SIZE * 0.5 + 14;
-                  const edgeDist = Math.max(minOut, Math.min(warpRadius - 10, distA));
-                  directWarpPoint = {
-                    x: clamp(bestAnchor.x + ux * edgeDist, 14, WORLD_WIDTH - 14),
-                    y: clamp(bestAnchor.y + uy * edgeDist, 14, WORLD_HEIGHT - 14),
-                  };
-                  didWarpIn = true;
-                  warpLandedAtRally = false;
-                }
-              } else {
-                const refX = WORLD_WIDTH / 2;
-                const refY = WORLD_HEIGHT / 2;
-                let bestShrine = null;
-                let bestDistSq = Infinity;
-                for (const cand of anchors) {
-                  if (cand.typeId !== 'shrine') continue;
-                  const dSq = (cand.x - refX) ** 2 + (cand.y - refY) ** 2;
-                  if (dSq < bestDistSq) {
-                    bestDistSq = dSq;
-                    bestShrine = cand;
-                  }
-                }
-                if (bestShrine) {
-                  spawnOrigin = bestShrine;
-                  didWarpIn = true;
-                }
-              }
-            }
-
-            const dx = (b.rallyPoint?.x ?? spawnOrigin.x) - spawnOrigin.x;
-            const dy = (b.rallyPoint?.y ?? spawnOrigin.y) - spawnOrigin.y;
-            const baseAngle =
-              dx === 0 && dy === 0
-                ? b.team === 0
-                  ? -Math.PI / 2
-                  : Math.PI / 2
-                : Math.atan2(dy, dx);
-            const spawnDist = Math.max(spawnOrigin.tileW, spawnOrigin.tileH) * TILE_SIZE * 0.5 + 14;
-
-            for (let i = 0; i < count; i++) {
-              const offsetAngle = baseAngle + (i - (count - 1) / 2) * 0.35;
-              let sx;
-              let sy;
-              if (directWarpPoint) {
-                const spreadX = count > 1 ? (i - (count - 1) / 2) * 14 : 0;
-                sx = clamp(directWarpPoint.x + spreadX, 14, WORLD_WIDTH - 14);
-                sy = clamp(directWarpPoint.y, 14, WORLD_HEIGHT - 14);
-              } else {
-                sx = spawnOrigin.x + Math.cos(offsetAngle) * spawnDist;
-                sy = spawnOrigin.y + Math.sin(offsetAngle) * spawnDist;
-              }
-              if (!def?.isFlying) {
-                const col = clamp(Math.floor(sx / TILE_SIZE), 0, GRID_COLS - 1);
-                const row = clamp(Math.floor(sy / TILE_SIZE), 0, GRID_ROWS - 1);
-                if (!this.pathing.isTileWalkable(b.team, col, row)) {
-                  const grid = this.pathing.teamGrids[b.team === 1 ? 1 : 0];
-                  const [wc, wr] = this.pathing._findNearestWalkableTile(grid, col, row);
-                  sx = (wc + 0.5) * TILE_SIZE;
-                  sy = (wr + 0.5) * TILE_SIZE;
-                }
-              }
-              const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);
-              this.pathing._pushOutOfObstacles(this, unit);
-              this.teams[b.team].stats.unitsTrained += 1;
-
-              if (didWarpIn) {
-                this.addEffect({
-                  team: b.team,
-                  kind: 'warp_in',
-                  x: unit.x,
-                  y: unit.y,
-                  radius: (unit.radius || 10) + 18,
-                  duration: 0.65,
-                  remaining: 0.65,
-                });
-              }
-
-              if (unit.isWorker) {
-                const mineral = this._findNearestResource(unit.x, unit.y, 'mineral');
-                if (mineral) {
-                  unit.order = ORDER_TYPES.HARVEST;
-                  unit.targetResourceId = mineral.id;
-                  unit.harvestState = 'to_resource';
-                }
-              } else if (
-                b.rallyPoint &&
-                (!didWarpIn || (b.hasCustomRally && !warpLandedAtRally))
-              ) {
-                this.commandUnits(b.team, [unit.id], {
-                  type: ORDER_TYPES.ATTACK_MOVE,
-                  x: b.rallyPoint.x,
-                  y: b.rallyPoint.y,
-                });
-              }
-            }
-            this.pushAudioForTeam(
-              b.team,
-              didWarpIn ? 'warp_in' : 'unit_ready',
-              directWarpPoint ? directWarpPoint.x : spawnOrigin.x,
-              directWarpPoint ? directWarpPoint.y : spawnOrigin.y
-            );
-          } else if (item.kind === 'upgrade') {
-            const teamState = this.teams[b.team];
-            if (!teamState.upgrades.includes(item.typeId)) {
-              teamState.upgrades.push(item.typeId);
-            }
-            if (item.typeId === 'combat_shields') {
-              const shieldHp = BALANCE.vanguard.upgrades.combat_shields.hpBonus;
-              for (const u of this.entities) {
-                if (
-                  u.kind === ENTITY_KINDS.UNIT &&
-                  !u.isDead &&
-                  u.hp > 0 &&
-                  u.team === b.team &&
-                  u.factionId === 'vanguard' &&
-                  (u.typeId === 'marine' || u.typeId === 'medic')
-                ) {
-                  u.maxHp += shieldHp;
-                  u.hp += shieldHp;
-                }
-              }
-            } else if (item.typeId === 'harmonic_barrier') {
-              const mult = BALANCE.lotus.upgrades.harmonic_barrier.shieldMultiplier;
-              for (const u of this.entities) {
-                if (
-                  u.kind === ENTITY_KINDS.UNIT &&
-                  !u.isDead &&
-                  u.hp > 0 &&
-                  u.team === b.team &&
-                  u.factionId === 'lotus' &&
-                  u.maxShield > 0
-                ) {
-                  const oldMax = u.maxShield;
-                  const newMax = Math.round(oldMax * mult);
-                  u.maxShield = newMax;
-                  u.shield = Math.min(newMax, u.shield + (newMax - oldMax));
-                }
-              }
-            }
-            const upgDef = getUpgradeDef(b.factionId, item.typeId);
-            this.pushAudioForTeam(b.team, 'upgrade_complete', b.x, b.y);
-            this.pushAlertForTeam(
-              b.team,
-              'upgrade',
-              `${upgDef?.name || item.typeId} Complete!`
-            );
-          }
+          this._completeBuildingQueueHead(b);
         }
       }
     }
@@ -1836,7 +1998,7 @@ export class GameWorld {
       return;
     }
 
-    if (!this.passiveEnemy && !this.tutorialMode && this.time >= MATCH_TIMING.TIEBREAKER_MAX_SEC) {
+    if (!this.testingMode && !this.tutorialMode && this.time >= MATCH_TIMING.TIEBREAKER_MAX_SEC) {
       let winner = 0;
       if (Math.abs(mainBaseHp[0] - mainBaseHp[1]) > 0.01) {
         winner = mainBaseHp[0] > mainBaseHp[1] ? 0 : 1;
@@ -1868,9 +2030,9 @@ export class GameWorld {
     this.time += dt;
     this.tickCount += 1;
 
-    // Phase transitions (stay in Regulation with no timer limit in passive Testing or Tutorial mode)
+    // Phase transitions (stay in Regulation with no timer limit in Testing or Tutorial mode)
     const prevPhase = this.phase;
-    if (this.passiveEnemy || this.tutorialMode) {
+    if (this.testingMode || this.tutorialMode) {
       this.phase = MATCH_PHASE.REGULATION;
     } else if (this.time >= MATCH_TIMING.OVERTIME_END_SEC) {
       this.phase = MATCH_PHASE.TIEBREAKER;
@@ -1896,7 +2058,7 @@ export class GameWorld {
       }
     }
 
-    if (!this.passiveEnemy && !this.tutorialMode) {
+    if (!this.testingMode && !this.tutorialMode) {
       if (this.phase === MATCH_PHASE.REGULATION) {
         const remToOvertime = MATCH_TIMING.REGULATION_SEC - this.time;
         if (!this._warnedOvertime30 && remToOvertime <= 30 && remToOvertime > 10) {
@@ -1996,7 +2158,7 @@ export class GameWorld {
     }
 
     // Tiebreaker main base HP drain
-    if (!this.passiveEnemy && !this.tutorialMode && this.phase === MATCH_PHASE.TIEBREAKER) {
+    if (!this.testingMode && !this.tutorialMode && this.phase === MATCH_PHASE.TIEBREAKER) {
       const drainRate = BALANCE.match.tiebreakerDrainHpPerSec;
       for (const e of this.entities) {
         if (e.kind === ENTITY_KINDS.BUILDING && !e.isDead && e.hp > 0 && e.isMainBase) {
@@ -2190,6 +2352,8 @@ export class GameWorld {
       entities,
       ghostBuildings,
       fogGrid: Array.from(this.fog.getGridForTeam(team)),
+      fogEnabled: this.fog.enabled !== false,
+      zeroCost: this._isZeroCostForTeam(team),
       teamState,
       resources: this.resources.map((r) => ({ ...r })),
       projectiles,
