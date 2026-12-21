@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<polygon points="12,2 15,8 22,9 17,14 18,21 12,18 6,21 7,14 2,9 9,8" fill="#fb7185" stroke="#14111f" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="#fef08a" stroke="#14111f" stroke-width="1.6"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Defeat</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Defeat</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">defeat</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">defeat</text>
+</svg>

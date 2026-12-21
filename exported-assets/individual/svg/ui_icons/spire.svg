@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<polygon points="12,2 17,19 7,19" fill="#a855f7" stroke="#14111f" stroke-width="2" stroke-linejoin="round"/><path d="M7 14l-3 5M17 14l3 5" stroke="#84cc16" stroke-width="2.2" stroke-linecap="round"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Greater Spire</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Greater Spire</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">spire</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">spire</text>
+</svg>

@@ -1,0 +1,1221 @@
+{
+  "schemaVersion": "1.0",
+  "bundleType": "character",
+  "exportedAt": "2026-12-20T21:55:11.264Z",
+  "meta": {
+    "id": "ai-mxw9p8on",
+    "name": "Monk Channeler",
+    "category": "humanoid",
+    "customTags": [],
+    "squadId": "squad-mxut144e-ye0",
+    "combatType": "ranged",
+    "exportPixelSize": 48,
+    "defaultAnimSpeed": 1,
+    "coordinateSpace": {
+      "viewBox": "-6 -6 36 36",
+      "coreBodySize": 24,
+      "paddedCanvasSize": 36,
+      "center": {
+        "x": 12,
+        "y": 12
+      },
+      "facing": "north (-Y)",
+      "rotationNote": "90-degree top-down orthographic; rotate freely 0-360 degrees around center (12, 12)."
+    }
+  },
+  "visuals": {
+    "palette": {
+      "primary": "#dc2626",
+      "secondary": "#991b1b",
+      "accent": "#facc15",
+      "skin": "#fca5a5",
+      "weapon": "#f97316",
+      "ink": "#111111"
+    },
+    "strokeWidth": 0.6,
+    "celHighlight": true,
+    "halftoneShadow": false
+  },
+  "rigs": [
+    {
+      "id": "left-foot",
+      "label": "Left Foot",
+      "short": "Left Fo",
+      "defaultPivot": {
+        "x": 9.5,
+        "y": 16
+      }
+    },
+    {
+      "id": "right-foot",
+      "label": "Right Foot",
+      "short": "Right F",
+      "defaultPivot": {
+        "x": 14.5,
+        "y": 16
+      }
+    },
+    {
+      "id": "body",
+      "label": "Orange Monk Robe",
+      "short": "Orange",
+      "defaultPivot": {
+        "x": 12,
+        "y": 13
+      }
+    },
+    {
+      "id": "left-arm",
+      "label": "Left Arm",
+      "short": "Left Arm",
+      "defaultPivot": {
+        "x": 8.5,
+        "y": 11.5
+      }
+    },
+    {
+      "id": "right-arm",
+      "label": "Right Arm",
+      "short": "Right A",
+      "defaultPivot": {
+        "x": 15.5,
+        "y": 11.5
+      }
+    },
+    {
+      "id": "head",
+      "label": "Bald Head",
+      "short": "Bald He",
+      "defaultPivot": {
+        "x": 12,
+        "y": 11.5
+      }
+    },
+    {
+      "id": "fx",
+      "label": "Cyan-Magenta Energy Orb",
+      "short": "Cyan-Ma",
+      "defaultPivot": {
+        "x": 12,
+        "y": 5
+      }
+    }
+  ],
+  "parts": [
+    {
+      "drawOrder": 0,
+      "id": "left-foot-3qbnlf",
+      "name": "Left Foot",
+      "rigSlot": "left-foot",
+      "visible": true,
+      "transform": {
+        "offsetX": 0,
+        "offsetY": -2.5,
+        "rotation": 0,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 9.5,
+        "y": 16
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"left-foot-3qbnlf\" data-rig=\"left-foot\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></svg>"
+    },
+    {
+      "drawOrder": 1,
+      "id": "right-foot-5h8fmp",
+      "name": "Right Foot",
+      "rigSlot": "right-foot",
+      "visible": true,
+      "transform": {
+        "offsetX": 0,
+        "offsetY": -2.5,
+        "rotation": 0,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 14.5,
+        "y": 16
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"right-foot-5h8fmp\" data-rig=\"right-foot\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></svg>"
+    },
+    {
+      "drawOrder": 2,
+      "id": "left-arm-ipat0d",
+      "name": "Left Arm",
+      "rigSlot": "left-arm",
+      "visible": true,
+      "transform": {
+        "offsetX": -0.5,
+        "offsetY": 2,
+        "rotation": -10,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 8.5,
+        "y": 11.5
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"1.3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"1.2\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"left-arm-ipat0d\" data-rig=\"left-arm\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></svg>"
+    },
+    {
+      "drawOrder": 3,
+      "id": "left-arm-3inxc2",
+      "name": "Right Arm",
+      "rigSlot": "right-arm",
+      "visible": true,
+      "transform": {
+        "offsetX": 0.5,
+        "offsetY": 2,
+        "rotation": 10,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 15.5,
+        "y": 11.5
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"1.3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"1.2\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"left-arm-3inxc2\" data-rig=\"right-arm\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></svg>"
+    },
+    {
+      "drawOrder": 4,
+      "id": "body-arx657",
+      "name": "Orange Monk Robe",
+      "rigSlot": "body",
+      "visible": true,
+      "transform": {
+        "offsetX": 0,
+        "offsetY": 0,
+        "rotation": 0,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 12,
+        "y": 13
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.8\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"body-arx657\" data-rig=\"body\" shape-rendering=\"geometricPrecision\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/></svg>"
+    },
+    {
+      "drawOrder": 5,
+      "id": "head-njf42i",
+      "name": "Bald Head",
+      "rigSlot": "head",
+      "visible": true,
+      "transform": {
+        "offsetX": 0,
+        "offsetY": 1.5,
+        "rotation": 0,
+        "scale": 0.85,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 12,
+        "y": 11.5
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"1.4\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.9\" stroke-linecap=\"round\" opacity=\"0.85\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"head-njf42i\" data-rig=\"head\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.850 0.850) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\"/></g></svg>"
+    },
+    {
+      "drawOrder": 6,
+      "id": "fx-vwz48x",
+      "name": "Cyan-Magenta Energy Orb",
+      "rigSlot": "fx",
+      "visible": true,
+      "transform": {
+        "offsetX": 0,
+        "offsetY": 1,
+        "rotation": 0,
+        "scale": 1,
+        "flipX": false,
+        "flipY": false
+      },
+      "pivot": {
+        "x": 12,
+        "y": 5
+      },
+      "colorOverrides": {
+        "fill": null,
+        "stroke": null,
+        "strokeWidth": 0.6
+      },
+      "svgMarkup": "<circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"1.0\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\"/>",
+      "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" data-part-id=\"fx-vwz48x\" data-rig=\"fx\" shape-rendering=\"geometricPrecision\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\"/></g></svg>"
+    }
+  ],
+  "animations": [
+    {
+      "id": "idle",
+      "name": "Idle",
+      "duration": 1.3,
+      "easing": "ease-in-out",
+      "fxType": "none",
+      "keyframes": [
+        {
+          "id": "idle-kf-0",
+          "time": 0,
+          "partStates": {}
+        },
+        {
+          "id": "idle-kf-50",
+          "time": 50,
+          "partStates": {
+            "slot:body": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1.03,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:head": {
+              "dx": 0,
+              "dy": -0.35,
+              "rotate": 3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:right-arm": {
+              "dx": 0,
+              "dy": -0.5,
+              "rotate": -4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:left-arm": {
+              "dx": 0,
+              "dy": 0.3,
+              "rotate": 3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1.2,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "idle-kf-100",
+          "time": 100,
+          "partStates": {}
+        }
+      ],
+      "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler_idle\" shape-rendering=\"geometricPrecision\">\n  \n  <style>.monk_channeler_idle .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler_idle .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n.monk_channeler_idle .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler_idle .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.30px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_idle .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_idle-kf-p2 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.50px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_idle .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_idle-kf-p3 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.030); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_idle .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_idle-kf-p4 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.35px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_idle .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_idle-kf-p5 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_idle .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_idle-kf-p6 1.300s ease-in-out infinite; animation-play-state: running; }\n      </style>\n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-3\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-4\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-5\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-6\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-7\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-9\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-10\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-11\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-12\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-13\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-14\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\" class=\"anim-s-0\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\" class=\"anim-s-3\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>"
+    },
+    {
+      "id": "walk",
+      "name": "Walk",
+      "duration": 0.6,
+      "easing": "ease-in-out",
+      "fxType": "none",
+      "keyframes": [
+        {
+          "id": "ai-kf-mxwdma00-0",
+          "time": 0,
+          "partStates": {
+            "body-arx657": {
+              "dx": 0,
+              "dy": 0.3,
+              "rotate": -3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": 0.2,
+              "rotate": 2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-ipat0d": {
+              "dx": 0.2,
+              "dy": -0.4,
+              "rotate": 4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-3inxc2": {
+              "dx": -0.2,
+              "dy": -0.6,
+              "rotate": -4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-foot-3qbnlf": {
+              "dx": 0,
+              "dy": -4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "right-foot-5h8fmp": {
+              "dx": 0,
+              "dy": 4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -0.4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "ai-kf-mxwdma00-1",
+          "time": 25,
+          "partStates": {
+            "body-arx657": {
+              "dx": 0,
+              "dy": -0.2,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": -0.2,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-ipat0d": {
+              "dx": 0.2,
+              "dy": -0.7,
+              "rotate": 2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-3inxc2": {
+              "dx": -0.2,
+              "dy": -0.7,
+              "rotate": -2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-foot-3qbnlf": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "right-foot-5h8fmp": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -0.7,
+              "rotate": 0,
+              "scale": 1.08,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "ai-kf-mxwdma00-2",
+          "time": 50,
+          "partStates": {
+            "body-arx657": {
+              "dx": 0,
+              "dy": 0.3,
+              "rotate": 3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": 0.2,
+              "rotate": -2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-ipat0d": {
+              "dx": 0.2,
+              "dy": -0.6,
+              "rotate": 4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-3inxc2": {
+              "dx": -0.2,
+              "dy": -0.4,
+              "rotate": -4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-foot-3qbnlf": {
+              "dx": 0,
+              "dy": 4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "right-foot-5h8fmp": {
+              "dx": 0,
+              "dy": -4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -0.4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "ai-kf-mxwdma00-3",
+          "time": 75,
+          "partStates": {
+            "body-arx657": {
+              "dx": 0,
+              "dy": -0.2,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": -0.2,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-ipat0d": {
+              "dx": 0.2,
+              "dy": -0.7,
+              "rotate": 2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-3inxc2": {
+              "dx": -0.2,
+              "dy": -0.7,
+              "rotate": -2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-foot-3qbnlf": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "right-foot-5h8fmp": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -0.7,
+              "rotate": 0,
+              "scale": 1.08,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "ai-kf-mxwdma00-4",
+          "time": 100,
+          "partStates": {
+            "body-arx657": {
+              "dx": 0,
+              "dy": 0.3,
+              "rotate": -3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": 0.2,
+              "rotate": 2,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-ipat0d": {
+              "dx": 0.2,
+              "dy": -0.4,
+              "rotate": 4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-arm-3inxc2": {
+              "dx": -0.2,
+              "dy": -0.6,
+              "rotate": -4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "left-foot-3qbnlf": {
+              "dx": 0,
+              "dy": -4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "right-foot-5h8fmp": {
+              "dx": 0,
+              "dy": 4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -0.4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        }
+      ],
+      "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler_walk\" shape-rendering=\"geometricPrecision\">\n  \n  <style>.monk_channeler_walk .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler_walk .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n\n        @keyframes monk_channeler_walk-kf-p0 { 0.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-0 { transform-origin: 9.50px 13.50px; animation: monk_channeler_walk-kf-p0 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p1 { 0.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-1 { transform-origin: 14.50px 13.50px; animation: monk_channeler_walk-kf-p1 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p2 { 0.0% { transform: translate(0.20px, -0.40px) rotate(4.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.20px, -0.70px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.20px, -0.60px) rotate(4.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.20px, -0.70px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.20px, -0.40px) rotate(4.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_walk-kf-p2 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p3 { 0.0% { transform: translate(-0.20px, -0.60px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(-0.20px, -0.70px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(-0.20px, -0.40px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(-0.20px, -0.70px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(-0.20px, -0.60px) rotate(-4.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_walk-kf-p3 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p4 { 0.0% { transform: translate(0.00px, 0.30px) rotate(-3.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.30px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.30px) rotate(-3.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_walk-kf-p4 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p5 { 0.0% { transform: translate(0.00px, 0.20px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.20px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.20px) rotate(2.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_walk-kf-p5 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p6 { 0.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.70px) rotate(0.0deg) scale(1.080); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.70px) rotate(0.0deg) scale(1.080); opacity: 1.00; }\n100.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_walk .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_walk-kf-p6 0.600s ease-in-out infinite; animation-play-state: running; }\n      </style>\n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-3\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-4\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-5\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-6\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-7\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-9\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-10\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-11\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-12\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-13\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-14\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\" class=\"anim-s-0\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\" class=\"anim-s-3\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>"
+    },
+    {
+      "id": "attack",
+      "name": "Shoot",
+      "duration": 0.4,
+      "easing": "ease-out",
+      "fxType": "none",
+      "keyframes": [
+        {
+          "id": "shoot-kf-0",
+          "time": 0,
+          "partStates": {}
+        },
+        {
+          "id": "shoot-kf-20",
+          "time": 20,
+          "partStates": {
+            "slot:body": {
+              "dx": 0,
+              "dy": 1,
+              "rotate": 0,
+              "scale": 0.98,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:head": {
+              "dx": 0,
+              "dy": 0.5,
+              "rotate": -3,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:right-arm": {
+              "dx": 0,
+              "dy": 2.3,
+              "rotate": 4,
+              "scale": 1.06,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:left-arm": {
+              "dx": 0,
+              "dy": 0.9,
+              "rotate": -4,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "shoot-kf-50",
+          "time": 50,
+          "partStates": {
+            "slot:body": {
+              "dx": 0,
+              "dy": -0.3,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:right-arm": {
+              "dx": 0,
+              "dy": -0.4,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx": {
+              "dx": 1,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "kf-mxwctu70-pry",
+          "time": 75,
+          "partStates": {
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": -10,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 0,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "shoot-kf-100",
+          "time": 100,
+          "partStates": {
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 0,
+              "color": ""
+            }
+          }
+        }
+      ],
+      "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler_attack\" shape-rendering=\"geometricPrecision\">\n  \n  <style>.monk_channeler_attack .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler_attack .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n.monk_channeler_attack .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler_attack .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_attack-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.90px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_attack .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_attack-kf-p2 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 2.30px) rotate(4.0deg) scale(1.060); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_attack .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_attack-kf-p3 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 1.00px) rotate(0.0deg) scale(0.980); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.30px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_attack .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_attack-kf-p4 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.50px) rotate(-3.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_attack .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_attack-kf-p5 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -10.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; } }\n        .monk_channeler_attack .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_attack-kf-p6 0.400s ease-out infinite; animation-play-state: running; }\n      </style>\n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-3\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-4\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-5\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-6\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-7\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-9\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-10\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-11\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-12\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-13\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-14\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\" class=\"anim-s-0\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\" class=\"anim-s-3\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>"
+    },
+    {
+      "id": "hit",
+      "name": "Hit / Damage",
+      "duration": 0.5,
+      "easing": "ease-out",
+      "fxType": "none",
+      "keyframes": [
+        {
+          "id": "hit-kf-0",
+          "time": 0,
+          "partStates": {}
+        },
+        {
+          "id": "hit-kf-40",
+          "time": 40,
+          "partStates": {
+            "root": {
+              "dx": 0,
+              "dy": 2,
+              "rotate": 0,
+              "scale": 0.8,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:body": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": "#ef4444"
+            },
+            "slot:head": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 12,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:right-arm": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 20,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "slot:left-arm": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": -20,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "body-arx657": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1.2,
+              "opacity": 1,
+              "color": "#ef4444"
+            },
+            "head-njf42i": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 360,
+              "scale": 1.2,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 0,
+              "color": ""
+            }
+          }
+        },
+        {
+          "id": "hit-kf-100",
+          "time": 100,
+          "partStates": {
+            "head-njf42i": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 360,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            },
+            "fx-vwz48x": {
+              "dx": 0,
+              "dy": 0,
+              "rotate": 0,
+              "scale": 1,
+              "opacity": 1,
+              "color": ""
+            }
+          }
+        }
+      ],
+      "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler_hit\" shape-rendering=\"geometricPrecision\">\n  \n  <style>.monk_channeler_hit .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler_hit .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n\n      @keyframes monk_channeler_hit-kf-root { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 2.00px) rotate(0.0deg) scale(0.800); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n      .monk_channeler_hit .rig-root { animation: monk_channeler_hit-kf-root 0.500s ease-out infinite; animation-play-state: running; }\n    \n.monk_channeler_hit .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler_hit .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_hit-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(-20.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_hit .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_hit-kf-p2 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(20.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_hit .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_hit-kf-p3 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_hit .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_hit-kf-p4 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n          @keyframes monk_channeler_hit-kf-p4-s0 { 0.0% { fill: #e87a24; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #e87a24; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-0 { animation: monk_channeler_hit-kf-p4-s0 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s2 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-2 { animation: monk_channeler_hit-kf-p4-s2 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s3 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-3 { animation: monk_channeler_hit-kf-p4-s3 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s4 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-4 { animation: monk_channeler_hit-kf-p4-s4 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s5 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-5 { animation: monk_channeler_hit-kf-p4-s5 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s6 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-6 { animation: monk_channeler_hit-kf-p4-s6 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s7 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-7 { animation: monk_channeler_hit-kf-p4-s7 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s8 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-8 { animation: monk_channeler_hit-kf-p4-s8 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s9 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-9 { animation: monk_channeler_hit-kf-p4-s9 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s10 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-10 { animation: monk_channeler_hit-kf-p4-s10 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s11 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-11 { animation: monk_channeler_hit-kf-p4-s11 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s12 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-12 { animation: monk_channeler_hit-kf-p4-s12 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s13 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-13 { animation: monk_channeler_hit-kf-p4-s13 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s14 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler_hit .anim-part-4 .anim-s-14 { animation: monk_channeler_hit-kf-p4-s14 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n        @keyframes monk_channeler_hit-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_hit .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_hit-kf-p5 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler_hit .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_hit-kf-p6 0.500s ease-out infinite; animation-play-state: running; }\n      </style>\n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\" class=\"anim-s-0\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-3\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-4\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-5\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-6\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-7\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-8\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-9\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-10\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-11\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-12\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-13\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-14\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-0\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\" class=\"anim-s-1\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\" class=\"anim-s-0\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\" class=\"anim-s-1\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\" class=\"anim-s-2\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\" class=\"anim-s-3\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>"
+    }
+  ],
+  "assets": {
+    "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler\" shape-rendering=\"geometricPrecision\">\n  \n  \n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>",
+    "multiStateSvg": "<svg data-anim=\"idle\" data-animations=\"idle,walk,attack,hit\" xmlns=\"http://www.w3.org/2000/svg\" width=\"48\" height=\"48\" viewBox=\"-6 -6 36 36\" overflow=\"visible\" class=\"monk_channeler\" shape-rendering=\"geometricPrecision\">\n  \n  \n  <style>\n/* Animation: Idle (idle) */\n.monk_channeler[data-anim=\"idle\"] .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler[data-anim=\"idle\"] .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n.monk_channeler[data-anim=\"idle\"] .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler[data-anim=\"idle\"] .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.30px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"idle\"] .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_idle-kf-p2 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.50px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"idle\"] .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_idle-kf-p3 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.030); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"idle\"] .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_idle-kf-p4 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.35px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"idle\"] .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_idle-kf-p5 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_idle-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"idle\"] .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_idle-kf-p6 1.300s ease-in-out infinite; animation-play-state: running; }\n      \n/* Animation: Walk (walk) */\n.monk_channeler[data-anim=\"walk\"] .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler[data-anim=\"walk\"] .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n\n        @keyframes monk_channeler_walk-kf-p0 { 0.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-0 { transform-origin: 9.50px 13.50px; animation: monk_channeler_walk-kf-p0 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p1 { 0.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 4.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-1 { transform-origin: 14.50px 13.50px; animation: monk_channeler_walk-kf-p1 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p2 { 0.0% { transform: translate(0.20px, -0.40px) rotate(4.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.20px, -0.70px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.20px, -0.60px) rotate(4.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.20px, -0.70px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.20px, -0.40px) rotate(4.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_walk-kf-p2 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p3 { 0.0% { transform: translate(-0.20px, -0.60px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(-0.20px, -0.70px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(-0.20px, -0.40px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(-0.20px, -0.70px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(-0.20px, -0.60px) rotate(-4.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_walk-kf-p3 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p4 { 0.0% { transform: translate(0.00px, 0.30px) rotate(-3.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.30px) rotate(3.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.30px) rotate(-3.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_walk-kf-p4 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p5 { 0.0% { transform: translate(0.00px, 0.20px) rotate(2.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.20px) rotate(-2.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.20px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.20px) rotate(2.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_walk-kf-p5 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_walk-kf-p6 { 0.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n25.0% { transform: translate(0.00px, -0.70px) rotate(0.0deg) scale(1.080); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -0.70px) rotate(0.0deg) scale(1.080); opacity: 1.00; }\n100.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"walk\"] .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_walk-kf-p6 0.600s ease-in-out infinite; animation-play-state: running; }\n      \n/* Animation: Shoot (attack) */\n.monk_channeler[data-anim=\"attack\"] .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler[data-anim=\"attack\"] .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n.monk_channeler[data-anim=\"attack\"] .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler[data-anim=\"attack\"] .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_attack-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.90px) rotate(-4.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"attack\"] .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_attack-kf-p2 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 2.30px) rotate(4.0deg) scale(1.060); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"attack\"] .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_attack-kf-p3 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 1.00px) rotate(0.0deg) scale(0.980); opacity: 1.00; }\n50.0% { transform: translate(0.00px, -0.30px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"attack\"] .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_attack-kf-p4 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.50px) rotate(-3.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"attack\"] .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_attack-kf-p5 0.400s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_attack-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n20.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n75.0% { transform: translate(0.00px, -10.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; } }\n        .monk_channeler[data-anim=\"attack\"] .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_attack-kf-p6 0.400s ease-out infinite; animation-play-state: running; }\n      \n/* Animation: Hit / Damage (hit) */\n.monk_channeler[data-anim=\"hit\"] .rig-root { transform-origin: 12px 12px; animation-play-state: running; }\n.monk_channeler[data-anim=\"hit\"] .rig-builtin-fx { transform-origin: 12px 5px; opacity: 0; animation-play-state: running; }\n\n      @keyframes monk_channeler_hit-kf-root { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 2.00px) rotate(0.0deg) scale(0.800); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n      .monk_channeler[data-anim=\"hit\"] .rig-root { animation: monk_channeler_hit-kf-root 0.500s ease-out infinite; animation-play-state: running; }\n    \n.monk_channeler[data-anim=\"hit\"] .anim-part-0 { transform-origin: 9.50px 13.50px; }\n.monk_channeler[data-anim=\"hit\"] .anim-part-1 { transform-origin: 14.50px 13.50px; }\n\n        @keyframes monk_channeler_hit-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(-20.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"hit\"] .anim-part-2 { transform-origin: 8.00px 13.50px; animation: monk_channeler_hit-kf-p2 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(20.0deg) scale(1.000); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"hit\"] .anim-part-3 { transform-origin: 16.00px 13.50px; animation: monk_channeler_hit-kf-p3 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p4 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"hit\"] .anim-part-4 { transform-origin: 12.00px 13.00px; animation: monk_channeler_hit-kf-p4 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n          @keyframes monk_channeler_hit-kf-p4-s0 { 0.0% { fill: #e87a24; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #e87a24; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-0 { animation: monk_channeler_hit-kf-p4-s0 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s2 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-2 { animation: monk_channeler_hit-kf-p4-s2 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s3 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-3 { animation: monk_channeler_hit-kf-p4-s3 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s4 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-4 { animation: monk_channeler_hit-kf-p4-s4 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s5 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-5 { animation: monk_channeler_hit-kf-p4-s5 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s6 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-6 { animation: monk_channeler_hit-kf-p4-s6 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s7 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-7 { animation: monk_channeler_hit-kf-p4-s7 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s8 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-8 { animation: monk_channeler_hit-kf-p4-s8 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s9 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-9 { animation: monk_channeler_hit-kf-p4-s9 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s10 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-10 { animation: monk_channeler_hit-kf-p4-s10 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s11 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-11 { animation: monk_channeler_hit-kf-p4-s11 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s12 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-12 { animation: monk_channeler_hit-kf-p4-s12 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s13 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-13 { animation: monk_channeler_hit-kf-p4-s13 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n          @keyframes monk_channeler_hit-kf-p4-s14 { 0.0% { fill: #8b4513; }\n40.0% { fill: #ef4444; }\n100.0% { fill: #8b4513; } }\n          .monk_channeler[data-anim=\"hit\"] .anim-part-4 .anim-s-14 { animation: monk_channeler_hit-kf-p4-s14 0.500s ease-out infinite; animation-play-state: running; }\n        \n\n        @keyframes monk_channeler_hit-kf-p5 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.200); opacity: 1.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"hit\"] .anim-part-5 { transform-origin: 12.00px 13.00px; animation: monk_channeler_hit-kf-p5 0.500s ease-out infinite; animation-play-state: running; }\n      \n\n        @keyframes monk_channeler_hit-kf-p6 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; }\n40.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.00; }\n100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n        .monk_channeler[data-anim=\"hit\"] .anim-part-6 { transform-origin: 12.00px 6.00px; animation: monk_channeler_hit-kf-p6 0.500s ease-out infinite; animation-play-state: running; }\n      \n</style>\n  <g id=\"shadow\">\n    <circle cx=\"12\" cy=\"12.5\" r=\"7.4\" fill=\"rgba(0,0,0,0.22)\" />\n  </g>\n  <g class=\"rig-root\">\n    <g data-part-id=\"left-foot-3qbnlf\" class=\"anim-part-0 rig-lfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></g>\n    <g data-part-id=\"right-foot-5h8fmp\" class=\"anim-part-1 rig-rfoot\"><g transform=\"translate(0.00 -2.50)\"><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"16.6\" rx=\"2.0\" ry=\"1.4\" fill=\"#7a4924\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/></g></g>\n    <g data-part-id=\"left-arm-ipat0d\" class=\"anim-part-2 rig-larm\"><g transform=\"translate(-0.50 2.00) rotate(-10.0 8.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M7.6 12.6 C5.6 10.6 5.9 7.6 8.3 6.2 L9.7 7.1 C8.0 8.3 8.1 10.3 9.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.4\" transform=\"rotate(-25 9.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></g>\n    <g data-part-id=\"left-arm-3inxc2\" class=\"anim-part-3 rig-rarm\"><g transform=\"translate(0.50 2.00) rotate(10.0 15.50 11.50)\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M16.4 12.6 C18.4 10.6 18.1 7.6 15.7 6.2 L14.3 7.1 C16.0 8.3 15.9 10.3 14.5 11.8 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><ellipse xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.5\" cy=\"6.1\" rx=\"1.8\" ry=\"1.35\" transform=\"rotate(57 14.5 6.1)\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/></g></g>\n    <g data-part-id=\"body-arx657\" class=\"anim-part-4 rig-body\"><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M6.4 12.5 C6.4 8.7 17.6 8.7 17.6 12.5 C17.6 16.3 14.8 17.6 12 17.6 C9.2 17.6 6.4 16.3 6.4 12.5 Z\" fill=\"#e87a24\" stroke=\"#111111\" stroke-width=\"0.60\" stroke-linejoin=\"round\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M8.0 14.5 C9.6 16.0 14.4 16.0 16.0 14.5\" fill=\"none\" stroke=\"#c25914\" stroke-width=\"0.60\" stroke-linecap=\"round\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.0\" cy=\"9.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"10.4\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"13.6\" cy=\"10.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.0\" cy=\"11.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.4\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.6\" cy=\"12.7\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"8.8\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"15.2\" cy=\"14.2\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"9.9\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"14.1\" cy=\"15.3\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.3\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12.7\" cy=\"15.9\" r=\"0.75\" fill=\"#8b4513\" stroke=\"#111111\" stroke-width=\"0.60\"/></g>\n    <g data-part-id=\"head-njf42i\" class=\"anim-part-5 rig-head\"><g transform=\"translate(0.00 1.50) translate(12.00 11.50) scale(0.85 0.85) translate(-12.00 -11.50)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"11.5\" r=\"3.5\" fill=\"#f1c27d\" stroke=\"#111111\" stroke-width=\"0.60\"/><path xmlns=\"http://www.w3.org/2000/svg\" d=\"M9.9 10.4 A2.4 2.4 0 0 1 13.7 9.8\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.60\" stroke-linecap=\"round\" opacity=\"0.85\"/></g></g>\n    <g data-part-id=\"fx-vwz48x\" class=\"anim-part-6 rig-fx\"><g transform=\"translate(0.00 1.00)\"><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"3.2\" fill=\"#e879f9\" opacity=\"0.35\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#111111\" stroke-width=\"0.60\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"12\" cy=\"5.3\" r=\"1.2\" fill=\"#e0f2fe\"/><circle xmlns=\"http://www.w3.org/2000/svg\" cx=\"11.6\" cy=\"4.9\" r=\"0.55\" fill=\"#ffffff\"/></g></g>\n    <g id=\"fx\" class=\"rig-builtin-fx\"></g>\n  </g>\n</svg>",
+    "multiStateUsage": "Set data-anim=\"<animationId>\" on the root <svg> element to switch animations at runtime."
+  },
+  "spriteSheetAtlas": {
+    "schemaVersion": "1.0",
+    "characterName": "Monk Channeler",
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "columns": 8,
+    "rows": 4,
+    "sheetWidth": 384,
+    "sheetHeight": 192,
+    "coordinateSpace": {
+      "viewBox": "-6 -6 36 36",
+      "coreBodySize": 24,
+      "paddedCanvasSize": 36,
+      "center": {
+        "x": 12,
+        "y": 12
+      },
+      "facing": "north (-Y)"
+    },
+    "animations": [
+      {
+        "id": "idle",
+        "name": "Idle",
+        "row": 0,
+        "duration": 1.3,
+        "fps": 6.15,
+        "easing": "ease-in-out",
+        "fxType": "none",
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 0
+          },
+          {
+            "index": 1,
+            "x": 48,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 13
+          },
+          {
+            "index": 2,
+            "x": 96,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 25
+          },
+          {
+            "index": 3,
+            "x": 144,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 38
+          },
+          {
+            "index": 4,
+            "x": 192,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 50
+          },
+          {
+            "index": 5,
+            "x": 240,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 63
+          },
+          {
+            "index": 6,
+            "x": 288,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 75
+          },
+          {
+            "index": 7,
+            "x": 336,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "timePct": 88
+          }
+        ]
+      },
+      {
+        "id": "walk",
+        "name": "Walk",
+        "row": 1,
+        "duration": 0.6,
+        "fps": 13.33,
+        "easing": "ease-in-out",
+        "fxType": "none",
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 0
+          },
+          {
+            "index": 1,
+            "x": 48,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 13
+          },
+          {
+            "index": 2,
+            "x": 96,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 25
+          },
+          {
+            "index": 3,
+            "x": 144,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 38
+          },
+          {
+            "index": 4,
+            "x": 192,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 50
+          },
+          {
+            "index": 5,
+            "x": 240,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 63
+          },
+          {
+            "index": 6,
+            "x": 288,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 75
+          },
+          {
+            "index": 7,
+            "x": 336,
+            "y": 48,
+            "w": 48,
+            "h": 48,
+            "timePct": 88
+          }
+        ]
+      },
+      {
+        "id": "attack",
+        "name": "Shoot",
+        "row": 2,
+        "duration": 0.4,
+        "fps": 20,
+        "easing": "ease-out",
+        "fxType": "none",
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 0
+          },
+          {
+            "index": 1,
+            "x": 48,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 13
+          },
+          {
+            "index": 2,
+            "x": 96,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 25
+          },
+          {
+            "index": 3,
+            "x": 144,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 38
+          },
+          {
+            "index": 4,
+            "x": 192,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 50
+          },
+          {
+            "index": 5,
+            "x": 240,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 63
+          },
+          {
+            "index": 6,
+            "x": 288,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 75
+          },
+          {
+            "index": 7,
+            "x": 336,
+            "y": 96,
+            "w": 48,
+            "h": 48,
+            "timePct": 88
+          }
+        ]
+      },
+      {
+        "id": "hit",
+        "name": "Hit / Damage",
+        "row": 3,
+        "duration": 0.5,
+        "fps": 16,
+        "easing": "ease-out",
+        "fxType": "none",
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 0
+          },
+          {
+            "index": 1,
+            "x": 48,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 13
+          },
+          {
+            "index": 2,
+            "x": 96,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 25
+          },
+          {
+            "index": 3,
+            "x": 144,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 38
+          },
+          {
+            "index": 4,
+            "x": 192,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 50
+          },
+          {
+            "index": 5,
+            "x": 240,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 63
+          },
+          {
+            "index": 6,
+            "x": 288,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 75
+          },
+          {
+            "index": 7,
+            "x": 336,
+            "y": 144,
+            "w": 48,
+            "h": 48,
+            "timePct": 88
+          }
+        ]
+      }
+    ]
+  }
+}

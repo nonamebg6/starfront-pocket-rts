@@ -79,6 +79,11 @@ button {
   height: 20px;
 }
 
+.ui-ico.ico-xl {
+  width: 26px;
+  height: 26px;
+}
+
 .cost-row {
   display: inline-flex;
   align-items: center;
@@ -192,7 +197,7 @@ h6 {
 }
 
 .panel-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -339,12 +344,41 @@ h6 {
 .brand-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: #0284c7;
   border: var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 8px 10px;
+}
+
+.header-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-header-settings {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid var(--ink);
+  background: #fffdf5;
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.12s ease;
+}
+
+.btn-header-settings:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ink);
 }
 
 .online-pill {
@@ -378,6 +412,12 @@ h6 {
 .online-label {
   color: #475569;
   font-weight: 400;
+}
+
+@media (max-width: 400px) {
+  .online-label {
+    display: none;
+  }
 }
 
 .brand-logo {
@@ -420,27 +460,38 @@ h6 {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px 12px 10px;
+  padding: 6px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
+.mode-panel {
+  width: 100%;
+  padding: 12px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
 .segmented-switch {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
   background: #dbe4f0;
   border: 2.5px solid var(--ink);
   border-radius: 13px;
-  padding: 4px;
+  padding: 5px 5px 6px;
 }
 
 .seg-btn {
   font-family: var(--font-main);
   font-weight: 600;
-  font-size: 12px;
-  padding: 8px 6px;
+  font-size: 11px;
+  line-height: 1.15;
+  padding: 7px 4px 8px;
   border-radius: 9px;
   border: 2px solid #94a3b8;
   background: #ffffff;
@@ -448,9 +499,12 @@ h6 {
   box-shadow: 0 2px 0 #94a3b8;
   cursor: pointer;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
   transition: background 120ms ease, border-color 120ms ease, transform 80ms ease, box-shadow 80ms ease;
 }
 
@@ -543,7 +597,7 @@ h6 {
 }
 
 .tut-part-num {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.4px;
   padding: 1px 5px;
@@ -580,16 +634,13 @@ h6 {
 }
 
 .tut-part-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
   color: #475569;
   line-height: 1.3;
 }
 
 .mp-panel {
-  margin-top: 9px;
-  padding-top: 9px;
-  border-top: 2px dashed #cbd5e1;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -597,7 +648,7 @@ h6 {
 
 .mp-actions-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
@@ -641,7 +692,7 @@ h6 {
 }
 
 .room-code-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -747,6 +798,7 @@ h6 {
   margin-top: 3px;
   flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 6px 9px !important;
 }
@@ -775,16 +827,42 @@ h6 {
 }
 
 .card-grid.three-col .faction-card {
-  padding: 7px 6px;
+  padding: 8px 5px 8px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.faction-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .card-grid.three-col .faction-card .card-title {
   font-size: 11.5px;
+  line-height: 1.15;
+  justify-content: center;
   gap: 3px;
 }
 
+.card-grid.three-col .faction-card .card-badge {
+  align-self: center;
+}
+
+.faction-name-badge {
+  text-transform: uppercase;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  padding: 2.5px 6px;
+  border-radius: 10px;
+  max-width: 100%;
+}
+
 .card-grid.three-col .faction-card .card-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.32;
 }
 
@@ -823,7 +901,7 @@ h6 {
 }
 
 .arena-card .card-meta {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   color: #475569;
   line-height: 1.15;
@@ -831,12 +909,13 @@ h6 {
 
 .card-badge {
   align-self: flex-start;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  padding: 1.5px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  border: 1.5px solid var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-sm);
 }
 
 .badge-cyan {
@@ -873,7 +952,7 @@ h6 {
 }
 
 .card-desc {
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.32;
   color: #475569;
   font-weight: 400;
@@ -886,7 +965,7 @@ h6 {
 }
 
 .card-meta {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -899,15 +978,27 @@ h6 {
 }
 
 .swatch-bridges {
-  background: linear-gradient(135deg, #4ade80 0% 35%, #38bdf8 35% 65%, #4ade80 65% 100%);
+  background:
+    linear-gradient(90deg, transparent 0% 15%, #b45309 15% 17%, #facc15 17% 25%, #b45309 25% 27%, transparent 27% 73%, #b45309 73% 75%, #facc15 75% 83%, #b45309 83% 85%, transparent 85% 100%),
+    radial-gradient(circle at 50% 50%, #fef08a 0 10%, #38bdf8 11% 22%, transparent 24%),
+    linear-gradient(180deg, #4ade80 0% 28%, #15803d 28% 34%, #0284c7 34% 46%, #38bdf8 46% 54%, #0284c7 54% 66%, #15803d 66% 72%, #22c55e 72% 100%);
 }
 
 .swatch-volcano {
-  background: linear-gradient(135deg, #57534e 0% 38%, #f97316 38% 62%, #57534e 62% 100%);
+  background:
+    linear-gradient(90deg, transparent 0% 7%, #334155 7% 9%, #f59e0b 9% 17%, #334155 17% 19%, transparent 19% 81%, #334155 81% 83%, #f59e0b 83% 91%, #334155 91% 93%, transparent 93% 100%),
+    radial-gradient(circle at 36% 50%, #fef08a 0 5%, transparent 7%),
+    radial-gradient(circle at 66% 48%, #fde047 0 4%, transparent 6%),
+    linear-gradient(180deg, #9a3412 0% 28%, #451a03 28% 34%, #dc2626 34% 44%, #fb923c 44% 56%, #dc2626 56% 66%, #451a03 66% 72%, #7c2d12 72% 100%);
 }
 
 .swatch-astro {
-  background: linear-gradient(135deg, #64748b 0% 35%, #8b5cf6 35% 65%, #64748b 65% 100%);
+  background:
+    linear-gradient(90deg, transparent 0% 13%, #0891b2 13% 15%, #22d3ee 15% 24%, #0891b2 24% 26%, transparent 26% 74%, #0891b2 74% 76%, #22d3ee 76% 85%, #0891b2 85% 87%, transparent 87% 100%),
+    radial-gradient(circle at 42% 45%, #fef08a 0 2.5%, transparent 4%),
+    radial-gradient(circle at 58% 58%, #e9d5ff 0 2.5%, transparent 4%),
+    radial-gradient(circle at 50% 50%, #c084fc 0 9%, transparent 16%),
+    linear-gradient(180deg, #3b82f6 0% 28%, #1e3a8a 28% 34%, #1e1b4b 34% 46%, #4c1d95 46% 54%, #1e1b4b 54% 66%, #1e3a8a 66% 72%, #2563eb 72% 100%);
 }
 
 .swatch-random {
@@ -956,9 +1047,23 @@ h6 {
 }
 
 .sub-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sub-label::before {
+  content: '';
+  width: 5px;
+  height: 13px;
+  border-radius: 99px;
+  background: var(--cyan);
+  border: 1.5px solid var(--ink);
+  display: inline-block;
   flex-shrink: 0;
 }
 
@@ -1000,28 +1105,33 @@ h6 {
 }
 
 .lobby-footer {
-  padding: 10px 14px 10px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  background: #1a1236;
-  border-top: 3px solid var(--ink);
+  background: transparent;
+  border-top: none;
   flex-shrink: 0;
 }
 
 .btn-launch {
-  width: min(86%, 320px);
+  width: 100%;
   min-height: 56px;
   padding: 12px 18px;
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.05em;
   border-radius: 15px;
-  background: #facc15;
+  background: linear-gradient(180deg, #fde047 0%, #facc15 100%);
   border: var(--border);
-  box-shadow: var(--shadow-lg);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), var(--shadow-lg);
   gap: 8px;
+}
+
+.btn-launch .ui-ico [stroke],
+.seg-btn.active .ui-ico [stroke] {
+  stroke: var(--ink);
+  stroke-width: 2;
 }
 
 .btn-launch:disabled {
@@ -1198,7 +1308,7 @@ h6 {
   align-items: center;
   justify-content: center;
   gap: 1.5px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1234,7 +1344,7 @@ h6 {
 }
 
 .hud-clock .clock-phase {
-  font-size: 8.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 1;
@@ -1336,7 +1446,7 @@ h6 {
 
 .hud-info-close {
   font-family: var(--font-main);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   width: 22px;
   height: 22px;
@@ -1570,7 +1680,7 @@ h6 {
 
 .chip-cancel-btn {
   font-family: var(--font-main);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   background: var(--coral);
   color: var(--ink);
@@ -1617,7 +1727,7 @@ h6 {
 
 .deck-placement-bar .btn-xs {
   padding: 2px 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -1896,7 +2006,7 @@ h6 {
 
 .filter-pill {
   font-family: var(--font-main);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 3px 9px;
   border-radius: 999px;
@@ -2037,7 +2147,7 @@ h6 {
 }
 
 .bc-size {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   background: #e0f2fe;
   border: 1.5px solid var(--ink);
@@ -2054,13 +2164,13 @@ h6 {
 }
 
 .bc-cost {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   color: #0369a1;
 }
 
 .bc-req {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: #b91c1c;
   background: #fee2e2;
@@ -2094,7 +2204,7 @@ h6 {
 }
 
 .inspector-hp {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: #dcfce7;
@@ -2111,7 +2221,7 @@ h6 {
 
 .inspector-actions .btn-xs {
   padding: 2px 7px;
-  font-size: 10px;
+  font-size: 11px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -2125,7 +2235,7 @@ h6 {
 
 .queue-slot {
   font-family: var(--font-main);
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 1px 5px;
   border-radius: 6px;
@@ -2219,7 +2329,7 @@ h6 {
 
 .mini-chip {
   font-family: var(--font-main);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.25;
   padding: 2px 6px;
@@ -2338,14 +2448,14 @@ h6 {
 }
 
 .deselect-lbl {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.3px;
   line-height: 1.05;
 }
 
 .deselect-cnt {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: rgba(24, 18, 43, 0.25);
@@ -2421,7 +2531,7 @@ h6 {
 }
 
 .tc-name {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
@@ -2472,7 +2582,7 @@ h6 {
 
 .guide-version-badge {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 3px 7px;
   border-radius: 999px;
@@ -2848,7 +2958,7 @@ h6 {
   border: 1.5px solid var(--ink);
   background: #38bdf8;
   color: var(--ink);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -2928,7 +3038,7 @@ h6 {
 }
 
 .test-choice-sub {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 400;
   color: #475569;
   line-height: 1.25;
@@ -3012,7 +3122,7 @@ h6 {
 }
 
 .guide-chip {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.2;
   padding: 2px 6px;
@@ -3111,7 +3221,7 @@ h6 {
 }
 
 .chart-title {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--muted);
   margin-bottom: 4px;
@@ -3131,7 +3241,7 @@ h6 {
   justify-content: center;
   gap: 14px;
   margin-top: 4px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
 }
 

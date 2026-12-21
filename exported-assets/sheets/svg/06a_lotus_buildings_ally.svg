@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="389" viewBox="0 0 636 389">
+<text x="318" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="4.8" stroke-linejoin="round" stroke-miterlimit="2">LOTUS COVENANT — ALLY BUILDINGS (1:1 SCALE)</text>
+<text x="318" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">LOTUS COVENANT — ALLY BUILDINGS (1:1 SCALE)</text>
+<text x="318" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.86" stroke-linejoin="round" stroke-miterlimit="2">True world-unit scale (1 tile = 20px; 2×2 = 40×40, 3×3 = 60×60) · Team 0 accent #38bdf8</text>
+<text x="318" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">True world-unit scale (1 tile = 20px; 2×2 = 40×40, 3×3 = 60×60) · Team 0 accent #38bdf8</text>
+<line x1="20" y1="75" x2="616" y2="75" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="6 5"/>
+<g transform="translate(20, 85)">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 30 20 L 58 20 Q 70 20 70 32 L 70 60 Q 70 72 58 72 L 30 72 Q 18 72 18 60 L 18 32 Q 18 20 30 20 Z" fill="#f5cba7" stroke="none"/>
+<path d="M 30 20 L 58 20 Q 70 20 70 32 L 70 60 Q 70 72 58 72 L 30 72 Q 18 72 18 60 L 18 32 Q 18 20 30 20 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 34 27 L 54 27 Q 63 27 63 36 L 63 56 Q 63 65 54 65 L 34 65 Q 25 65 25 56 L 25 36 Q 25 27 34 27 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 34 27 L 54 27 Q 63 27 63 36 L 63 56 Q 63 65 54 65 L 34 65 Q 25 65 25 56 L 25 36 Q 25 27 34 27 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 52.689 46 A 8.689 8.689 0 1 1 35.311 46 A 8.689 8.689 0 1 1 52.689 46" fill="#fde68a" stroke="none"/>
+<path d="M 52.689 46 A 8.689 8.689 0 1 1 35.311 46 A 8.689 8.689 0 1 1 52.689 46" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 47.5 46 A 3.5 3.5 0 1 1 40.5 46 A 3.5 3.5 0 1 1 47.5 46" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Monastery</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Monastery</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(142, 85)">
+<g transform="translate(10, 6)">
+<path d="M 39 33 L 55 33 Q 65 33 65 43 L 65 59 Q 65 69 55 69 L 39 69 Q 29 69 29 59 L 29 43 Q 29 33 39 33 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 67.835 46 A 23.835 23.835 0 1 1 20.165 46 A 23.835 23.835 0 1 1 67.835 46" fill="none" stroke="rgb(255,46,147)" stroke-width="2" stroke-opacity="0.45" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"/>
+<path d="M 60.8 46 A 16.8 16.8 0 1 1 27.2 46 A 16.8 16.8 0 1 1 60.8 46" fill="#f5cba7" stroke="none"/>
+<path d="M 60.8 46 A 16.8 16.8 0 1 1 27.2 46 A 16.8 16.8 0 1 1 60.8 46" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 44 36.683 L 53 47.683 L 44 58.683 L 35 47.683 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 44 36.683 L 53 47.683 L 44 58.683 L 35 47.683 Z" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 47 47.683 A 3 3 0 1 1 41 47.683 A 3 3 0 1 1 47 47.683" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Spirit Shrine</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Spirit Shrine</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</g>
+<g transform="translate(264, 85)">
+<g transform="translate(10, 6)">
+<path d="M 39 33 L 55 33 Q 65 33 65 43 L 65 59 Q 65 69 55 69 L 39 69 Q 29 69 29 59 L 29 43 Q 29 33 39 33 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 61.6 46 A 17.6 17.6 0 1 1 26.4 46 A 17.6 17.6 0 1 1 61.6 46" fill="#f5cba7" stroke="none"/>
+<path d="M 61.6 46 A 17.6 17.6 0 1 1 26.4 46 A 17.6 17.6 0 1 1 61.6 46" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 55.398 46 A 11.398 11.398 0 1 1 32.602 46 A 11.398 11.398 0 1 1 55.398 46" fill="#ff2e93" stroke="none"/>
+<path d="M 55.398 46 A 11.398 11.398 0 1 1 32.602 46 A 11.398 11.398 0 1 1 55.398 46" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 44.5 44 A 2.5 2.5 0 1 1 39.5 44 A 2.5 2.5 0 1 1 44.5 44" fill="#ffffff" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Chi Well</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Chi Well</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</g>
+<g transform="translate(386, 85)">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 29 21 L 59 21 Q 69 21 69 31 L 69 61 Q 69 71 59 71 L 29 71 Q 19 71 19 61 L 19 31 Q 19 21 29 21 Z" fill="#f5cba7" stroke="none"/>
+<path d="M 29 21 L 59 21 Q 69 21 69 31 L 69 61 Q 69 71 59 71 L 29 71 Q 19 71 19 61 L 19 31 Q 19 21 29 21 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 32 26 L 56 26 Q 62 26 62 32 L 62 56 Q 62 62 56 62 L 32 62 Q 26 62 26 56 L 26 32 Q 26 26 32 26 Z" fill="#ec4899" stroke="none"/>
+<path d="M 32 26 L 56 26 Q 62 26 62 32 L 62 56 Q 62 62 56 62 L 32 62 Q 26 62 26 56 L 26 32 Q 26 26 32 26 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 50.452 46 A 6.452 6.452 0 1 1 37.548 46 A 6.452 6.452 0 1 1 50.452 46" fill="#38bdf8" stroke="none"/>
+<path d="M 50.452 46 A 6.452 6.452 0 1 1 37.548 46 A 6.452 6.452 0 1 1 50.452 46" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Lotus Sanctum</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Lotus Sanctum</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(508, 85)">
+<g transform="translate(10, 6)">
+<path d="M 39 33 L 55 33 Q 65 33 65 43 L 65 59 Q 65 69 55 69 L 39 69 Q 29 69 29 59 L 29 43 Q 29 33 39 33 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 61.6 46 A 17.6 17.6 0 1 1 26.4 46 A 17.6 17.6 0 1 1 61.6 46" fill="#f5cba7" stroke="none"/>
+<path d="M 61.6 46 A 17.6 17.6 0 1 1 26.4 46 A 17.6 17.6 0 1 1 61.6 46" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 56.276 50.794 A 3.5 3.5 0 1 1 49.276 50.794 A 3.5 3.5 0 1 1 56.276 50.794" fill="#ff2e93" stroke="none"/>
+<path d="M 56.276 50.794 A 3.5 3.5 0 1 1 49.276 50.794 A 3.5 3.5 0 1 1 56.276 50.794" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 38.96 51.203 A 3.5 3.5 0 1 1 31.96 51.203 A 3.5 3.5 0 1 1 38.96 51.203" fill="#ff2e93" stroke="none"/>
+<path d="M 38.96 51.203 A 3.5 3.5 0 1 1 31.96 51.203 A 3.5 3.5 0 1 1 38.96 51.203" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 47.264 36.003 A 3.5 3.5 0 1 1 40.264 36.003 A 3.5 3.5 0 1 1 47.264 36.003" fill="#ff2e93" stroke="none"/>
+<path d="M 47.264 36.003 A 3.5 3.5 0 1 1 40.264 36.003 A 3.5 3.5 0 1 1 47.264 36.003" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 48 46 A 4 4 0 1 1 40 46 A 4 4 0 1 1 48 46" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Meditation Hall</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Meditation Hall</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</g>
+<g transform="translate(20, 234)">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 69.499 56.562 L 59.274 61.274 L 54.562 71.499 L 44 67.6 L 33.438 71.499 L 28.726 61.274 L 18.501 56.562 L 22.4 46 L 18.501 35.438 L 28.726 30.726 L 33.438 20.501 L 44 24.4 L 54.562 20.501 L 59.274 30.726 L 69.499 35.438 L 65.6 46 Z" fill="#f5cba7" stroke="none"/>
+<path d="M 69.499 56.562 L 59.274 61.274 L 54.562 71.499 L 44 67.6 L 33.438 71.499 L 28.726 61.274 L 18.501 56.562 L 22.4 46 L 18.501 35.438 L 28.726 30.726 L 33.438 20.501 L 44 24.4 L 54.562 20.501 L 59.274 30.726 L 69.499 35.438 L 65.6 46 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 57.262 46 A 13.262 13.262 0 1 1 30.738 46 A 13.262 13.262 0 1 1 57.262 46" fill="#ff2e93" stroke="none"/>
+<path d="M 57.262 46 A 13.262 13.262 0 1 1 30.738 46 A 13.262 13.262 0 1 1 57.262 46" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 49 46 A 5 5 0 1 1 39 46 A 5 5 0 1 1 49 46" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Astral Hall</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Astral Hall</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(142, 234)">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 33 21 L 55 21 Q 69 21 69 35 L 69 57 Q 69 71 55 71 L 33 71 Q 19 71 19 57 L 19 35 Q 19 21 33 21 Z" fill="#f5cba7" stroke="none"/>
+<path d="M 33 21 L 55 21 Q 69 21 69 35 L 69 57 Q 69 71 55 71 L 33 71 Q 19 71 19 57 L 19 35 Q 19 21 33 21 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 36 28 L 52 28 Q 62 28 62 38 L 62 54 Q 62 64 52 64 L 36 64 Q 26 64 26 54 L 26 38 Q 26 28 36 28 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 36 28 L 52 28 Q 62 28 62 38 L 62 54 Q 62 64 52 64 L 36 64 Q 26 64 26 54 L 26 38 Q 26 28 36 28 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 54.86 47.753 L 48.652 49.79 L 47.912 56.281 L 43.044 51.923 L 37.053 54.528 L 38.392 48.134 L 33.14 44.247 L 39.348 42.21 L 40.088 35.719 L 44.956 40.077 L 50.947 37.472 L 49.608 43.866 Z" fill="#f5cba7" stroke="none"/>
+<path d="M 54.86 47.753 L 48.652 49.79 L 47.912 56.281 L 43.044 51.923 L 37.053 54.528 L 38.392 48.134 L 33.14 44.247 L 39.348 42.21 L 40.088 35.719 L 44.956 40.077 L 50.947 37.472 L 49.608 43.866 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 48 46 A 4 4 0 1 1 40 46 A 4 4 0 1 1 48 46" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Sky Pagoda</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Sky Pagoda</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(264, 234)">
+<g transform="translate(10, 6)">
+<path d="M 39 33 L 55 33 Q 65 33 65 43 L 65 59 Q 65 69 55 69 L 39 69 Q 29 69 29 59 L 29 43 Q 29 33 39 33 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 60.8 46 A 16.8 16.8 0 1 1 27.2 46 A 16.8 16.8 0 1 1 60.8 46" fill="#f5cba7" stroke="none"/>
+<path d="M 60.8 46 A 16.8 16.8 0 1 1 27.2 46 A 16.8 16.8 0 1 1 60.8 46" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11.118 0 L 3.536 3.536 L 0 11.118 L -3.536 3.536 L -11.118 0 L -3.536 -3.536 L 0 -11.118 L 3.536 -3.536 Z" transform="matrix(0 -1 1 0 44 46)" fill="#ff2e93" stroke="none"/>
+<path d="M 11.118 0 L 3.536 3.536 L 0 11.118 L -3.536 3.536 L -11.118 0 L -3.536 -3.536 L 0 -11.118 L 3.536 -3.536 Z" transform="matrix(0 -1 1 0 44 46)" fill="none" stroke="#14111f" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 3.5 0 A 3.5 3.5 0 1 1 -3.5 0 A 3.5 3.5 0 1 1 3.5 0" transform="matrix(0 -1 1 0 44 46)" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Lotus Obelisk</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Lotus Obelisk</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</g>
+<g transform="translate(386, 234)">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 29 21 L 59 21 Q 69 21 69 31 L 69 61 Q 69 71 59 71 L 29 71 Q 19 71 19 61 L 19 31 Q 19 21 29 21 Z" fill="#f5cba7" fill-opacity="0.753" stroke="none"/>
+<path d="M 29 21 L 59 21 Q 69 21 69 31 L 69 61 Q 69 71 59 71 L 29 71 Q 19 71 19 61 L 19 31 Q 19 21 29 21 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-opacity="0.753" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 32 26 L 56 26 Q 62 26 62 32 L 62 56 Q 62 62 56 62 L 32 62 Q 26 62 26 56 L 26 32 Q 26 26 32 26 Z" fill="#ec4899" fill-opacity="0.753" stroke="none"/>
+<path d="M 32 26 L 56 26 Q 62 26 62 32 L 62 56 Q 62 62 56 62 L 32 62 Q 26 62 26 56 L 26 32 Q 26 26 32 26 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-opacity="0.753" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 50.452 46 A 6.452 6.452 0 1 1 37.548 46 A 6.452 6.452 0 1 1 50.452 46" fill="#38bdf8" fill-opacity="0.753" stroke="none"/>
+<path d="M 50.452 46 A 6.452 6.452 0 1 1 37.548 46 A 6.452 6.452 0 1 1 50.452 46" fill="none" stroke="#14111f" stroke-width="3" stroke-opacity="0.753" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 24 18 L 64 18 Q 72 18 72 26 L 72 66 Q 72 74 64 74 L 24 74 Q 16 74 16 66 L 16 26 Q 16 18 24 18 Z" fill="none" stroke="#ff2e93" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Constructing</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Constructing</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 Scaffold</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 Scaffold</text>
+</g>
+</svg>

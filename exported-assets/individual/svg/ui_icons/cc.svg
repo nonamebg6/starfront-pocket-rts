@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="80" viewBox="0 0 92 80">
+<g transform="translate(34, 8)">
+<rect x="4" y="8" width="16" height="12" rx="2" fill="#cbd5e1" stroke="#14111f" stroke-width="2"/><rect x="8" y="4" width="8" height="5" rx="1" fill="#38bdf8" stroke="#14111f" stroke-width="2"/><rect x="9" y="13" width="6" height="7" fill="#0284c7" stroke="#14111f" stroke-width="1.8"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Command</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Command</text>
+<text x="46" y="53.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Center</text>
+<text x="46" y="53.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Center</text>
+<text x="46" y="66.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">cc</text>
+<text x="46" y="66.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">cc</text>
+</svg>

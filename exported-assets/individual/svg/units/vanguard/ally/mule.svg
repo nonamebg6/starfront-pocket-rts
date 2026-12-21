@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="107" viewBox="0 0 100 107">
+<g transform="translate(20, 6)">
+<path d="M 41.5 35.5 A 9.5 5.2 0 1 1 22.5 35.5 A 9.5 5.2 0 1 1 41.5 35.5" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 -7 L 13 -5 L 11 -2 M 4 7 L 13 5 L 11 2" transform="matrix(0 -1.18 1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 -1.18 1.18 0 30 30)" fill="#fb923c" stroke="none"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 -1.18 1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 -1.18 1.18 0 30 30)" fill="#38bdf8" stroke="none"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 -1.18 1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 3.9 -1.5 A 1.4 1.4 0 1 1 1.1 -1.5 A 1.4 1.4 0 1 1 3.9 -1.5" transform="matrix(0 -1.18 1.18 0 30 30)" fill="#ffffff" stroke="none"/>
+<path d="M -7.8 0 A 3.2 3.2 0 1 1 -14.2 0 A 3.2 3.2 0 1 1 -7.8 0" transform="matrix(0 -1.18 1.18 0 30 30)" fill="#fef08a" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">M.U.L.E.</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">M.U.L.E.</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Super-Miner · r=10</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Super-Miner · r=10</text>
+</svg>

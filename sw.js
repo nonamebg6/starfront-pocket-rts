@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v68';
+const CACHE_NAME = 'starfront-pocket-v76';
 
 const PRECACHE_URLS = [
   '/',
@@ -8,6 +8,21 @@ const PRECACHE_URLS = [
   '/assets/icon.svg',
   '/assets/bg-space-desktop.svg',
   '/assets/bg-lobby.svg',
+  '/assets/sprites/lotus/initiate.png',
+  '/assets/sprites/lotus/initiate_cargo.png',
+  '/assets/sprites/lotus/acolyte.png',
+  '/assets/sprites/lotus/channeler.png',
+  '/assets/sprites/lotus/sage.png',
+  '/assets/sprites/lotus/skymonk.png',
+  '/assets/sprites/lotus/avatar.png',
+  '/assets/characters/lotus/monk_lotus_squad_bundle.json',
+  '/assets/characters/lotus/lotus_apex_squad_bundle.json',
+  '/assets/characters/vanguard/vanguard_squad_bundle.json',
+  '/assets/characters/swarm/swarm_squad_bundle.json',
+  '/assets/buildings/vanguard/vanguard_buildings_bundle.json',
+  '/assets/buildings/swarm/swarm_buildings_bundle.json',
+  '/assets/buildings/lotus/lotus_buildings_bundle.json',
+  '/assets/maps/arenas_bundle.json',
   '/balance.js',
   '/src/main.js',
   '/src/data/constants.js',
@@ -21,6 +36,7 @@ const PRECACHE_URLS = [
   '/src/audio/SoundEngine.js',
   '/src/net/NetClient.js',
   '/src/render/ArenaRenderer.js',
+  '/src/render/CharacterBundleRenderer.js',
   '/src/input/InputController.js',
   '/src/ui/HUDController.js',
   '/src/ui/Icons.js',

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="111" viewBox="0 0 108 111">
+<g transform="translate(20, 6)">
+<path d="M 15 7 L 53 7 Q 61 7 61 15 L 61 53 Q 61 61 53 61 L 15 61 Q 7 61 7 53 L 7 15 Q 7 7 15 7 Z" fill="#475569" fill-opacity="0.65" stroke="none"/>
+<path d="M 15 7 L 53 7 Q 61 7 61 15 L 61 53 Q 61 61 53 61 L 15 61 Q 7 61 7 53 L 7 15 Q 7 7 15 7 Z" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-opacity="0.65" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="34" y="34" font-family="'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#cbd5e1" fill-opacity="0.65" stroke="none">?</text>
+</g>
+<text x="54" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Ghost Building</text>
+<text x="54" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Ghost Building</text>
+<text x="54" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 Fog Blueprint</text>
+<text x="54" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 Fog Blueprint</text>
+</svg>

@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="531" height="480" viewBox="0 0 531 480">
+<text x="265.5" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="4.8" stroke-linejoin="round" stroke-miterlimit="2">TERRAN VANGUARD — ENEMY UNITS (1:1 SCALE)</text>
+<text x="265.5" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">TERRAN VANGUARD — ENEMY UNITS (1:1 SCALE)</text>
+<text x="265.5" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.86" stroke-linejoin="round" stroke-miterlimit="2">True world-unit scale (1 unit = 1px / 1 SVG unit) · Team 1 accent #fb7185 · Facing DOWN</text>
+<text x="265.5" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">True world-unit scale (1 unit = 1px / 1 SVG unit) · Team 1 accent #fb7185 · Facing DOWN</text>
+<line x1="20" y1="75" x2="511" y2="75" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="6 5"/>
+<g transform="translate(44.5, 85)">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 -7 L 13 -5 L 11 -2 M 4 7 L 13 5 L 11 2" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">SCV</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">SCV</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Worker · r=9</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Worker · r=9</text>
+</g>
+<g transform="translate(158.5, 85)">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 -7 L 13 -5 L 11 -2 M 4 7 L 13 5 L 11 2" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 15 0 L 10 -5 L 7 0 L 10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#38bdf8" stroke="none"/>
+<path d="M 15 0 L 10 -5 L 7 0 L 10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">SCV (Mineral)</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">SCV (Mineral)</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Cargo · r=9</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Cargo · r=9</text>
+</g>
+<g transform="translate(272.5, 85)">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 -7 L 13 -5 L 11 -2 M 4 7 L 13 5 L 11 2" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 15 0 L 10 -5 L 7 0 L 10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#84cc16" stroke="none"/>
+<path d="M 15 0 L 10 -5 L 7 0 L 10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">SCV (Gas)</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">SCV (Gas)</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Cargo · r=9</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Cargo · r=9</text>
+</g>
+<g transform="translate(386.5, 85)">
+<g transform="translate(20, 6)">
+<path d="M 41.5 35.5 A 9.5 5.2 0 1 1 22.5 35.5 A 9.5 5.2 0 1 1 41.5 35.5" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 -7 L 13 -5 L 11 -2 M 4 7 L 13 5 L 11 2" transform="matrix(0 1.18 -1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1.18 -1.18 0 30 30)" fill="#fb923c" stroke="none"/>
+<path d="M -4 -8 L 2 -8 Q 7 -8 7 -3 L 7 3 Q 7 8 2 8 L -4 8 Q -9 8 -9 3 L -9 -3 Q -9 -8 -4 -8 Z" transform="matrix(0 1.18 -1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1.18 -1.18 0 30 30)" fill="#38bdf8" stroke="none"/>
+<path d="M 5.5 0 A 4.5 4.5 0 1 1 -3.5 0 A 4.5 4.5 0 1 1 5.5 0" transform="matrix(0 1.18 -1.18 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 3.9 -1.5 A 1.4 1.4 0 1 1 1.1 -1.5 A 1.4 1.4 0 1 1 3.9 -1.5" transform="matrix(0 1.18 -1.18 0 30 30)" fill="#ffffff" stroke="none"/>
+<path d="M -7.8 0 A 3.2 3.2 0 1 1 -14.2 0 A 3.2 3.2 0 1 1 -7.8 0" transform="matrix(0 1.18 -1.18 0 30 30)" fill="#fef08a" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">M.U.L.E.</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">M.U.L.E.</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Super-Miner · r=10</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Super-Miner · r=10</text>
+</g>
+<g transform="translate(44.5, 212.5)">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="#475569" stroke="none"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5 -1.5 A 1.5 1.5 0 1 1 2 -1.5 A 1.5 1.5 0 1 1 5 -1.5" transform="matrix(0 1 -1 0 30 30)" fill="#ffffff" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Marine</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Marine</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Trooper · r=9</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Trooper · r=9</text>
+</g>
+<g transform="translate(158.5, 206)">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 13 0 A 13 13 0 1 1 -13 0 A 13 13 0 1 1 13 0" transform="matrix(1 0 0 1 30 30)" fill="none" stroke="#f97316" stroke-width="2.5" stroke-opacity="0.94" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="#475569" stroke="none"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5 -1.5 A 1.5 1.5 0 1 1 2 -1.5 A 1.5 1.5 0 1 1 5 -1.5" transform="matrix(0 1 -1 0 30 30)" fill="#ffffff" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Marine</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Marine</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Stimpack)</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Stimpack)</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Aura State · r=9</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Aura State · r=9</text>
+</g>
+<g transform="translate(272.5, 212.5)">
+<g transform="translate(20, 6)">
+<path d="M 41.5 35.5 A 9.5 5.2 0 1 1 22.5 35.5 A 9.5 5.2 0 1 1 41.5 35.5" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 9.5 0 A 9.5 9.5 0 1 1 -9.5 0 A 9.5 9.5 0 1 1 9.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#f8fafc" stroke="none"/>
+<path d="M 9.5 0 A 9.5 9.5 0 1 1 -9.5 0 A 9.5 9.5 0 1 1 9.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 0.5 -6 A 3.5 3.5 0 1 1 -6.5 -6 A 3.5 3.5 0 1 1 0.5 -6 L 0.5 6 A 3.5 3.5 0 1 1 -6.5 6 A 3.5 3.5 0 1 1 0.5 6" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 0.5 -6 A 3.5 3.5 0 1 1 -6.5 -6 A 3.5 3.5 0 1 1 0.5 -6 L 0.5 6 A 3.5 3.5 0 1 1 -6.5 6 A 3.5 3.5 0 1 1 0.5 6" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 7 0 A 4.5 4.5 0 1 1 -2 0 A 4.5 4.5 0 1 1 7 0" transform="matrix(0 1 -1 0 30 30)" fill="#22d3ee" stroke="none"/>
+<path d="M 7 0 A 4.5 4.5 0 1 1 -2 0 A 4.5 4.5 0 1 1 7 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="-1.5" y="-4" width="3" height="8" transform="matrix(1 0 0 1 30 30)" fill="#ef4444" stroke="none"/>
+<rect x="-4" y="-1.5" width="8" height="3" transform="matrix(1 0 0 1 30 30)" fill="#ef4444" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Medic</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Medic</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Healer · r=10</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Healer · r=10</text>
+</g>
+<g transform="translate(386.5, 206)">
+<g transform="translate(20, 6)">
+<path d="M 45.3 37.7 A 13.3 7.28 0 1 1 18.7 37.7 A 13.3 7.28 0 1 1 45.3 37.7" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M -10 -11 L 10 -11 Q 12 -11 12 -9 L 12 -7 Q 12 -5 10 -5 L -10 -5 Q -12 -5 -12 -7 L -12 -9 Q -12 -11 -10 -11 Z" transform="matrix(0 1 -1 0 30 30)" fill="#334155" stroke="none"/>
+<path d="M -10 -11 L 10 -11 Q 12 -11 12 -9 L 12 -7 Q 12 -5 10 -5 L -10 -5 Q -12 -5 -12 -7 L -12 -9 Q -12 -11 -10 -11 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -10 5 L 10 5 Q 12 5 12 7 L 12 9 Q 12 11 10 11 L -10 11 Q -12 11 -12 9 L -12 7 Q -12 5 -10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#334155" stroke="none"/>
+<path d="M -10 5 L 10 5 Q 12 5 12 7 L 12 9 Q 12 11 10 11 L -10 11 Q -12 11 -12 9 L -12 7 Q -12 5 -10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -6 -8 L 6 -8 Q 10 -8 10 -4 L 10 4 Q 10 8 6 8 L -6 8 Q -10 8 -10 4 L -10 -4 Q -10 -8 -6 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M -6 -8 L 6 -8 Q 10 -8 10 -4 L 10 4 Q 10 8 6 8 L -6 8 Q -10 8 -10 4 L -10 -4 Q -10 -8 -6 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 4 -2 L 14 -2 Q 16 -2 16 0 L 16 0 Q 16 2 14 2 L 4 2 Q 2 2 2 0 L 2 0 Q 2 -2 4 -2 Z" transform="matrix(0 1 -1 0 30 30)" fill="#94a3b8" stroke="none"/>
+<path d="M 4 -2 L 14 -2 Q 16 -2 16 0 L 16 0 Q 16 2 14 2 L 4 2 Q 2 2 2 0 L 2 0 Q 2 -2 4 -2 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6 0 A 6 6 0 1 1 -6 0 A 6 6 0 1 1 6 0" transform="matrix(0 1 -1 0 30 30)" fill="#cbd5e1" stroke="none"/>
+<path d="M 6 0 A 6 6 0 1 1 -6 0 A 6 6 0 1 1 6 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Siege Tank</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Siege Tank</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Mobile)</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Mobile)</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Armor · r=14</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Armor · r=14</text>
+</g>
+<g transform="translate(44.5, 340)">
+<g transform="translate(20, 6)">
+<path d="M 45.3 37.7 A 13.3 7.28 0 1 1 18.7 37.7 A 13.3 7.28 0 1 1 45.3 37.7" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M -12 -16.5 L -9 -16.5 Q -7 -16.5 -7 -14.5 L -7 -13.5 Q -7 -11.5 -9 -11.5 L -12 -11.5 Q -14 -11.5 -14 -13.5 L -14 -14.5 Q -14 -16.5 -12 -16.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M -12 -16.5 L -9 -16.5 Q -7 -16.5 -7 -14.5 L -7 -13.5 Q -7 -11.5 -9 -11.5 L -12 -11.5 Q -14 -11.5 -14 -13.5 L -14 -14.5 Q -14 -16.5 -12 -16.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 12 -16.5 L 15 -16.5 Q 17 -16.5 17 -14.5 L 17 -13.5 Q 17 -11.5 15 -11.5 L 12 -11.5 Q 10 -11.5 10 -13.5 L 10 -14.5 Q 10 -16.5 12 -16.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 12 -16.5 L 15 -16.5 Q 17 -16.5 17 -14.5 L 17 -13.5 Q 17 -11.5 15 -11.5 L 12 -11.5 Q 10 -11.5 10 -13.5 L 10 -14.5 Q 10 -16.5 12 -16.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -12 11.5 L -9 11.5 Q -7 11.5 -7 13.5 L -7 14.5 Q -7 16.5 -9 16.5 L -12 16.5 Q -14 16.5 -14 14.5 L -14 13.5 Q -14 11.5 -12 11.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M -12 11.5 L -9 11.5 Q -7 11.5 -7 13.5 L -7 14.5 Q -7 16.5 -9 16.5 L -12 16.5 Q -14 16.5 -14 14.5 L -14 13.5 Q -14 11.5 -12 11.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 12 11.5 L 15 11.5 Q 17 11.5 17 13.5 L 17 14.5 Q 17 16.5 15 16.5 L 12 16.5 Q 10 16.5 10 14.5 L 10 13.5 Q 10 11.5 12 11.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 12 11.5 L 15 11.5 Q 17 11.5 17 13.5 L 17 14.5 Q 17 16.5 15 16.5 L 12 16.5 Q 10 16.5 10 14.5 L 10 13.5 Q 10 11.5 12 11.5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -10 -11 L 10 -11 Q 12 -11 12 -9 L 12 -7 Q 12 -5 10 -5 L -10 -5 Q -12 -5 -12 -7 L -12 -9 Q -12 -11 -10 -11 Z" transform="matrix(0 1 -1 0 30 30)" fill="#334155" stroke="none"/>
+<path d="M -10 -11 L 10 -11 Q 12 -11 12 -9 L 12 -7 Q 12 -5 10 -5 L -10 -5 Q -12 -5 -12 -7 L -12 -9 Q -12 -11 -10 -11 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -10 5 L 10 5 Q 12 5 12 7 L 12 9 Q 12 11 10 11 L -10 11 Q -12 11 -12 9 L -12 7 Q -12 5 -10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="#334155" stroke="none"/>
+<path d="M -10 5 L 10 5 Q 12 5 12 7 L 12 9 Q 12 11 10 11 L -10 11 Q -12 11 -12 9 L -12 7 Q -12 5 -10 5 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -6 -8 L 6 -8 Q 10 -8 10 -4 L 10 4 Q 10 8 6 8 L -6 8 Q -10 8 -10 4 L -10 -4 Q -10 -8 -6 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M -6 -8 L 6 -8 Q 10 -8 10 -4 L 10 4 Q 10 8 6 8 L -6 8 Q -10 8 -10 4 L -10 -4 Q -10 -8 -6 -8 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 4 -3 L 21 -3 Q 23 -3 23 -1 L 23 1 Q 23 3 21 3 L 4 3 Q 2 3 2 1 L 2 -1 Q 2 -3 4 -3 Z" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 4 -3 L 21 -3 Q 23 -3 23 -1 L 23 1 Q 23 3 21 3 L 4 3 Q 2 3 2 1 L 2 -1 Q 2 -3 4 -3 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 7.5 0 A 7.5 7.5 0 1 1 -7.5 0 A 7.5 7.5 0 1 1 7.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#cbd5e1" stroke="none"/>
+<path d="M 7.5 0 A 7.5 7.5 0 1 1 -7.5 0 A 7.5 7.5 0 1 1 7.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Siege Tank</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Siege Tank</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Sieged)</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Sieged)</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Artillery · r=14</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Artillery · r=14</text>
+</g>
+<g transform="translate(158.5, 346.5)">
+<g transform="translate(20, 6)">
+<path d="M 46.2 44 A 10.2 6.24 0 1 1 25.8 44 A 10.2 6.24 0 1 1 46.2 44" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M -10 -3 L -17 0 L -10 3 Z" transform="matrix(0 1 -1 0 30 26)" fill="#facc15" stroke="none"/>
+<path d="M 14 0 L -2 -13 L -10 -11 L -6 0 L -10 11 L -2 13 Z" transform="matrix(0 1 -1 0 30 26)" fill="#fb7185" stroke="none"/>
+<path d="M 14 0 L -2 -13 L -10 -11 L -6 0 L -10 11 L -2 13 Z" transform="matrix(0 1 -1 0 30 26)" fill="none" stroke="#14111f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 8 0 A 5 3 0 1 1 -2 0 A 5 3 0 1 1 8 0" transform="matrix(0 1 -1 0 30 26)" fill="#fef08a" stroke="none"/>
+<path d="M 8 0 A 5 3 0 1 1 -2 0 A 5 3 0 1 1 8 0" transform="matrix(0 1 -1 0 30 26)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Wraith</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Wraith</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Flying · r=12</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Flying · r=12</text>
+</g>
+<g transform="translate(272.5, 346.5)">
+<g transform="translate(20, 6)">
+<path d="M 51.3 44 A 15.3 9.36 0 1 1 20.7 44 A 15.3 9.36 0 1 1 51.3 44" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M -12 -7 A 6 3 0 1 1 -24 -7 A 6 3 0 1 1 -12 -7 L -12 7 A 6 3 0 1 1 -24 7 A 6 3 0 1 1 -12 7" transform="matrix(0 1 -1 0 30 26)" fill="#38bdf8" stroke="none"/>
+<path d="M 19 -8 L 19 8 L 9 12 L 4 7 L -16 11 L -16 -11 L 4 -7 L 9 -12 Z" transform="matrix(0 1 -1 0 30 26)" fill="#94a3b8" stroke="none"/>
+<path d="M 19 -8 L 19 8 L 9 12 L 4 7 L -16 11 L -16 -11 L 4 -7 L 9 -12 Z" transform="matrix(0 1 -1 0 30 26)" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -7 -5 L 5 -5 Q 8 -5 8 -2 L 8 2 Q 8 5 5 5 L -7 5 Q -10 5 -10 2 L -10 -2 Q -10 -5 -7 -5 Z" transform="matrix(0 1 -1 0 30 26)" fill="#fb7185" stroke="none"/>
+<path d="M -7 -5 L 5 -5 Q 8 -5 8 -2 L 8 2 Q 8 5 5 5 L -7 5 Q -10 5 -10 2 L -10 -2 Q -10 -5 -7 -5 Z" transform="matrix(0 1 -1 0 30 26)" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 17 0 A 4 4 0 1 1 9 0 A 4 4 0 1 1 17 0" transform="matrix(0 1 -1 0 30 26)" fill="#22d3ee" stroke="none"/>
+<path d="M 17 0 A 4 4 0 1 1 9 0 A 4 4 0 1 1 17 0" transform="matrix(0 1 -1 0 30 26)" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Battlecruiser</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Battlecruiser</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Flying · r=18</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Flying · r=18</text>
+</g>
+</svg>

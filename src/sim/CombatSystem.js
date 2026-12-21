@@ -16,6 +16,14 @@ function distToEntityEdge(attacker, target) {
   return Math.max(0, d - (target.radius || 0));
 }
 
+function facePoint(entity, tx, ty) {
+  const dx = tx - entity.x;
+  const dy = ty - entity.y;
+  if (dx * dx + dy * dy > 1e-4) {
+    entity.facing = Math.atan2(dy, dx);
+  }
+}
+
 export class CombatSystem {
   isOnCreep(world, entity) {
     const faction = getFaction(entity.factionId);
@@ -253,6 +261,8 @@ export class CombatSystem {
       remaining: 0.35,
     });
 
+    facePoint(caster, destX, destY);
+
     caster.x = destX;
     caster.y = destY;
     caster.path = [];
@@ -286,6 +296,8 @@ export class CombatSystem {
     const tickInterval = 0.25;
     const dmgPerTick = Math.max(1, Math.round((totalDamage / duration) * tickInterval));
 
+    facePoint(caster, targetX, targetY);
+
     world.stormZones.push({
       id: `storm_${world.nextStormZoneId++}`,
       team: caster.team,
@@ -317,6 +329,8 @@ export class CombatSystem {
     const dmgBase = ability?.damage ?? 220;
     const splash = ability?.splashRadius ?? 28;
     const splashSq = splash * splash;
+
+    facePoint(caster, targetX, targetY);
 
     world.addProjectile({
       team: caster.team,
@@ -355,7 +369,9 @@ export class CombatSystem {
   }
 
   _fireAttack(world, attacker, effAttack, target) {
+    facePoint(attacker, target.x, target.y);
     attacker.attackCooldown = effAttack.cooldown;
+    attacker.lastAttackAt = world.time;
 
     const bonus = target.isArmored ? effAttack.bonusVsArmored || 0 : 0;
     const rawDamage = effAttack.damage + bonus;
@@ -626,6 +642,7 @@ export class CombatSystem {
               bestAlly.hp = Math.min(bestAlly.maxHp, bestAlly.hp + entity.heal.rate * dt);
               entity.healTargetId = bestAlly.id;
               entity.wantsMove = false;
+              facePoint(entity, bestAlly.x, bestAlly.y);
             } else if (
               entity.order === ORDER_TYPES.IDLE ||
               entity.order === ORDER_TYPES.ATTACK_MOVE
@@ -674,10 +691,13 @@ export class CombatSystem {
       if (entity.kind === ENTITY_KINDS.BUILDING) {
         if (!entity.isConstructed || !entity.isStaticDefense) continue;
         const effAttack = this.getEffectiveAttack(world, entity);
-        if (!effAttack || entity.attackCooldown > 0) continue;
+        if (!effAttack) continue;
         const target = this._findBestTarget(world, entity, effAttack, effAttack.range);
         if (target) {
-          this._fireAttack(world, entity, effAttack, target);
+          facePoint(entity, target.x, target.y);
+          if (entity.attackCooldown <= 0) {
+            this._fireAttack(world, entity, effAttack, target);
+          }
         }
         continue;
       }
@@ -707,12 +727,15 @@ export class CombatSystem {
           const d = distToEntityEdge(entity, target);
           if (d <= effAttack.range) {
             entity.wantsMove = false;
+            facePoint(entity, target.x, target.y);
             if (entity.attackCooldown <= 0) {
               this._fireAttack(world, entity, effAttack, target);
             }
           } else if (!entity.isSieged) {
             entity.moveTarget = { x: target.x, y: target.y };
             entity.wantsMove = true;
+          } else {
+            facePoint(entity, target.x, target.y);
           }
         } else {
           // Target died or vanished into Fog of War
@@ -726,6 +749,7 @@ export class CombatSystem {
       const inRangeTarget = this._findBestTarget(world, entity, effAttack, effAttack.range);
       if (inRangeTarget) {
         entity.wantsMove = false;
+        facePoint(entity, inRangeTarget.x, inRangeTarget.y);
         if (entity.attackCooldown <= 0) {
           this._fireAttack(world, entity, effAttack, inRangeTarget);
         }

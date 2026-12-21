@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="135" viewBox="0 0 108 135">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 71 46 L 63.401 54.036 L 63.092 65.092 L 52.036 65.401 L 44 73 L 35.964 65.401 L 24.908 65.092 L 24.599 54.036 L 17 46 L 24.599 37.964 L 24.908 26.908 L 35.964 26.599 L 44 19 L 52.036 26.599 L 63.092 26.908 L 63.401 37.964 Z" fill="#6b21a8" fill-opacity="0.753" stroke="none"/>
+<path d="M 71 46 L 63.401 54.036 L 63.092 65.092 L 52.036 65.401 L 44 73 L 35.964 65.401 L 24.908 65.092 L 24.599 54.036 L 17 46 L 24.599 37.964 L 24.908 26.908 L 35.964 26.599 L 44 19 L 52.036 26.599 L 63.092 26.908 L 63.401 37.964 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-opacity="0.753" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 59 46 A 15 15 0 1 1 29 46 A 15 15 0 1 1 59 46" fill="#84cc16" fill-opacity="0.753" stroke="none"/>
+<path d="M 59 46 A 15 15 0 1 1 29 46 A 15 15 0 1 1 59 46" fill="none" stroke="#14111f" stroke-width="2.2" stroke-opacity="0.753" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 52.195 47.573 A 2.5 2.5 0 1 1 47.195 47.573 A 2.5 2.5 0 1 1 52.195 47.573" fill="#ecfccb" fill-opacity="0.753" stroke="none"/>
+<path d="M 41.995 49.303 A 2.5 2.5 0 1 1 36.995 49.303 A 2.5 2.5 0 1 1 41.995 49.303" fill="#ecfccb" fill-opacity="0.753" stroke="none"/>
+<path d="M 45.353 41.092 A 2.5 2.5 0 1 1 40.353 41.092 A 2.5 2.5 0 1 1 45.353 41.092" fill="#ecfccb" fill-opacity="0.753" stroke="none"/>
+<path d="M 47.5 28 A 3.5 3.5 0 1 1 40.5 28 A 3.5 3.5 0 1 1 47.5 28" fill="#38bdf8" fill-opacity="0.753" stroke="none"/>
+<path d="M 24 18 L 64 18 Q 72 18 72 26 L 72 66 Q 72 74 64 74 L 24 74 Q 16 74 16 66 L 16 26 Q 16 18 24 18 Z" fill="none" stroke="#a3e635" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Constructing</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Constructing</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 Scaffold</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 Scaffold</text>
+</svg>

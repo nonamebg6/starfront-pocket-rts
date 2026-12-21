@@ -35,16 +35,33 @@ function buildEntityLookup(snapshot) {
   return map;
 }
 
+function lerpAngle(a, b, alpha) {
+  const diff = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  return a + diff * alpha;
+}
+
 function interpolateEntityList(list, prevMap, alpha, keyPrefix = '') {
   if (!Array.isArray(list) || list.length === 0 || !prevMap || prevMap.size === 0) {
     return list;
   }
   return list.map((ent) => {
-    if (!ent || ent.id === undefined || ent.kind === 'building') {
+    if (!ent || ent.id === undefined) {
       return ent;
     }
     const prev = prevMap.get(keyPrefix ? `${keyPrefix}${ent.id}` : ent.id);
-    if (!prev || typeof prev.x !== 'number' || typeof prev.y !== 'number') {
+    if (!prev) {
+      return ent;
+    }
+    if (ent.kind === 'building') {
+      if (typeof prev.facing === 'number' && typeof ent.facing === 'number') {
+        return {
+          ...ent,
+          facing: lerpAngle(prev.facing, ent.facing, alpha),
+        };
+      }
+      return ent;
+    }
+    if (typeof prev.x !== 'number' || typeof prev.y !== 'number') {
       return ent;
     }
     if (typeof ent.x !== 'number' || typeof ent.y !== 'number') {
@@ -55,11 +72,15 @@ function interpolateEntityList(list, prevMap, alpha, keyPrefix = '') {
     if (dx * dx + dy * dy > MAX_INTERP_JUMP_SQ) {
       return ent;
     }
-    return {
+    const out = {
       ...ent,
       x: prev.x + dx * alpha,
       y: prev.y + dy * alpha,
     };
+    if (typeof prev.facing === 'number' && typeof ent.facing === 'number') {
+      out.facing = lerpAngle(prev.facing, ent.facing, alpha);
+    }
+    return out;
   });
 }
 

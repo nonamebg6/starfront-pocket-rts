@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   APP_VERSION_LABEL,
@@ -28,6 +29,26 @@ import { MAP_LIST, MAPS, getMap, getRandomMapId, resolveMapId } from '../src/dat
 import { SoundEngine } from '../src/audio/SoundEngine.js';
 import { AICommander } from '../src/ai/AICommander.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
+import { NetClient } from '../src/net/NetClient.js';
+import { ArenaRenderer } from '../src/render/ArenaRenderer.js';
+import {
+  BUILDING_BUNDLES,
+  BuildingBundleManager,
+  CHARACTER_BUNDLES,
+  CharacterAnimStateTracker,
+  CharacterBundleManager,
+  MAP_BUNDLES,
+  MapBundleManager,
+  evalEasing,
+  extractCharacterFromBundle,
+  facingRotationOffset,
+  parseCharacterBundle,
+  recolorSvgFill,
+  replaceSvgColor,
+  resolveBuildingBundleKey,
+  resolveUnitBundleKey,
+  sampleKeyframeChannel,
+} from '../src/render/CharacterBundleRenderer.js';
 import { InputController } from '../src/input/InputController.js';
 import {
   BUILDING_SHORT_DESC,
@@ -38,6 +59,7 @@ import {
   getCompactBuildingInfo,
   getCompactUnitInfo,
   getConstructOrderForFaction,
+  resolveInitialLobbyMode,
 } from '../src/ui/HUDController.js';
 import {
   getNextTutorialPartId,
@@ -2193,4 +2215,916 @@ test('Surrender: ends match immediately with opponent winning and winReason="sur
 
   const dup = world.applyPlayerCommand(1, { type: 'surrender' });
   assert.equal(dup.ok, false, 'Cannot surrender after match already ended');
+});
+
+function angleDiff(a, b) {
+  return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+}
+
+test('Facing direction: troops face walk direction, combat targets, heal targets, and minerals; towers track targets and serialize facing', () => {
+  const world = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  world.teams[0].minerals = 2000;
+  world.teams[1].minerals = 2000;
+
+  // 1. Default facing points toward enemy side
+  const walker = world._createUnitEntity(0, 'marine', 270, 520);
+  const enemyDummy = world._createUnitEntity(1, 'bugling', 270, 200);
+  assert.ok(angleDiff(walker.facing, -Math.PI / 2) < 1e-4, 'Team 0 unit should start facing up');
+  assert.ok(angleDiff(enemyDummy.facing, Math.PI / 2) < 1e-4, 'Team 1 unit should start facing down');
+
+  // 2. Walking updates facing to actual movement direction and preserves it on arrival
+  world.commandUnits(0, [walker.id], { type: ORDER_TYPES.MOVE, x: 380, y: 520 });
+  world.update(0.1);
+  assert.ok(angleDiff(walker.facing, 0) < 0.05, `Walker moving right should face 0 rad (got ${walker.facing})`);
+
+  stepSeconds(world, 2.5, 0.1);
+  assert.equal(walker.order, ORDER_TYPES.IDLE);
+  assert.ok(angleDiff(walker.facing, 0) < 0.15, `Walker should keep facing right after stopping (got ${walker.facing})`);
+
+  // 3. Fighting updates facing toward enemy even between shots (on cooldown), and idle separation does not spin it
+  const shooter = world._createUnitEntity(0, 'marine', 270, 500);
+  const target = world._createUnitEntity(1, 'roach', 210, 500);
+  target.order = ORDER_TYPES.HOLD;
+  target.hp = 500;
+  target.maxHp = 500;
+  world.fog.update(world);
+
+  world.update(0.05);
+  assert.ok(angleDiff(shooter.facing, Math.PI) < 0.05, `Shooter should face left toward target (got ${shooter.facing})`);
+  assert.ok(shooter.attackCooldown > 0, 'Shooter should now be on attack cooldown');
+
+  // Move target downward while shooter is still on cooldown + place overlapping ally to trigger idle separation
+  const bumper = world._createUnitEntity(0, 'marine', 268, 496);
+  bumper.order = ORDER_TYPES.HOLD;
+  target.x = 270;
+  target.y = 560;
+  world.update(0.05);
+  assert.ok(
+    angleDiff(shooter.facing, Math.PI / 2) < 0.05,
+    `Shooter should keep tracking target downward during cooldown despite separation (got ${shooter.facing})`
+  );
+
+  // Verify facing is serialized for BOTH friendly and visible enemy units
+  const snap0 = world.serializeForTeam(0);
+  const sShooter = snap0.entities.find((e) => e.id === shooter.id);
+  const sTarget = snap0.entities.find((e) => e.id === target.id);
+  assert.ok(sShooter && Math.abs(sShooter.facing - shooter.facing) < 1e-6);
+  assert.ok(sTarget && Math.abs(sTarget.facing - target.facing) < 1e-6);
+
+  // 4. Medic faces injured ally while healing
+  const medic = world._createUnitEntity(0, 'medic', 420, 620);
+  const injured = world._createUnitEntity(0, 'marine', 420, 645);
+  injured.hp = 15;
+  world.update(0.1);
+  assert.equal(medic.healTargetId, injured.id);
+  assert.ok(angleDiff(medic.facing, Math.PI / 2) < 0.05, `Medic should face healed ally (got ${medic.facing})`);
+
+  // 5. Worker faces resource node while mining
+  const mineral = world.resources.find((r) => r.kind === 'mineral' && r.teamHint === 0);
+  const worker = world._createUnitEntity(0, 'scv', mineral.x - 18, mineral.y);
+  worker.order = ORDER_TYPES.HARVEST;
+  worker.targetResourceId = mineral.id;
+  worker.harvestState = 'to_resource';
+  world.update(0.1);
+  assert.equal(worker.harvestState, 'mining');
+  assert.ok(angleDiff(worker.facing, 0) < 0.05, `Worker mining mineral to its right should face 0 rad (got ${worker.facing})`);
+
+  // 6. Towers (turret & spore) default toward enemy side, track targets during cooldown, and serialize facing
+  const raxSpot = findValidBuildTile(world, 0, 'barracks');
+  assert.equal(world.buildStructureOnTile(0, 'barracks', raxSpot.tileX, raxSpot.tileY).ok, true);
+  completeAllBuildings(world);
+  const turretSpot = findValidBuildTile(world, 0, 'turret');
+  const turretRes = world.buildStructureOnTile(0, 'turret', turretSpot.tileX, turretSpot.tileY);
+  assert.equal(turretRes.ok, true, turretRes.reason);
+  const poolSpot = findValidBuildTile(world, 1, 'pool');
+  assert.equal(world.buildStructureOnTile(1, 'pool', poolSpot.tileX, poolSpot.tileY).ok, true);
+  completeAllBuildings(world);
+  const sporeSpot = findValidBuildTile(world, 1, 'spore');
+  const sporeRes = world.buildStructureOnTile(1, 'spore', sporeSpot.tileX, sporeSpot.tileY);
+  assert.equal(sporeRes.ok, true, sporeRes.reason);
+  completeAllBuildings(world);
+
+  const turret = turretRes.building;
+  const spore = sporeRes.building;
+  assert.ok(angleDiff(turret.facing, -Math.PI / 2) < 1e-4, 'Team 0 turret should start facing up');
+  assert.ok(angleDiff(spore.facing, Math.PI / 2) < 1e-4, 'Team 1 spore should start facing down');
+
+  const flyTarget = world._createUnitEntity(1, 'mutalisk', turret.x + 80, turret.y);
+  flyTarget.order = ORDER_TYPES.HOLD;
+  flyTarget.hp = 500;
+  flyTarget.maxHp = 500;
+  world.fog.update(world);
+  world.update(0.05);
+  assert.ok(angleDiff(turret.facing, 0) < 0.05, `Turret should aim right at air target (got ${turret.facing})`);
+  assert.ok(turret.attackCooldown > 0);
+
+  // Move target to bottom-left while turret is on cooldown -> turret still tracks it
+  flyTarget.x = turret.x - 60;
+  flyTarget.y = turret.y + 60;
+  world.update(0.05);
+  assert.ok(
+    angleDiff(turret.facing, (3 * Math.PI) / 4) < 0.05,
+    `Turret should track moving target while on cooldown (got ${turret.facing})`
+  );
+
+  const snapAfterTower = world.serializeForTeam(0);
+  const sTurret = snapAfterTower.entities.find((e) => e.id === turret.id);
+  assert.ok(sTurret && Math.abs(sTurret.facing - turret.facing) < 1e-6);
+
+  // Spore tracks ground target to its left
+  const groundBait = world._createUnitEntity(0, 'marine', spore.x - 70, spore.y);
+  groundBait.order = ORDER_TYPES.HOLD;
+  groundBait.hp = 500;
+  groundBait.maxHp = 500;
+  world.fog.update(world);
+  world.update(0.05);
+  assert.ok(angleDiff(spore.facing, Math.PI) < 0.05, `Spore should aim left at target (got ${spore.facing})`);
+
+  // 7. Battlecruiser yamato faces target point
+  const bc = world._createUnitEntity(0, 'battlecruiser', 270, 500);
+  world.useUnitAbility(0, [bc.id], 'yamato', { x: 350, y: 500 });
+  assert.ok(angleDiff(bc.facing, 0) < 0.05, `Battlecruiser should face Yamato target (got ${bc.facing})`);
+
+  // 8. Lotus abilities (chi_blink, astral_storm) and obelisk facing
+  const lotusWorld = new GameWorld({
+    team0Faction: 'lotus',
+    team1Faction: 'vanguard',
+    mapId: 'twin_bridges',
+  });
+  lotusWorld.teams[0].minerals = 2000;
+  const acolyte = lotusWorld._createUnitEntity(0, 'acolyte', 270, 510);
+  lotusWorld.useUnitAbility(0, [acolyte.id], 'chi_blink', { x: 350, y: 510 });
+  assert.ok(angleDiff(acolyte.facing, 0) < 0.05, `Acolyte should face blink destination (got ${acolyte.facing})`);
+
+  const avatar = lotusWorld._createUnitEntity(0, 'avatar', 270, 520);
+  lotusWorld.useUnitAbility(0, [avatar.id], 'astral_storm', { x: 200, y: 520 });
+  assert.ok(angleDiff(avatar.facing, Math.PI) < 0.05, `Avatar should face Astral Storm target (got ${avatar.facing})`);
+
+  const sanctumSpot = findValidBuildTile(lotusWorld, 0, 'sanctum');
+  assert.equal(lotusWorld.buildStructureOnTile(0, 'sanctum', sanctumSpot.tileX, sanctumSpot.tileY).ok, true);
+  completeAllBuildings(lotusWorld);
+  const obeliskSpot = findValidBuildTile(lotusWorld, 0, 'obelisk');
+  const obeliskRes = lotusWorld.buildStructureOnTile(0, 'obelisk', obeliskSpot.tileX, obeliskSpot.tileY);
+  assert.equal(obeliskRes.ok, true, obeliskRes.reason);
+  completeAllBuildings(lotusWorld);
+  const obelisk = obeliskRes.building;
+  const bait = lotusWorld._createUnitEntity(1, 'marine', obelisk.x + 65, obelisk.y);
+  bait.order = ORDER_TYPES.HOLD;
+  bait.hp = 500;
+  bait.maxHp = 500;
+  lotusWorld.fog.update(lotusWorld);
+  lotusWorld.update(0.05);
+  assert.ok(angleDiff(obelisk.facing, 0) < 0.05, `Obelisk should aim right at target (got ${obelisk.facing})`);
+});
+
+test('Facing interpolation & Lotus sprite rotation: NetClient wraps ±PI and ArenaRenderer rotates Lotus PNGs from down (+PI/2)', () => {
+  // NetClient shortest-arc interpolation for units and buildings
+  const net = new NetClient();
+  net._pushSnapshot({
+    entities: [
+      { id: 'u_1', kind: 'unit', x: 100, y: 100, facing: Math.PI - 0.1 },
+      { id: 'b_1', kind: 'building', x: 200, y: 200, facing: -Math.PI + 0.1 },
+    ],
+  });
+  net._pushSnapshot({
+    entities: [
+      { id: 'u_1', kind: 'unit', x: 100, y: 100, facing: -Math.PI + 0.1 },
+      { id: 'b_1', kind: 'building', x: 200, y: 200, facing: Math.PI - 0.1 },
+    ],
+  });
+  net._prevRecvMs = 0;
+  net._currRecvMs = 50;
+  const view = net.getInterpolatedView();
+  // At any alpha in [0, 1], shortest-arc interpolation stays near +/-PI, never crossing 0!
+  const uInterp = view.entities.find((e) => e.id === 'u_1');
+  const bInterp = view.entities.find((e) => e.id === 'b_1');
+  assert.ok(Math.abs(uInterp.facing) > 2.5, `Expected unit facing wrap near +/-PI (got ${uInterp.facing})`);
+  assert.ok(Math.abs(bInterp.facing) > 2.5, `Expected building facing wrap near +/-PI (got ${bInterp.facing})`);
+
+  // ArenaRenderer rotates Lotus PNG sprite by (angle - Math.PI / 2)
+  const rotations = [];
+  const fakeCtx = {
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    rotate(a) { rotations.push(a); },
+    beginPath() {},
+    arc() {},
+    stroke() {},
+    drawImage() {},
+    imageSmoothingEnabled: true,
+  };
+  const renderer = new ArenaRenderer({ getContext: () => fakeCtx });
+  renderer._lotusSprites.set('acolyte', {
+    img: { complete: true, naturalWidth: 101 },
+    meta: { src: '', w: 101, h: 88, anchorX: 50.5, anchorY: 40.5, scale: 0.26, bob: false },
+  });
+  assert.equal(renderer._drawLotusUnitSprite(fakeCtx, { id: 'u_1', typeId: 'acolyte', radius: 10 }, true, 0, 1), true);
+  assert.ok(angleDiff(rotations[0], -Math.PI / 2) < 1e-6, 'Facing right (0) should rotate down-facing PNG by -PI/2');
+  rotations.length = 0;
+  renderer._drawLotusUnitSprite(fakeCtx, { id: 'u_1', typeId: 'acolyte', radius: 10 }, true, -Math.PI / 2, 1);
+  assert.ok(angleDiff(rotations[0], -Math.PI) < 1e-6, 'Facing up (-PI/2) should rotate down-facing PNG by PI');
+});
+
+test('Animated character bundles: parses Monk Lotus squad bundle (all 8 rigs), evaluates keyframes/tints/shapeColors, resolves worker cargo variants, and renders via single atlas drawImage', () => {
+  // 1. Load real Monk Lotus squad bundle and extract all 8 Lotus Covenant characters
+  const squadJson = JSON.parse(
+    readFileSync(new URL('../assets/characters/lotus/monk_lotus_squad_bundle.json', import.meta.url), 'utf8')
+  );
+  assert.equal(squadJson.bundleType, 'squad');
+  assert.equal(squadJson.characters.length, 8);
+
+  const channelerRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.channeler);
+  const acolyteRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.acolyte);
+  const initEmptyRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.initiate);
+  const initCrystalRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.initiate_crystal);
+  const initGasRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.initiate_gas);
+  const sageRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.sage);
+  const skymonkRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.skymonk);
+  const avatarRaw = extractCharacterFromBundle(squadJson, CHARACTER_BUNDLES.avatar);
+
+  const sage = parseCharacterBundle(sageRaw, { frameSize: 96 });
+  const skymonk = parseCharacterBundle(skymonkRaw, { frameSize: 96 });
+  const avatar = parseCharacterBundle(avatarRaw, { frameSize: 96 });
+  assert.equal(sageRaw.meta.id, 'ai-mxwh8juv');
+  assert.equal(skymonkRaw.meta.id, 'ai-mxwitdu7');
+  assert.equal(avatarRaw.meta.id, 'ai-mxwkck6d');
+  assert.equal(sage.parts.length, 6);
+  assert.equal(skymonk.parts.length, 7);
+  assert.equal(avatar.parts.length, 6);
+
+  const channeler = parseCharacterBundle(channelerRaw, { frameSize: 96 });
+  assert.equal(channeler.parts.length, 7);
+  assert.equal(channeler.animationList.length, 4);
+  assert.ok(Math.abs(channeler.rotationOffset - Math.PI / 2) < 1e-6);
+  assert.ok(Math.abs(channeler.anchorRatioX - 0.5) < 1e-6);
+  assert.ok(Math.abs(channeler.anchorRatioY - 0.5) < 1e-6);
+
+  // Verify transform-origin = pivot + offset (left-arm: pivot 8.5,11.5 + offset -0.5,2 -> 8.0,13.5)
+  const leftArm = channeler.parts.find((p) => p.id === 'left-arm-ipat0d');
+  assert.ok(leftArm);
+  assert.ok(Math.abs(leftArm.originX - 8.0) < 1e-6);
+  assert.ok(Math.abs(leftArm.originY - 13.5) < 1e-6);
+  assert.ok(leftArm.svg.includes('width="96"'), 'Part SVG should resize root width to baked frameSize');
+
+  // Verify part.id overrides slot:<rigSlot> in hit keyframe 40 (body scale 1.2 + #ef4444)
+  const bodyPart = channeler.parts.find((p) => p.id === 'body-arx657');
+  assert.ok(bodyPart.tintColors.has('#ef4444'));
+  const hitBodyMid = sampleKeyframeChannel(channeler.animations.hit.keyframes, bodyPart.targetKeys, 40, 'ease-out');
+  assert.ok(Math.abs(hitBodyMid.scale - 1.2) < 1e-6);
+  assert.equal(hitBodyMid.tintColor, '#ef4444');
+  assert.ok(Math.abs(hitBodyMid.tintAlpha - 1) < 1e-6);
+
+  const hitBodyRamp = sampleKeyframeChannel(channeler.animations.hit.keyframes, bodyPart.targetKeys, 20, 'ease-out');
+  assert.equal(hitBodyRamp.tintColor, '#ef4444');
+  assert.ok(hitBodyRamp.tintAlpha > 0.5 && hitBodyRamp.tintAlpha < 1, 'ease-out midpoint should exceed 0.5');
+
+  // Verify Monk Acolyte extracts shapeColors hit flash #f4735d on keyframe 40
+  const acolyte = parseCharacterBundle(acolyteRaw, { frameSize: 96 });
+  assert.equal(acolyte.parts.length, 6);
+  const acoBody = acolyte.parts.find((p) => p.id === 'body-pmhpdp');
+  assert.ok(acoBody.tintColors.has('#f4735d'), 'Acolyte body should extract hit tint #f4735d from shapeColors');
+  const acoHit = sampleKeyframeChannel(acolyte.animations.hit.keyframes, acoBody.targetKeys, 40, 'ease-out');
+  assert.equal(acoHit.tintColor, '#f4735d');
+  assert.ok(Math.abs(acoHit.tintAlpha - 1) < 1e-6);
+
+  // Verify all 3 Worker Monk variants (empty, full crystals, full gas) with 5 parts & preserved IDs
+  assert.equal(initEmptyRaw.meta.id, 'unit-mxw4ei09-iuf');
+  assert.equal(initCrystalRaw.meta.id, 'ai-mxutd6jp');
+  assert.equal(initGasRaw.meta.id, 'unit-mxw671e6-oe0');
+  const initiate = parseCharacterBundle(initEmptyRaw, { frameSize: 96 });
+  const initCrystal = parseCharacterBundle(initCrystalRaw, { frameSize: 96 });
+  const initGas = parseCharacterBundle(initGasRaw, { frameSize: 96 });
+  assert.equal(initiate.parts.length, 5);
+  assert.equal(initCrystal.parts.length, 5);
+  assert.equal(initGas.parts.length, 5);
+  assert.ok(initiate.parts.some((p) => p.id === 'body-1h6x0o'));
+  assert.ok(initCrystal.parts.some((p) => p.id === 'body-w03qh9'));
+  assert.ok(initGas.parts.some((p) => p.id === 'body-68f9xd'));
+  assert.ok(Math.abs(initiate.animations.walk.duration - 0.55) < 1e-6);
+
+  // Verify worker cargo variant resolution
+  assert.equal(resolveUnitBundleKey({ typeId: 'initiate', cargoAmount: 0, cargoKind: null }), 'initiate');
+  assert.equal(resolveUnitBundleKey({ typeId: 'initiate', cargoAmount: 8, cargoKind: 'mineral' }), 'initiate_crystal');
+  assert.equal(resolveUnitBundleKey({ typeId: 'initiate', cargoAmount: 8, cargoKind: 'gas' }), 'initiate_gas');
+  assert.equal(resolveUnitBundleKey({ typeId: 'acolyte' }), 'acolyte');
+  assert.equal(resolveUnitBundleKey({ typeId: 'channeler' }), 'channeler');
+
+  assert.equal(facingRotationOffset('north (-Y)'), Math.PI / 2);
+  assert.equal(facingRotationOffset('south (+Y)'), -Math.PI / 2);
+  assert.ok(evalEasing('ease-in-out', 0.5) > 0.49 && evalEasing('ease-in-out', 0.5) < 0.51);
+
+  // Verify SVG fill recoloring preserves fill="none" strokes and rejects invalid colors
+  const acoHead = acolyte.parts.find((p) => p.id === 'head-cezrk9');
+  const recolored = recolorSvgFill(acoHead.svg, '#ef4444');
+  assert.ok(recolored.includes('fill="#ef4444"'));
+  assert.equal(recolorSvgFill(acoHead.svg, 'javascript:alert(1)'), acoHead.svg);
+
+  // 2. Animation state tracker transitions (idle -> walk -> attack -> hit -> mining -> prune)
+  const tracker = new CharacterAnimStateTracker();
+  const anims = channeler.animations;
+  tracker.beginFrame();
+  let s = tracker.sample({ id: 'u_1', typeId: 'channeler', x: 100, y: 100, vx: 0, vy: 0, hp: 50, shield: 30, lastAttackAt: -999, lastDamagedAt: -999 }, anims, 1.0, 0.016);
+  assert.equal(s.anim.id, 'idle');
+
+  s = tracker.sample({ id: 'u_1', typeId: 'channeler', x: 105, y: 100, vx: 60, vy: 0, hp: 50, shield: 30, lastAttackAt: -999, lastDamagedAt: -999 }, anims, 1.05, 0.05);
+  assert.equal(s.anim.id, 'walk');
+
+  s = tracker.sample({ id: 'u_1', typeId: 'channeler', x: 105, y: 100, vx: 0, vy: 0, hp: 50, shield: 30, lastAttackAt: 5.0, lastDamagedAt: -999 }, anims, 1.1, 0.05);
+  assert.equal(s.anim.id, 'attack');
+
+  // Hit while mid-attack does NOT cut off the attack animation
+  s = tracker.sample({ id: 'u_1', typeId: 'channeler', x: 105, y: 100, vx: 0, vy: 0, hp: 40, shield: 30, lastAttackAt: 5.0, lastDamagedAt: 5.05 }, anims, 1.2, 0.05);
+  assert.equal(s.anim.id, 'attack');
+
+  // After attack finishes, a new damage event plays hit
+  s = tracker.sample({ id: 'u_1', typeId: 'channeler', x: 105, y: 100, vx: 0, vy: 0, hp: 30, shield: 30, lastAttackAt: 5.0, lastDamagedAt: 5.6 }, anims, 1.7, 0.05);
+  assert.equal(s.anim.id, 'hit');
+
+  // Worker mining loops attack animation
+  const wSample = tracker.sample({ id: 'u_2', typeId: 'initiate', x: 50, y: 50, vx: 0, vy: 0, hp: 45, shield: 20, harvestState: 'mining', lastAttackAt: -999, lastDamagedAt: -999 }, initiate.animations, 2.0, 0.05);
+  assert.equal(wSample.anim.id, 'attack');
+  tracker.endFrame();
+
+  // Prune dead units on next frame
+  tracker.beginFrame();
+  tracker.endFrame();
+  assert.equal(tracker._states.size, 0);
+
+  // 3. Simulation serializes lastAttackAt, lastDamagedAt, and worker harvestState
+  const world = new GameWorld({ team0Faction: 'lotus', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const ch = world._createUnitEntity(0, 'channeler', 270, 500);
+  const foe = world._createUnitEntity(1, 'marine', 270, 440);
+  foe.order = ORDER_TYPES.HOLD;
+  foe.hp = 500;
+  foe.maxHp = 500;
+  world.fog.update(world);
+  world.update(0.05);
+  assert.ok(ch.lastAttackAt >= 0, 'Channeler attack should record lastAttackAt');
+  assert.ok(foe.lastDamagedAt >= 0, 'Target hit should record lastDamagedAt');
+  const snap = world.serializeForTeam(0);
+  const sCh = snap.entities.find((e) => e.id === ch.id);
+  const sFoe = snap.entities.find((e) => e.id === foe.id);
+  const sInit = snap.entities.find((e) => e.typeId === 'initiate');
+  assert.ok(sCh && sCh.lastAttackAt === ch.lastAttackAt);
+  assert.ok(sFoe && sFoe.lastDamagedAt === foe.lastDamagedAt);
+  assert.ok(sInit && typeof sInit.harvestState === 'string');
+
+  // 4. ArenaRenderer draws registered animated bundle with +PI/2 rotation, shadow pass, and worker cargo
+  const rotations = [];
+  const drawCalls = [];
+  let shadowEllipses = 0;
+  const fakeCtx = {
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    rotate(a) { rotations.push(a); },
+    beginPath() {},
+    arc() {},
+    ellipse() { shadowEllipses += 1; },
+    fill() {},
+    stroke() {},
+    drawImage(...args) { drawCalls.push(args); },
+    imageSmoothingEnabled: true,
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+  };
+  const renderer = new ArenaRenderer({ getContext: () => fakeCtx });
+  renderer._charBundles.registerBakedAtlas(
+    'channeler',
+    {
+      canvas: { width: 1536, height: 384 },
+      frameSize: 96,
+      framesPerAnim: 16,
+      animations: channeler.animations,
+      viewBox: channeler.viewBox,
+      center: channeler.center,
+      anchorRatioX: channeler.anchorRatioX,
+      anchorRatioY: channeler.anchorRatioY,
+      rotationOffset: channeler.rotationOffset,
+    },
+    CHARACTER_BUNDLES.channeler
+  );
+
+  // Ground shadow IS drawn for animated bundles even if static PNG entry exists
+  renderer._lotusSprites.set('channeler', {
+    img: { complete: true, naturalWidth: 111 },
+    meta: { src: '', w: 111, h: 113, anchorX: 55.5, anchorY: 53.5, scale: 0.26, bob: false },
+  });
+  renderer._drawUnitShadow(fakeCtx, { id: 'u_ch', typeId: 'channeler', x: 100, y: 100, radius: 10 }, 0, false);
+  assert.equal(shadowEllipses, 1, 'Animated bundle should draw unified ground shadow');
+
+  // Facing up (-PI/2) rotates north-facing bundle by 0; facing right (0) rotates by +PI/2
+  assert.equal(
+    renderer._drawAnimatedCharacter(fakeCtx, { id: 'u_ch', typeId: 'channeler', x: 100, y: 100, radius: 10 }, true, -Math.PI / 2, 1),
+    true
+  );
+  assert.ok(angleDiff(rotations[0], 0) < 1e-6, 'Facing up (-PI/2) should rotate north-facing bundle by 0');
+  assert.equal(drawCalls.length, 1, 'Animated unit should render in a single drawImage call');
+  rotations.length = 0;
+  renderer._drawAnimatedCharacter(fakeCtx, { id: 'u_ch', typeId: 'channeler', x: 100, y: 100, radius: 10 }, true, 0, 1.05);
+  assert.ok(angleDiff(rotations[0], Math.PI / 2) < 1e-6, 'Facing right (0) should rotate north-facing bundle by +PI/2');
+});
+
+test('CharacterBundleRenderer normalizePartState parses shapeColors overrides when color is empty', () => {
+  const syntheticBundle = {
+    schemaVersion: '1.0',
+    bundleType: 'character',
+    meta: {
+      id: 'synthetic-shapecolors',
+      name: 'Synthetic ShapeColors',
+      coordinateSpace: { viewBox: '-6 -6 36 36', coreBodySize: 24, paddedCanvasSize: 36, center: { x: 12, y: 12 }, facing: 'north (-Y)' },
+    },
+    visuals: { palette: { teamAccent: '#38bdf8', ink: '#334155' }, strokeWidth: 0.65 },
+    parts: [
+      {
+        drawOrder: 0,
+        id: 'body-synth',
+        rigSlot: 'body',
+        visible: true,
+        pivot: { x: 12, y: 12 },
+        transform: { offsetX: 0, offsetY: 0, rotation: 0, scale: 1 },
+        svgMarkup: '<circle cx="12" cy="12" r="5" fill="#38bdf8" stroke="#334155" stroke-width="0.65"/>',
+      },
+      {
+        drawOrder: 1,
+        id: 'head-synth',
+        rigSlot: 'head',
+        visible: true,
+        pivot: { x: 12, y: 10 },
+        transform: { offsetX: 0, offsetY: 0, rotation: 0, scale: 1 },
+        svgMarkup: '<circle cx="12" cy="10" r="3" fill="#f8fafc" stroke="#334155" stroke-width="0.60"/>',
+      },
+    ],
+    animations: [
+      {
+        id: 'hit',
+        duration: 0.45,
+        easing: 'ease-out',
+        keyframes: [
+          { time: 0, partStates: {} },
+          {
+            time: 40,
+            partStates: {
+              'body-synth': { dx: 0, dy: 0, rotate: 0, scale: 1.08, opacity: 1, color: '', shapeColors: { shape0: ' #f4735d ' } },
+              'slot:head': { dx: 0, dy: 0.4, rotate: 10, scale: 1, opacity: 1, shapeColors: { bad: 'not-a-hex', good: '#ef4444' } },
+            },
+          },
+          { time: 100, partStates: {} },
+        ],
+      },
+    ],
+  };
+
+  const parsed = parseCharacterBundle(syntheticBundle, { frameSize: 80 });
+  assert.equal(parsed.coreBodySize, 24);
+  const body = parsed.parts.find((p) => p.id === 'body-synth');
+  const head = parsed.parts.find((p) => p.id === 'head-synth');
+  assert.ok(body.tintColors.has('#f4735d'), 'shapeColors hex should populate tintColors');
+  assert.ok(head.tintColors.has('#ef4444'), 'slot:head fallback should extract valid hex from shapeColors');
+
+  const bodySample = sampleKeyframeChannel(parsed.animations.hit.keyframes, body.targetKeys, 40, 'ease-out');
+  assert.equal(bodySample.tintColor, '#f4735d');
+  assert.ok(Math.abs(bodySample.tintAlpha - 1) < 1e-6);
+
+  const headSample = sampleKeyframeChannel(parsed.animations.hit.keyframes, head.targetKeys, 40, 'ease-out');
+  assert.equal(headSample.tintColor, '#ef4444');
+  assert.ok(Math.abs(headSample.rotate - 10) < 1e-6);
+});
+
+function validateBalancedSvg(svgStr, label, { requireRootSvg = false } = {}) {
+  assert.equal(typeof svgStr, 'string', `${label} must be a string`);
+  assert.ok(svgStr.trim().length > 0, `${label} must be non-empty`);
+  if (requireRootSvg) {
+    assert.ok(svgStr.includes('<svg') && svgStr.includes('</svg>'), `${label} must include <svg>...</svg>`);
+  }
+  assert.equal(/<image\b/i.test(svgStr), false, `${label} must not embed <image> elements`);
+  assert.equal(/stop-color/i.test(svgStr), false, `${label} must not use <stop stop-color> gradients`);
+  assert.equal(/style=["'][^"']*\b(?:fill|stroke)\s*:/i.test(svgStr), false, `${label} must not use inline style="fill/stroke:..."`);
+
+  const stack = [];
+  const tagRe = /<\/?([a-zA-Z0-9:-]+)(?:\s[^>]*)?\/?>/g;
+  let m;
+  let count = 0;
+  while ((m = tagRe.exec(svgStr)) !== null) {
+    count += 1;
+    const full = m[0];
+    const tag = m[1];
+    if (full.startsWith('</')) {
+      assert.ok(stack.length > 0 && stack[stack.length - 1] === tag, `${label} has mismatched closing tag </${tag}>`);
+      stack.pop();
+    } else if (!full.endsWith('/>')) {
+      stack.push(tag);
+    }
+  }
+  assert.ok(count > 0, `${label} must contain SVG tags`);
+  assert.equal(stack.length, 0, `${label} has unclosed tags: ${stack.join(', ')}`);
+}
+
+test('All 8 JSON bundles: dual mirrors, schema, SVG/XML/CSP compliance, roster/map coverage, style, hit safety, and renderer helpers', () => {
+  const BUNDLE_MIRRORS = [
+    ['../assets/characters/lotus/monk_lotus_squad_bundle.json', '../exported-assets/new/monk_lotus_squad_bundle.json'],
+    ['../assets/characters/lotus/lotus_apex_squad_bundle.json', '../exported-assets/new/lotus_apex_squad_bundle.json'],
+    ['../assets/characters/vanguard/vanguard_squad_bundle.json', '../exported-assets/new/vanguard_squad_bundle.json'],
+    ['../assets/characters/swarm/swarm_squad_bundle.json', '../exported-assets/new/swarm_squad_bundle.json'],
+    ['../assets/buildings/vanguard/vanguard_buildings_bundle.json', '../exported-assets/new/vanguard_buildings_bundle.json'],
+    ['../assets/buildings/swarm/swarm_buildings_bundle.json', '../exported-assets/new/swarm_buildings_bundle.json'],
+    ['../assets/buildings/lotus/lotus_buildings_bundle.json', '../exported-assets/new/lotus_buildings_bundle.json'],
+    ['../assets/maps/arenas_bundle.json', '../exported-assets/new/arenas_bundle.json'],
+  ];
+
+  // 1. Standalone reference bundles remain untouched & valid
+  for (const [rel, expectedId] of [
+    ['../exported-assets/new/monk_channeler_character_bundle.json', 'ai-mxw9p8on'],
+    ['../exported-assets/new/worker_monk_character_bundle.json', 'ai-mxutd6jp'],
+  ]) {
+    const refJson = JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+    assert.equal(refJson.schemaVersion, '1.0', `${rel} schemaVersion`);
+    assert.equal(refJson.bundleType, 'character', `${rel} bundleType`);
+    assert.equal(refJson.meta?.id, expectedId, `${rel} meta.id`);
+    assert.ok(Array.isArray(refJson.parts) && refJson.parts.length >= 5, `${rel} parts`);
+  }
+
+  // 2. Byte-for-byte mirror + schema + SVG + style + animation verification across all 8 bundles
+  const parsedByType = new Map();
+  let buildingCount = 0;
+  let mapCount = 0;
+
+  // Lookup helper for direct Flow exports (e.g. monk_lotus_squad_bundle.json) that omit meta.typeId
+  const flowIdToTypeId = new Map();
+  for (const [k, meta] of Object.entries(CHARACTER_BUNDLES)) {
+    if (meta.characterId) flowIdToTypeId.set(meta.characterId, k);
+  }
+
+  for (const [liveRel, exportRel] of BUNDLE_MIRRORS) {
+    const liveBuf = readFileSync(new URL(liveRel, import.meta.url));
+    const exportBuf = readFileSync(new URL(exportRel, import.meta.url));
+    assert.equal(Buffer.compare(liveBuf, exportBuf), 0, `Byte-for-byte mismatch between ${liveRel} and ${exportRel}`);
+
+    const bundle = JSON.parse(liveBuf.toString('utf8'));
+    assert.equal(bundle.schemaVersion, '1.0', `${liveRel} schemaVersion`);
+    assert.equal(bundle.bundleType, 'squad', `${liveRel} bundleType`);
+    assert.ok(Array.isArray(bundle.characters), `${liveRel} characters array`);
+    assert.equal(bundle.unitCount, bundle.characters.length, `${liveRel} unitCount === characters.length`);
+
+    const isDirectFlowExport = liveRel.endsWith('monk_lotus_squad_bundle.json');
+
+    for (const entry of bundle.characters) {
+      const typeId = entry?.meta?.typeId || flowIdToTypeId.get(entry?.meta?.id);
+      assert.ok(typeof typeId === 'string' && typeId.length > 0, `${liveRel} entry missing resolvable typeId`);
+      assert.ok(entry.meta?.id && entry.meta?.name && entry.meta?.coordinateSpace, `${typeId} missing meta fields`);
+      assert.ok(Array.isArray(entry.parts) && entry.parts.length > 0, `${typeId} must have non-empty parts`);
+      validateBalancedSvg(entry.assets?.staticSvg, `${typeId}.assets.staticSvg`, { requireRootSvg: true });
+
+      const cat = entry.meta.category;
+      const isBuilding = cat === 'building';
+      const isMap = cat === 'map';
+      const isChar = !isBuilding && !isMap;
+
+      if (isBuilding) buildingCount += 1;
+      else if (isMap) mapCount += 1;
+
+      if (!isDirectFlowExport) {
+        assert.equal(entry.visuals?.palette?.teamAccent, '#38bdf8', `${typeId} teamAccent must be #38bdf8`);
+        assert.ok(
+          !/^(#000000|#000|#111111|#111|black)$/i.test(String(entry.visuals?.palette?.ink || '')),
+          `${typeId} palette.ink must not be #000000/#111111/black`
+        );
+        assert.equal(/\bstroke=["'](?:#000000|#000|#111111|#111|black)["']/i.test(entry.assets.staticSvg), false, `${typeId} staticSvg has forbidden black stroke`);
+
+        if (isChar) {
+          assert.ok(
+            entry.visuals.strokeWidth >= 0.45 && entry.visuals.strokeWidth <= 0.85,
+            `${typeId} visuals.strokeWidth (${entry.visuals.strokeWidth}) must be in [0.45, 0.85]`
+          );
+        }
+      }
+
+      for (const part of entry.parts) {
+        validateBalancedSvg(part.svgMarkup, `${typeId}.parts[${part.id}].svgMarkup`);
+        validateBalancedSvg(part.standaloneSvg, `${typeId}.parts[${part.id}].standaloneSvg`, { requireRootSvg: true });
+
+        if (!isDirectFlowExport) {
+          assert.equal(
+            /\bstroke=["'](?:#000000|#000|#111111|#111|black)["']/i.test(part.svgMarkup),
+            false,
+            `${typeId}.parts[${part.id}] uses forbidden black/#000000/#111111 stroke`
+          );
+
+          if (isChar) {
+            const tags = [...part.svgMarkup.matchAll(/<([a-zA-Z0-9:-]+)\b[^>]*>/g)];
+            let primaryChecked = false;
+            for (const tag of tags) {
+              const swM = tag[0].match(/\bstroke-width=["']([^"']+)["']/i);
+              if (!swM) continue;
+              const sw = Number(swM[1]);
+              const fillM = tag[0].match(/\bfill=["']([^"']+)["']/i);
+              const isTrim = fillM && fillM[1].toLowerCase() === 'none';
+              if (isTrim) {
+                assert.ok(sw <= 1.45, `${typeId}.parts[${part.id}] fill="none" trim stroke-width ${sw} > 1.45`);
+              } else if (!primaryChecked) {
+                primaryChecked = true;
+                assert.ok(sw >= 0.45 && sw <= 0.85, `${typeId}.parts[${part.id}] primary stroke-width ${sw} not in [0.45, 0.85]`);
+              }
+            }
+          }
+        }
+      }
+
+      // Required animations & animatedSvg validation
+      assert.ok(Array.isArray(entry.animations), `${typeId} animations array`);
+      const animById = new Map(entry.animations.map((a) => [a.id, a]));
+      const reqAnims = isChar ? ['idle', 'walk', 'attack', 'hit'] : ['idle'];
+      for (const animId of reqAnims) {
+        const anim = animById.get(animId);
+        assert.ok(anim, `${typeId} missing required animation "${animId}"`);
+        assert.ok(Array.isArray(anim.keyframes) && anim.keyframes.length >= 2, `${typeId}.${animId} must have >= 2 keyframes`);
+        validateBalancedSvg(anim.animatedSvg, `${typeId}.${animId}.animatedSvg`, { requireRootSvg: true });
+      }
+
+      // Hit animation safety rules on non-Flow-export characters
+      if (isChar && !isDirectFlowExport) {
+        const hitAnim = animById.get('hit');
+        for (const kf of hitAnim.keyframes) {
+          assert.ok(kf.time >= 0 && kf.time <= 100, `${typeId}.hit keyframe time out of [0,100]`);
+          for (const [targetKey, st] of Object.entries(kf.partStates || {})) {
+            assert.ok(
+              Math.abs(Number(st?.rotate) || 0) < 90,
+              `${typeId}.hit ${targetKey} has forbidden spin rotate=${st?.rotate}`
+            );
+            const isFoot = /foot|\blf$|\brf$/i.test(targetKey);
+            if (isFoot) {
+              assert.ok((Number(st?.dy) || 0) > -3, `${typeId}.hit foot ${targetKey} has forbidden jump dy=${st?.dy}`);
+            }
+          }
+        }
+      }
+
+      // Rotating turret contract
+      if (typeId === 'turret' || typeId === 'spore' || typeId === 'obelisk') {
+        const turretParts = entry.parts.filter((p) => p.rigSlot === 'turret');
+        assert.ok(turretParts.length >= 1, `${typeId} must have a rigSlot === "turret" part`);
+        const idleKfList = animById.get('idle')?.keyframes || [];
+        for (const kf of idleKfList) {
+          const states = kf.partStates || {};
+          assert.equal(Boolean(states['slot:turret']), false, `${typeId}.idle must not animate slot:turret`);
+          for (const tp of turretParts) {
+            assert.equal(Boolean(states[tp.id]), false, `${typeId}.idle must not animate turret part ${tp.id}`);
+          }
+        }
+      }
+
+      if (!parsedByType.has(typeId) || isDirectFlowExport) {
+        parsedByType.set(typeId, entry);
+      }
+    }
+  }
+
+  assert.equal(buildingCount, 26, 'Expected 26 building bundle entries');
+  assert.equal(mapCount, 3, 'Expected 3 map bundle entries');
+
+  // 3. Full roster & map coverage against src/data/factions.js & src/data/maps.js + registry wiring
+  const expectedUnitKeys = [];
+  for (const faction of Object.values(FACTIONS)) {
+    for (const unitId of Object.keys(faction.units)) {
+      expectedUnitKeys.push(unitId);
+    }
+  }
+  expectedUnitKeys.push('mule', 'scv_crystal', 'scv_gas', 'mule_crystal', 'mule_gas', 'drone_crystal', 'drone_gas', 'initiate_crystal', 'initiate_gas', 'tank_sieged', 'roach_burrowed');
+  assert.equal(expectedUnitKeys.length, 29);
+
+  for (const uKey of expectedUnitKeys) {
+    assert.ok(CHARACTER_BUNDLES[uKey], `CHARACTER_BUNDLES missing "${uKey}"`);
+    assert.ok(parsedByType.has(uKey), `Squad bundles missing unit "${uKey}"`);
+    const meta = CHARACTER_BUNDLES[uKey];
+    const raw = JSON.parse(readFileSync(new URL(`..${meta.src}`, import.meta.url), 'utf8'));
+    const extracted = extractCharacterFromBundle(raw, meta);
+    const parsed = parseCharacterBundle(extracted, { frameSize: meta.frameSize });
+    assert.equal(parsed.coreBodySize, 24, `${uKey} parsed coreBodySize should be 24`);
+    if (meta.src !== '/assets/characters/lotus/monk_lotus_squad_bundle.json') {
+      assert.ok(
+        parsed.parts.some((p) => replaceSvgColor(p.svg, '#38bdf8', '#fb7185') !== p.svg),
+        `${uKey} replaceSvgColor(#38bdf8 -> #fb7185) must produce changed Enemy SVG`
+      );
+    }
+  }
+
+  const expectedBuildingKeys = [];
+  for (const faction of Object.values(FACTIONS)) {
+    for (const bId of Object.keys(faction.buildings)) {
+      expectedBuildingKeys.push(bId);
+    }
+  }
+  expectedBuildingKeys.push('depot_lowered');
+  assert.equal(expectedBuildingKeys.length, 26);
+
+  for (const bKey of expectedBuildingKeys) {
+    assert.ok(BUILDING_BUNDLES[bKey], `BUILDING_BUNDLES missing "${bKey}"`);
+    assert.ok(parsedByType.has(bKey), `Building bundles missing "${bKey}"`);
+    const meta = BUILDING_BUNDLES[bKey];
+    const raw = JSON.parse(readFileSync(new URL(`..${meta.src}`, import.meta.url), 'utf8'));
+    const extracted = extractCharacterFromBundle(raw, meta);
+    const parsed = parseCharacterBundle(extracted, { frameSize: meta.frameSize });
+    const expectedCore = extracted.meta.tileW === 3 ? 60 : 40;
+    assert.equal(parsed.coreBodySize, expectedCore, `${bKey} parsed coreBodySize should be ${expectedCore}`);
+    assert.ok(
+      parsed.parts.some((p) => replaceSvgColor(p.svg, '#38bdf8', '#fb7185') !== p.svg),
+      `${bKey} replaceSvgColor(#38bdf8 -> #fb7185) must produce changed Enemy SVG`
+    );
+  }
+
+  for (const mapId of Object.keys(MAPS)) {
+    assert.ok(MAP_BUNDLES[mapId], `MAP_BUNDLES missing "${mapId}"`);
+    assert.ok(parsedByType.has(mapId), `arenas_bundle.json missing map "${mapId}"`);
+    const meta = MAP_BUNDLES[mapId];
+    const raw = JSON.parse(readFileSync(new URL(`..${meta.src}`, import.meta.url), 'utf8'));
+    const extracted = extractCharacterFromBundle(raw, meta);
+    assert.equal(extracted.meta.coordinateSpace.viewBox, '0 0 540 960');
+  }
+
+  // 4. CharacterBundleRenderer helpers: resolveUnitBundleKey, resolveBuildingBundleKey, medic heal loop, parseCharacterBundle fallback
+  assert.equal(resolveUnitBundleKey(null), null);
+  assert.equal(resolveUnitBundleKey({ typeId: 'scv', cargoAmount: 0 }), 'scv');
+  assert.equal(resolveUnitBundleKey({ typeId: 'scv', cargoAmount: 8, cargoKind: 'mineral' }), 'scv_crystal');
+  assert.equal(resolveUnitBundleKey({ typeId: 'scv', carryAmount: 6, cargoKind: 'gas' }), 'scv_gas');
+  assert.equal(resolveUnitBundleKey({ typeId: 'drone', carryingAmount: 5 }), 'drone_crystal');
+  assert.equal(resolveUnitBundleKey({ typeId: 'drone', carryingResource: true, cargoKind: 'gas' }), 'drone_gas');
+  assert.equal(resolveUnitBundleKey({ typeId: 'mule', cargoAmount: 0 }), 'mule');
+  assert.equal(resolveUnitBundleKey({ typeId: 'scv', isMule: true, cargoAmount: 10, cargoKind: 'mineral' }), 'mule_crystal');
+  assert.equal(resolveUnitBundleKey({ typeId: 'scv', isMule: true, cargoAmount: 10, cargoKind: 'gas' }), 'mule_gas');
+  assert.equal(resolveUnitBundleKey({ typeId: 'tank', isSieged: false }), 'tank');
+  assert.equal(resolveUnitBundleKey({ typeId: 'tank', isSieged: true }), 'tank_sieged');
+  assert.equal(resolveUnitBundleKey({ typeId: 'roach', isBurrowed: false }), 'roach');
+  assert.equal(resolveUnitBundleKey({ typeId: 'roach', isBurrowed: true }), 'roach_burrowed');
+
+  assert.equal(resolveBuildingBundleKey(null), null);
+  assert.equal(resolveBuildingBundleKey({ typeId: 'depot', isLowered: false }), 'depot');
+  assert.equal(resolveBuildingBundleKey({ typeId: 'depot', isLowered: true }), 'depot_lowered');
+  assert.equal(resolveBuildingBundleKey({ typeId: 'turret' }), 'turret');
+
+  // Fallback coreBodySize to viewBox.w when omitted
+  const fallbackParsed = parseCharacterBundle({
+    meta: { id: 'fb', coordinateSpace: { viewBox: '-6 -6 52 52' } },
+    parts: [],
+    animations: [],
+  });
+  assert.equal(fallbackParsed.coreBodySize, 52);
+
+  // Medic heal loops `attack` animation cleanly
+  const medicRaw = extractCharacterFromBundle(
+    JSON.parse(readFileSync(new URL('../assets/characters/vanguard/vanguard_squad_bundle.json', import.meta.url), 'utf8')),
+    CHARACTER_BUNDLES.medic
+  );
+  const medicParsed = parseCharacterBundle(medicRaw, { frameSize: 80 });
+  const medicTracker = new CharacterAnimStateTracker();
+  medicTracker.beginFrame();
+  const healSample1 = medicTracker.sample(
+    { id: 'u_med', typeId: 'medic', x: 100, y: 100, vx: 0, vy: 0, hp: 60, healTargetId: 'u_mar', lastAttackAt: -999, lastDamagedAt: -999 },
+    medicParsed.animations,
+    1.0,
+    0.05
+  );
+  assert.equal(healSample1.anim.id, 'attack');
+  const healSample2 = medicTracker.sample(
+    { id: 'u_med', typeId: 'medic', x: 100, y: 100, vx: 0, vy: 0, hp: 60, healingTargetId: 'u_mar', lastAttackAt: -999, lastDamagedAt: -999 },
+    medicParsed.animations,
+    1.0 + medicParsed.animations.attack.duration + 0.1,
+    0.05
+  );
+  assert.equal(healSample2.anim.id, 'attack');
+  medicTracker.endFrame();
+});
+
+test('Depth shading, exterior silhouette shadows, and map cast shadows: peek is non-mutating, unit/building shadow passes draw layered depth, and map SVGs inject pure-vector shadow groups', () => {
+  const mkCtx = () => {
+    const calls = { drawImage: [], ellipse: 0, fill: 0, alphas: [], translates: [], scales: [], rotates: [] };
+    return {
+      calls,
+      ctx: {
+        save() {},
+        restore() {},
+        translate(x, y) { calls.translates.push([x, y]); },
+        scale(sx, sy) { calls.scales.push([sx, sy]); },
+        rotate(a) { calls.rotates.push(a); },
+        beginPath() {},
+        ellipse() { calls.ellipse += 1; },
+        fill() { calls.fill += 1; },
+        drawImage(...args) { calls.drawImage.push(args); calls.alphas.push(this.globalAlpha); },
+        globalAlpha: 1,
+        fillStyle: '',
+        imageSmoothingEnabled: true,
+      },
+    };
+  };
+
+  // 1. CharacterAnimStateTracker.peek() does not mutate walkPhase or consume lastAttackAt
+  const anims = {
+    idle: { id: 'idle', row: 0, duration: 1.0, loop: true },
+    walk: { id: 'walk', row: 1, duration: 0.5, loop: true },
+    attack: { id: 'attack', row: 2, duration: 0.4, loop: false },
+  };
+  const tracker = new CharacterAnimStateTracker();
+  tracker.beginFrame();
+  const uMove = { id: 'u_p', typeId: 'channeler', x: 10, y: 10, vx: 40, vy: 0, hp: 50, lastAttackAt: -999, lastDamagedAt: -999 };
+  const s1 = tracker.sample(uMove, anims, 1.0, 0.05);
+  assert.equal(s1.anim.id, 'walk');
+  const savedPhase = tracker._states.get('u_p').walkPhase;
+  const peeked = tracker.peek({ ...uMove, lastAttackAt: 2.0 }, anims, 1.05);
+  assert.equal(peeked.anim.id, 'walk');
+  assert.equal(tracker._states.get('u_p').walkPhase, savedPhase, 'peek must not advance walkPhase');
+  assert.equal(tracker._states.get('u_p').lastAttackAt, -999, 'peek must not consume lastAttackAt');
+  const s2 = tracker.sample({ ...uMove, lastAttackAt: 2.0 }, anims, 1.05, 0.05);
+  assert.equal(s2.anim.id, 'attack', 'subsequent sample must still trigger attack');
+
+  // 2. CharacterBundleManager.drawUnitShadow() draws contact ellipse + cast silhouette (ground) and aerial silhouette (flying)
+  const mgr = new CharacterBundleManager({});
+  const mockUnitAtlas = {
+    canvas: { width: 800, height: 320 },
+    shadowCanvas: { width: 400, height: 160 },
+    shadowFrameSize: 40,
+    frameSize: 80,
+    framesPerAnim: 10,
+    animations: anims,
+    viewBox: { x: -6, y: -6, w: 36, h: 36 },
+    center: { x: 12, y: 12 },
+    anchorRatioX: 0.5,
+    anchorRatioY: 0.5,
+    rotationOffset: Math.PI / 2,
+  };
+  mgr.registerBakedAtlas('channeler', mockUnitAtlas, { worldSize: 56 });
+
+  const groundDraw = mkCtx();
+  assert.equal(mgr.drawUnitShadow(groundDraw.ctx, { id: 'u_p', typeId: 'channeler', radius: 10 }, 0, 1.05, false), true);
+  assert.equal(groundDraw.calls.ellipse, 1, 'Ground unit shadow should include contact AO ellipse');
+  assert.equal(groundDraw.calls.drawImage.length, 1, 'Ground unit shadow should draw silhouette cast shadow');
+
+  const flyDraw = mkCtx();
+  assert.equal(mgr.drawUnitShadow(flyDraw.ctx, { id: 'u_f', typeId: 'channeler', radius: 12 }, 0, 1.05, true), true);
+  assert.equal(flyDraw.calls.ellipse, 0, 'Flying unit shadow should project silhouette without foot ellipse');
+  assert.equal(flyDraw.calls.drawImage.length, 1, 'Flying unit shadow should draw projected aerial silhouette');
+
+  // 3. BuildingBundleManager.drawBuildingShadow(): AO + cast + turret shadow, and lowered depot recessed AO
+  const bMgr = new BuildingBundleManager({});
+  const mockBldgAtlas = {
+    canvas: { width: 576, height: 96 },
+    shadowCanvas: { width: 288, height: 48 },
+    shadowFrameSize: 48,
+    frameSize: 96,
+    framesPerAnim: 6,
+    animations: { idle: { id: 'idle', row: 0, duration: 1.0, loop: true } },
+    viewBox: { x: -6, y: -6, w: 52, h: 52 },
+    coreBodySize: 40,
+    paddedCanvasSize: 52,
+    center: { x: 20, y: 20 },
+    anchorRatioX: 0.5,
+    anchorRatioY: 0.5,
+    rotationOffset: Math.PI / 2,
+  };
+  bMgr.registerBakedBuilding('turret', {
+    atlas: mockBldgAtlas,
+    turretShadowCanvas: { width: 48, height: 48 },
+  });
+  bMgr.registerBakedBuilding('depot_lowered', { atlas: mockBldgAtlas });
+
+  const turretDraw = mkCtx();
+  assert.equal(
+    bMgr.drawBuildingShadow(turretDraw.ctx, { id: 'b_1', typeId: 'turret' }, { cx: 100, cy: 100, w: 40, h: 40 }, 0.3, 1.0),
+    true
+  );
+  assert.equal(turretDraw.calls.drawImage.length, 3, 'Turret building should draw AO + base cast + turret cast shadows');
+
+  const loweredDraw = mkCtx();
+  assert.equal(
+    bMgr.drawBuildingShadow(loweredDraw.ctx, { id: 'b_2', typeId: 'depot', isLowered: true }, { cx: 100, cy: 100, w: 40, h: 40 }, 0, 1.0),
+    true
+  );
+  assert.equal(loweredDraw.calls.drawImage.length, 1, 'Lowered depot should draw recessed contact AO shadow only');
+
+  // 4. MapBundleManager.buildMapSvg() injects pure-vector directional shadows for plateau, bridges, and obstacles
+  const mapMgr = new MapBundleManager({ registry: {} });
+  const arenasRaw = JSON.parse(readFileSync(new URL('../assets/maps/arenas_bundle.json', import.meta.url), 'utf8'));
+  for (const mapEntry of arenasRaw.characters) {
+    const svg = mapMgr.buildMapSvg(mapEntry, { width: 540, height: 960, scale: 1 });
+    assert.ok(svg.includes('<g transform="translate(0 4)" opacity="0.18">'), `${mapEntry.meta.id} missing plateau lip shadow`);
+    assert.ok(svg.includes('<g transform="translate(3 6)" opacity="0.34">'), `${mapEntry.meta.id} missing bridge cast shadow`);
+    assert.ok(svg.includes('<g transform="translate(4 6)" opacity="0.32">'), `${mapEntry.meta.id} missing obstacle cast shadow`);
+    assert.ok(!/<filter\b/i.test(svg), `${mapEntry.meta.id} must not use SVG <filter>`);
+    assert.ok(!/<image\b/i.test(svg), `${mapEntry.meta.id} must not embed raster <image>`);
+  }
+});
+
+test('Startup lobby mode: first visit opens Tutorial, returning visit opens 1v1 if >1 online else Bots', () => {
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: true, onlineCount: 1 }), 'tutorial');
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: true, onlineCount: 5 }), 'tutorial');
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 2 }), 'mp');
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 10 }), 'mp');
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 1 }), 'ai');
+  assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 0 }), 'ai');
 });

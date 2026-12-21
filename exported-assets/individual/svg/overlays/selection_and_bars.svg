@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="101" viewBox="0 0 112 101">
+<g transform="translate(27, 6)">
+<path d="M 38.5 40.5 A 9.5 5.2 0 1 1 19.5 40.5 A 9.5 5.2 0 1 1 38.5 40.5" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 7 0 A 8 10 0 1 1 -9 0 A 8 10 0 1 1 7 0" transform="matrix(0 -1 1 0 27 35)" fill="#ff2e93" stroke="none"/>
+<path d="M 7 0 A 8 10 0 1 1 -9 0 A 8 10 0 1 1 7 0" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11.798 -6 A 3.4 3.4 0 1 1 4.998 -6 A 3.4 3.4 0 1 1 11.798 -6 L 9.002 6 A 3.4 3.4 0 1 1 2.202 6 A 3.4 3.4 0 1 1 9.002 6" transform="matrix(0 -1 1 0 27 35)" fill="#f9a8d4" stroke="none"/>
+<path d="M 11.798 -6 A 3.4 3.4 0 1 1 4.998 -6 A 3.4 3.4 0 1 1 11.798 -6 L 9.002 6 A 3.4 3.4 0 1 1 2.202 6 A 3.4 3.4 0 1 1 9.002 6" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.5 0 A 5.5 5.5 0 1 1 -4.5 0 A 5.5 5.5 0 1 1 6.5 0" transform="matrix(0 -1 1 0 27 35)" fill="#f5cba7" stroke="none"/>
+<path d="M 6.5 0 A 5.5 5.5 0 1 1 -4.5 0 A 5.5 5.5 0 1 1 6.5 0" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="-1" y="-5" width="2.5" height="10" transform="matrix(0 -1 1 0 27 35)" fill="#38bdf8" stroke="none"/>
+<path d="M 41 35 A 14 14 0 1 1 13 35 A 14 14 0 1 1 41 35" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="16" y="17" width="22" height="5" fill="#14111f" stroke="none"/>
+<rect x="17" y="18" width="20" height="3" fill="#334155" stroke="none"/>
+<rect x="17" y="18" width="14.5" height="3" fill="#22c55e" stroke="none"/>
+<rect x="16" y="12" width="22" height="5" fill="#14111f" stroke="none"/>
+<rect x="17" y="13" width="20" height="3" fill="#334155" stroke="none"/>
+<rect x="17" y="13" width="14.4" height="3" fill="#ff2e93" stroke="none"/>
+<path d="M 45.5 25 A 6.5 6.5 0 1 1 32.5 25 A 6.5 6.5 0 1 1 45.5 25" fill="#38bdf8" stroke="none"/>
+<path d="M 45.5 25 A 6.5 6.5 0 1 1 32.5 25 A 6.5 6.5 0 1 1 45.5 25" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="39" y="25.5" font-family="'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif" font-size="8" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#14111f" stroke="none">A</text>
+</g>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Selection &amp; Bars</text>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Selection &amp; Bars</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Ally Acolyte + Squad A</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Ally Acolyte + Squad A</text>
+</svg>

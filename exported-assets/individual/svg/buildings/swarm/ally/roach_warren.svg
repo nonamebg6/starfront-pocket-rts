@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="135" viewBox="0 0 108 135">
+<g transform="translate(10, 6)">
+<path d="M 29 23 L 65 23 Q 75 23 75 33 L 75 69 Q 75 79 65 79 L 29 79 Q 19 79 19 69 L 19 33 Q 19 23 29 23 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 33 23 L 55 23 Q 69 23 69 37 L 69 57 Q 69 71 55 71 L 33 71 Q 19 71 19 57 L 19 37 Q 19 23 33 23 Z" fill="#581c87" stroke="none"/>
+<path d="M 33 23 L 55 23 Q 69 23 69 37 L 69 57 Q 69 71 55 71 L 33 71 Q 19 71 19 57 L 19 37 Q 19 23 33 23 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 35 26 L 53 26 Q 63 26 63 36 L 63 50 Q 63 60 53 60 L 35 60 Q 25 60 25 50 L 25 36 Q 25 26 35 26 Z" fill="#a855f7" stroke="none"/>
+<path d="M 35 26 L 53 26 Q 63 26 63 36 L 63 50 Q 63 60 53 60 L 35 60 Q 25 60 25 50 L 25 36 Q 25 26 35 26 Z" fill="none" stroke="#14111f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 53 62 A 9 5.717 0 1 1 35 62 A 9 5.717 0 1 1 53 62" fill="#84cc16" stroke="none"/>
+<path d="M 53 62 A 9 5.717 0 1 1 35 62 A 9 5.717 0 1 1 53 62" fill="none" stroke="#14111f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 47.5 30 A 3.5 3.5 0 1 1 40.5 30 A 3.5 3.5 0 1 1 47.5 30" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Roach Warren</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Roach Warren</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</svg>

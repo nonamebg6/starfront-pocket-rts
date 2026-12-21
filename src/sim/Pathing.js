@@ -549,6 +549,9 @@ export class Pathing {
         if (mag > 0.001) {
           vx = (combX / mag) * speed;
           vy = (combY / mag) * speed;
+          u.facing = Math.atan2(vy, vx);
+        } else if (moveDirX !== 0 || moveDirY !== 0) {
+          u.facing = Math.atan2(moveDirY, moveDirX);
         }
       } else if (speed > 0 && (sepX !== 0 || sepY !== 0)) {
         // Gentle idle separation so units don't stack identically

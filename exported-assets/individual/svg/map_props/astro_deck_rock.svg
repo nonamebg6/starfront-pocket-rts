@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="110" viewBox="0 0 108 110">
+<g transform="translate(27, 6)">
+<path d="M 49.2 43 A 19.2 13.6 0 1 1 10.8 43 A 19.2 13.6 0 1 1 49.2 43" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 12 33.8 L 13.4 13.8 L 28.6 9 L 42.2 15.4 L 43 35.4 L 33 42 L 16.6 41 Z" fill="#a855f7" stroke="none"/>
+<path d="M 14.2 15.4 L 28.6 11 L 32.6 21.8 L 18.2 25 Z" fill="#e9d5ff" stroke="none"/>
+<path d="M 32.6 21.8 L 41.4 16.2 L 42 35 L 32.6 41 L 17.4 40 L 29 31 Z" fill="rgb(20,17,31)" fill-opacity="0.25" stroke="none"/>
+<path d="M 12 33.8 L 13.4 13.8 L 28.6 9 L 42.2 15.4 L 43 35.4 L 33 42 L 16.6 41 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="69.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Astro-Deck</text>
+<text x="54" y="69.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Astro-Deck</text>
+<text x="54" y="82.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Boulder</text>
+<text x="54" y="82.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Boulder</text>
+<text x="54" y="95.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="95.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</svg>

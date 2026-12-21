@@ -1,0 +1,1842 @@
+{
+  "schemaVersion": "1.0",
+  "bundleType": "squad",
+  "exportedAt": "2026-12-20T23:59:00.000Z",
+  "squad": {
+    "id": "vanguard-buildings",
+    "name": "Terran Vanguard Buildings",
+    "color": "#38bdf8"
+  },
+  "unitCount": 9,
+  "characters": [
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-cc",
+        "name": "Command Center",
+        "factionId": "vanguard",
+        "typeId": "cc",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "3x3"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 120,
+        "defaultAnimSpeed": 1,
+        "tileW": 3,
+        "tileH": 3,
+        "coordinateSpace": {
+          "viewBox": "-8 -8 76 76",
+          "coreBodySize": 60,
+          "paddedCanvasSize": 76,
+          "center": {
+            "x": 30,
+            "y": 30
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#cbd5e1",
+          "secondary": "#64748b",
+          "accent": "#facc15",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.95,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Armored Citadel Hull",
+          "short": "Hull",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        },
+        {
+          "id": "dome",
+          "label": "Command Dome",
+          "short": "Dome",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        },
+        {
+          "id": "radar",
+          "label": "Radar Dish",
+          "short": "Radar",
+          "defaultPivot": {
+            "x": 40,
+            "y": 18
+          }
+        },
+        {
+          "id": "beacons",
+          "label": "Status Beacons",
+          "short": "Beacons",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "cc-base",
+          "name": "Armored Citadel Hull",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"1.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"50.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"3\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#e0f2fe\" opacity=\"0.7\"/><rect x=\"54\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#0284c7\" opacity=\"0.7\"/><polygon points=\"14,5 46,5 55,14 55,46 46,55 14,55 5,46 5,14\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"1.05\" stroke-linejoin=\"round\"/><polygon points=\"15,7 45,7 52,14 52,27 8,27 8,14\" fill=\"#e2e8f0\"/><polygon points=\"8,36 52,36 52,45 45,53 15,53 8,45\" fill=\"#64748b\"/><polygon points=\"7,15 15,7 19,11 11,19\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,7 53,15 49,19 41,11\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"7,45 15,53 19,49 11,41\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,53 53,45 49,41 41,49\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><path d=\"M12 29 L48 29 M18 11 L42 11\" fill=\"none\" stroke=\"#475569\" stroke-width=\"0.65\" stroke-linecap=\"round\"/><rect x=\"19\" y=\"47\" width=\"22\" height=\"7\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"21\" y=\"42\" width=\"18\" height=\"5.5\" rx=\"2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.75\"/><rect x=\"23\" y=\"43\" width=\"14\" height=\"2\" rx=\"1\" fill=\"#fef08a\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"cc-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"1.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"50.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"3\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#e0f2fe\" opacity=\"0.7\"/><rect x=\"54\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#0284c7\" opacity=\"0.7\"/><polygon points=\"14,5 46,5 55,14 55,46 46,55 14,55 5,46 5,14\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"1.05\" stroke-linejoin=\"round\"/><polygon points=\"15,7 45,7 52,14 52,27 8,27 8,14\" fill=\"#e2e8f0\"/><polygon points=\"8,36 52,36 52,45 45,53 15,53 8,45\" fill=\"#64748b\"/><polygon points=\"7,15 15,7 19,11 11,19\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,7 53,15 49,19 41,11\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"7,45 15,53 19,49 11,41\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,53 53,45 49,41 41,49\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><path d=\"M12 29 L48 29 M18 11 L42 11\" fill=\"none\" stroke=\"#475569\" stroke-width=\"0.65\" stroke-linecap=\"round\"/><rect x=\"19\" y=\"47\" width=\"22\" height=\"7\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"21\" y=\"42\" width=\"18\" height=\"5.5\" rx=\"2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.75\"/><rect x=\"23\" y=\"43\" width=\"14\" height=\"2\" rx=\"1\" fill=\"#fef08a\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "cc-dome",
+          "name": "Command Dome",
+          "rigSlot": "dome",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<circle cx=\"30\" cy=\"29\" r=\"16.5\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"30\" cy=\"29\" r=\"13.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><path d=\"M19.5 36.5 A13 13 0 0 0 41.5 23 A13.5 13.5 0 0 1 19.5 36.5 Z\" fill=\"#0284c7\" opacity=\"0.65\"/><circle cx=\"30\" cy=\"29\" r=\"6\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"29\" r=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><ellipse cx=\"25\" cy=\"23.5\" rx=\"4.5\" ry=\"2.4\" transform=\"rotate(-28 25 23.5)\" fill=\"#e0f2fe\" opacity=\"0.9\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"cc-dome\" data-rig=\"dome\" shape-rendering=\"geometricPrecision\"><circle cx=\"30\" cy=\"29\" r=\"16.5\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"30\" cy=\"29\" r=\"13.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><path d=\"M19.5 36.5 A13 13 0 0 0 41.5 23 A13.5 13.5 0 0 1 19.5 36.5 Z\" fill=\"#0284c7\" opacity=\"0.65\"/><circle cx=\"30\" cy=\"29\" r=\"6\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"29\" r=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><ellipse cx=\"25\" cy=\"23.5\" rx=\"4.5\" ry=\"2.4\" transform=\"rotate(-28 25 23.5)\" fill=\"#e0f2fe\" opacity=\"0.9\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "cc-radar",
+          "name": "Radar Dish",
+          "rigSlot": "radar",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 40,
+            "y": 18
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<circle cx=\"40\" cy=\"18\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><path d=\"M34 15.5 A7 7 0 0 1 46 15.5 L42.5 18.5 L37.5 18.5 Z\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/><path d=\"M36.5 14.5 A4.5 4.5 0 0 1 43.5 14.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"0.8\" stroke-linecap=\"round\"/><line x1=\"40\" y1=\"18\" x2=\"40\" y2=\"11.5\" stroke=\"#334155\" stroke-width=\"0.85\" stroke-linecap=\"round\"/><circle cx=\"40\" cy=\"11.2\" r=\"1.1\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"cc-radar\" data-rig=\"radar\" shape-rendering=\"geometricPrecision\"><circle cx=\"40\" cy=\"18\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><path d=\"M34 15.5 A7 7 0 0 1 46 15.5 L42.5 18.5 L37.5 18.5 Z\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/><path d=\"M36.5 14.5 A4.5 4.5 0 0 1 43.5 14.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"0.8\" stroke-linecap=\"round\"/><line x1=\"40\" y1=\"18\" x2=\"40\" y2=\"11.5\" stroke=\"#334155\" stroke-width=\"0.85\" stroke-linecap=\"round\"/><circle cx=\"40\" cy=\"11.2\" r=\"1.1\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></svg>"
+        },
+        {
+          "drawOrder": 3,
+          "id": "cc-beacons",
+          "name": "Status Beacons",
+          "rigSlot": "beacons",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<circle cx=\"13\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"13\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"cc-beacons\" data-rig=\"beacons\" shape-rendering=\"geometricPrecision\"><circle cx=\"13\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"13\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 2.4,
+          "easing": "linear",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "cc-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:radar": {
+                  "rotate": 0
+                },
+                "slot:dome": {
+                  "scale": 1
+                },
+                "slot:beacons": {
+                  "opacity": 1
+                }
+              }
+            },
+            {
+              "id": "cc-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:radar": {
+                  "rotate": 180
+                },
+                "slot:dome": {
+                  "scale": 1.02
+                },
+                "slot:beacons": {
+                  "opacity": 0.45
+                }
+              }
+            },
+            {
+              "id": "cc-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:radar": {
+                  "rotate": 360
+                },
+                "slot:dome": {
+                  "scale": 1
+                },
+                "slot:beacons": {
+                  "opacity": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_cc_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_cc_idle .rig-root { transform-origin: 30px 30px; }\n.vanguard_cc_idle .anim-part-0 { transform-origin: 30.00px 30.00px; }\n@keyframes vanguard_cc_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.020); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_cc_idle .anim-part-1 { transform-origin: 30.00px 30.00px; animation: vanguard_cc_idle-kf-p1 2.400s linear infinite; }\n@keyframes vanguard_cc_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(180.0deg) scale(1.000); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_cc_idle .anim-part-2 { transform-origin: 40.00px 18.00px; animation: vanguard_cc_idle-kf-p2 2.400s linear infinite; }\n@keyframes vanguard_cc_idle-kf-p3 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.45; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_cc_idle .anim-part-3 { transform-origin: 30.00px 30.00px; animation: vanguard_cc_idle-kf-p3 2.400s linear infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"cc-base\" class=\"anim-part-0 rig-base\"><rect x=\"1.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"50.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"3\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#e0f2fe\" opacity=\"0.7\"/><rect x=\"54\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#0284c7\" opacity=\"0.7\"/><polygon points=\"14,5 46,5 55,14 55,46 46,55 14,55 5,46 5,14\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"1.05\" stroke-linejoin=\"round\"/><polygon points=\"15,7 45,7 52,14 52,27 8,27 8,14\" fill=\"#e2e8f0\"/><polygon points=\"8,36 52,36 52,45 45,53 15,53 8,45\" fill=\"#64748b\"/><polygon points=\"7,15 15,7 19,11 11,19\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,7 53,15 49,19 41,11\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"7,45 15,53 19,49 11,41\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,53 53,45 49,41 41,49\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><path d=\"M12 29 L48 29 M18 11 L42 11\" fill=\"none\" stroke=\"#475569\" stroke-width=\"0.65\" stroke-linecap=\"round\"/><rect x=\"19\" y=\"47\" width=\"22\" height=\"7\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"21\" y=\"42\" width=\"18\" height=\"5.5\" rx=\"2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.75\"/><rect x=\"23\" y=\"43\" width=\"14\" height=\"2\" rx=\"1\" fill=\"#fef08a\"/></g>\n    <g data-part-id=\"cc-dome\" class=\"anim-part-1 rig-dome\"><circle cx=\"30\" cy=\"29\" r=\"16.5\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"30\" cy=\"29\" r=\"13.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><path d=\"M19.5 36.5 A13 13 0 0 0 41.5 23 A13.5 13.5 0 0 1 19.5 36.5 Z\" fill=\"#0284c7\" opacity=\"0.65\"/><circle cx=\"30\" cy=\"29\" r=\"6\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"29\" r=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><ellipse cx=\"25\" cy=\"23.5\" rx=\"4.5\" ry=\"2.4\" transform=\"rotate(-28 25 23.5)\" fill=\"#e0f2fe\" opacity=\"0.9\"/></g>\n    <g data-part-id=\"cc-radar\" class=\"anim-part-2 rig-radar\"><circle cx=\"40\" cy=\"18\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><path d=\"M34 15.5 A7 7 0 0 1 46 15.5 L42.5 18.5 L37.5 18.5 Z\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/><path d=\"M36.5 14.5 A4.5 4.5 0 0 1 43.5 14.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"0.8\" stroke-linecap=\"round\"/><line x1=\"40\" y1=\"18\" x2=\"40\" y2=\"11.5\" stroke=\"#334155\" stroke-width=\"0.85\" stroke-linecap=\"round\"/><circle cx=\"40\" cy=\"11.2\" r=\"1.1\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"cc-beacons\" class=\"anim-part-3 rig-beacons\"><circle cx=\"13\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"13\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_cc\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"cc-base\" class=\"anim-part-0 rig-base\"><rect x=\"1.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"50.5\" y=\"19\" width=\"8\" height=\"22\" rx=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"3\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#e0f2fe\" opacity=\"0.7\"/><rect x=\"54\" y=\"21\" width=\"3\" height=\"18\" rx=\"1.2\" fill=\"#0284c7\" opacity=\"0.7\"/><polygon points=\"14,5 46,5 55,14 55,46 46,55 14,55 5,46 5,14\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"1.05\" stroke-linejoin=\"round\"/><polygon points=\"15,7 45,7 52,14 52,27 8,27 8,14\" fill=\"#e2e8f0\"/><polygon points=\"8,36 52,36 52,45 45,53 15,53 8,45\" fill=\"#64748b\"/><polygon points=\"7,15 15,7 19,11 11,19\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,7 53,15 49,19 41,11\" fill=\"#94a3b8\" stroke=\"#334155\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"7,45 15,53 19,49 11,41\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><polygon points=\"45,53 53,45 49,41 41,49\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><path d=\"M12 29 L48 29 M18 11 L42 11\" fill=\"none\" stroke=\"#475569\" stroke-width=\"0.65\" stroke-linecap=\"round\"/><rect x=\"19\" y=\"47\" width=\"22\" height=\"7\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"21\" y=\"42\" width=\"18\" height=\"5.5\" rx=\"2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.75\"/><rect x=\"23\" y=\"43\" width=\"14\" height=\"2\" rx=\"1\" fill=\"#fef08a\"/></g>\n    <g data-part-id=\"cc-dome\" class=\"anim-part-1 rig-dome\"><circle cx=\"30\" cy=\"29\" r=\"16.5\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"30\" cy=\"29\" r=\"13.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><path d=\"M19.5 36.5 A13 13 0 0 0 41.5 23 A13.5 13.5 0 0 1 19.5 36.5 Z\" fill=\"#0284c7\" opacity=\"0.65\"/><circle cx=\"30\" cy=\"29\" r=\"6\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"29\" r=\"3\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><ellipse cx=\"25\" cy=\"23.5\" rx=\"4.5\" ry=\"2.4\" transform=\"rotate(-28 25 23.5)\" fill=\"#e0f2fe\" opacity=\"0.9\"/></g>\n    <g data-part-id=\"cc-radar\" class=\"anim-part-2 rig-radar\"><circle cx=\"40\" cy=\"18\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><path d=\"M34 15.5 A7 7 0 0 1 46 15.5 L42.5 18.5 L37.5 18.5 Z\" fill=\"#f8fafc\" stroke=\"#1e293b\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/><path d=\"M36.5 14.5 A4.5 4.5 0 0 1 43.5 14.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"0.8\" stroke-linecap=\"round\"/><line x1=\"40\" y1=\"18\" x2=\"40\" y2=\"11.5\" stroke=\"#334155\" stroke-width=\"0.85\" stroke-linecap=\"round\"/><circle cx=\"40\" cy=\"11.2\" r=\"1.1\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"cc-beacons\" class=\"anim-part-3 rig-beacons\"><circle cx=\"13\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"13\" r=\"1.8\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"13\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"47\" cy=\"47\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-depot",
+        "name": "Capacity Depot",
+        "factionId": "vanguard",
+        "typeId": "depot",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "2x2"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 80,
+        "defaultAnimSpeed": 1,
+        "tileW": 2,
+        "tileH": 2,
+        "coordinateSpace": {
+          "viewBox": "-6 -6 52 52",
+          "coreBodySize": 40,
+          "paddedCanvasSize": 52,
+          "center": {
+            "x": 20,
+            "y": 20
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#38bdf8",
+          "secondary": "#94a3b8",
+          "accent": "#facc15",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.9,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Supply Bunker Base",
+          "short": "Base",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "dome",
+          "label": "Hazard Supply Dome",
+          "short": "Dome",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "depot-base",
+          "name": "Supply Bunker Base",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"2.5\" y=\"2.5\" width=\"35\" height=\"35\" rx=\"6\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"4.5\" y=\"4\" width=\"31\" height=\"31\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\" stroke-linejoin=\"round\"/><path d=\"M5 26 L35 26 L35 30 A4.5 4.5 0 0 1 30.5 34.5 L9.5 34.5 A4.5 4.5 0 0 1 5 30 Z\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"3\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"depot-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"2.5\" y=\"2.5\" width=\"35\" height=\"35\" rx=\"6\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"4.5\" y=\"4\" width=\"31\" height=\"31\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\" stroke-linejoin=\"round\"/><path d=\"M5 26 L35 26 L35 30 A4.5 4.5 0 0 1 30.5 34.5 L9.5 34.5 A4.5 4.5 0 0 1 5 30 Z\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"3\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "depot-dome",
+          "name": "Hazard Supply Dome",
+          "rigSlot": "dome",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"8.5\" y=\"7.5\" width=\"23\" height=\"23\" rx=\"5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><path d=\"M9 22.5 L31 22.5 L31 26 A4 4 0 0 1 27 30 L13 30 A4 4 0 0 1 9 26 Z\" fill=\"#eab308\"/><rect x=\"11\" y=\"9.5\" width=\"18\" height=\"4\" rx=\"2\" fill=\"#fef08a\"/><line x1=\"12\" y1=\"19\" x2=\"28\" y2=\"19\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"11.5\" x2=\"20\" y2=\"26.5\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><circle cx=\"20\" cy=\"19\" r=\"3.2\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><circle cx=\"20\" cy=\"19\" r=\"1.4\" fill=\"#38bdf8\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"depot-dome\" data-rig=\"dome\" shape-rendering=\"geometricPrecision\"><rect x=\"8.5\" y=\"7.5\" width=\"23\" height=\"23\" rx=\"5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><path d=\"M9 22.5 L31 22.5 L31 26 A4 4 0 0 1 27 30 L13 30 A4 4 0 0 1 9 26 Z\" fill=\"#eab308\"/><rect x=\"11\" y=\"9.5\" width=\"18\" height=\"4\" rx=\"2\" fill=\"#fef08a\"/><line x1=\"12\" y1=\"19\" x2=\"28\" y2=\"19\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"11.5\" x2=\"20\" y2=\"26.5\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><circle cx=\"20\" cy=\"19\" r=\"3.2\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><circle cx=\"20\" cy=\"19\" r=\"1.4\" fill=\"#38bdf8\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.8,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "depot-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:dome": {
+                  "scale": 1,
+                  "dy": 0
+                }
+              }
+            },
+            {
+              "id": "depot-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:dome": {
+                  "scale": 1.025,
+                  "dy": -0.4
+                }
+              }
+            },
+            {
+              "id": "depot-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:dome": {
+                  "scale": 1,
+                  "dy": 0
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_depot_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_depot_idle .rig-root { transform-origin: 20px 20px; }\n.vanguard_depot_idle .anim-part-0 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_depot_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.025); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_depot_idle .anim-part-1 { transform-origin: 20.00px 20.00px; animation: vanguard_depot_idle-kf-p1 1.800s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"depot-base\" class=\"anim-part-0 rig-base\"><rect x=\"2.5\" y=\"2.5\" width=\"35\" height=\"35\" rx=\"6\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"4.5\" y=\"4\" width=\"31\" height=\"31\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\" stroke-linejoin=\"round\"/><path d=\"M5 26 L35 26 L35 30 A4.5 4.5 0 0 1 30.5 34.5 L9.5 34.5 A4.5 4.5 0 0 1 5 30 Z\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"3\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/></g>\n    <g data-part-id=\"depot-dome\" class=\"anim-part-1 rig-dome\"><rect x=\"8.5\" y=\"7.5\" width=\"23\" height=\"23\" rx=\"5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><path d=\"M9 22.5 L31 22.5 L31 26 A4 4 0 0 1 27 30 L13 30 A4 4 0 0 1 9 26 Z\" fill=\"#eab308\"/><rect x=\"11\" y=\"9.5\" width=\"18\" height=\"4\" rx=\"2\" fill=\"#fef08a\"/><line x1=\"12\" y1=\"19\" x2=\"28\" y2=\"19\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"11.5\" x2=\"20\" y2=\"26.5\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><circle cx=\"20\" cy=\"19\" r=\"3.2\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><circle cx=\"20\" cy=\"19\" r=\"1.4\" fill=\"#38bdf8\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_depot\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"depot-base\" class=\"anim-part-0 rig-base\"><rect x=\"2.5\" y=\"2.5\" width=\"35\" height=\"35\" rx=\"6\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><rect x=\"4.5\" y=\"4\" width=\"31\" height=\"31\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\" stroke-linejoin=\"round\"/><path d=\"M5 26 L35 26 L35 30 A4.5 4.5 0 0 1 30.5 34.5 L9.5 34.5 A4.5 4.5 0 0 1 5 30 Z\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"3\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><rect x=\"3\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><rect x=\"31\" y=\"31\" width=\"6\" height=\"6\" rx=\"1.5\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.65\"/></g>\n    <g data-part-id=\"depot-dome\" class=\"anim-part-1 rig-dome\"><rect x=\"8.5\" y=\"7.5\" width=\"23\" height=\"23\" rx=\"5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><path d=\"M9 22.5 L31 22.5 L31 26 A4 4 0 0 1 27 30 L13 30 A4 4 0 0 1 9 26 Z\" fill=\"#eab308\"/><rect x=\"11\" y=\"9.5\" width=\"18\" height=\"4\" rx=\"2\" fill=\"#fef08a\"/><line x1=\"12\" y1=\"19\" x2=\"28\" y2=\"19\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><line x1=\"20\" y1=\"11.5\" x2=\"20\" y2=\"26.5\" stroke=\"#713f12\" stroke-width=\"0.75\" stroke-linecap=\"round\"/><circle cx=\"20\" cy=\"19\" r=\"3.2\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.65\"/><circle cx=\"20\" cy=\"19\" r=\"1.4\" fill=\"#38bdf8\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-depot_lowered",
+        "name": "Capacity Depot (Lowered)",
+        "factionId": "vanguard",
+        "typeId": "depot_lowered",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "2x2"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 80,
+        "defaultAnimSpeed": 1,
+        "tileW": 2,
+        "tileH": 2,
+        "coordinateSpace": {
+          "viewBox": "-6 -6 52 52",
+          "coreBodySize": 40,
+          "paddedCanvasSize": 52,
+          "center": {
+            "x": 20,
+            "y": 20
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#475569",
+          "secondary": "#334155",
+          "accent": "#facc15",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.85,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Flush Deck Plate",
+          "short": "Deck",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "lights",
+          "label": "Flush Corner Lights",
+          "short": "Lights",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "depot-lowered-base",
+          "name": "Flush Deck Plate",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.85
+          },
+          "svgMarkup": "<rect x=\"2\" y=\"2\" width=\"36\" height=\"36\" rx=\"4.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"5.5\" y=\"5.5\" width=\"29\" height=\"29\" rx=\"3\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><line x1=\"20\" y1=\"6\" x2=\"20\" y2=\"34\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><line x1=\"6\" y1=\"20\" x2=\"34\" y2=\"20\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><polygon points=\"9.5,15.5 11.5,13.5 20,19.8 28.5,13.5 30.5,15.5 20,23.2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.6\" stroke-linejoin=\"round\"/><polygon points=\"11.5,23 13.2,21.3 20,26.3 26.8,21.3 28.5,23 20,29.2\" fill=\"#eab308\" stroke=\"#854d0e\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><rect x=\"6.5\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"6.5\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"depot-lowered-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"36\" rx=\"4.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"5.5\" y=\"5.5\" width=\"29\" height=\"29\" rx=\"3\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><line x1=\"20\" y1=\"6\" x2=\"20\" y2=\"34\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><line x1=\"6\" y1=\"20\" x2=\"34\" y2=\"20\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><polygon points=\"9.5,15.5 11.5,13.5 20,19.8 28.5,13.5 30.5,15.5 20,23.2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.6\" stroke-linejoin=\"round\"/><polygon points=\"11.5,23 13.2,21.3 20,26.3 26.8,21.3 28.5,23 20,29.2\" fill=\"#eab308\" stroke=\"#854d0e\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><rect x=\"6.5\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"6.5\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "depot-lowered-lights",
+          "name": "Flush Corner Lights",
+          "rigSlot": "lights",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.85
+          },
+          "svgMarkup": "<circle cx=\"4.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"4.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"depot-lowered-lights\" data-rig=\"lights\" shape-rendering=\"geometricPrecision\"><circle cx=\"4.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"4.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 2,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "depot_lowered-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:lights": {
+                  "opacity": 1
+                }
+              }
+            },
+            {
+              "id": "depot_lowered-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:lights": {
+                  "opacity": 0.35
+                }
+              }
+            },
+            {
+              "id": "depot_lowered-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:lights": {
+                  "opacity": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_depot_lowered_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_depot_lowered_idle .rig-root { transform-origin: 20px 20px; }\n.vanguard_depot_lowered_idle .anim-part-0 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_depot_lowered_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.35; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_depot_lowered_idle .anim-part-1 { transform-origin: 20.00px 20.00px; animation: vanguard_depot_lowered_idle-kf-p1 2.000s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"depot-lowered-base\" class=\"anim-part-0 rig-base\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"36\" rx=\"4.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"5.5\" y=\"5.5\" width=\"29\" height=\"29\" rx=\"3\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><line x1=\"20\" y1=\"6\" x2=\"20\" y2=\"34\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><line x1=\"6\" y1=\"20\" x2=\"34\" y2=\"20\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><polygon points=\"9.5,15.5 11.5,13.5 20,19.8 28.5,13.5 30.5,15.5 20,23.2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.6\" stroke-linejoin=\"round\"/><polygon points=\"11.5,23 13.2,21.3 20,26.3 26.8,21.3 28.5,23 20,29.2\" fill=\"#eab308\" stroke=\"#854d0e\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><rect x=\"6.5\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"6.5\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/></g>\n    <g data-part-id=\"depot-lowered-lights\" class=\"anim-part-1 rig-lights\"><circle cx=\"4.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"4.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_depot_lowered\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"depot-lowered-base\" class=\"anim-part-0 rig-base\"><rect x=\"2\" y=\"2\" width=\"36\" height=\"36\" rx=\"4.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"5.5\" y=\"5.5\" width=\"29\" height=\"29\" rx=\"3\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.65\"/><line x1=\"20\" y1=\"6\" x2=\"20\" y2=\"34\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><line x1=\"6\" y1=\"20\" x2=\"34\" y2=\"20\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><polygon points=\"9.5,15.5 11.5,13.5 20,19.8 28.5,13.5 30.5,15.5 20,23.2\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.6\" stroke-linejoin=\"round\"/><polygon points=\"11.5,23 13.2,21.3 20,26.3 26.8,21.3 28.5,23 20,29.2\" fill=\"#eab308\" stroke=\"#854d0e\" stroke-width=\"0.55\" stroke-linejoin=\"round\"/><rect x=\"6.5\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"6.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"6.5\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/><rect x=\"29\" y=\"31.5\" width=\"4.5\" height=\"2\" rx=\"0.8\" fill=\"#38bdf8\"/></g>\n    <g data-part-id=\"depot-lowered-lights\" class=\"anim-part-1 rig-lights\"><circle cx=\"4.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"4.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"4.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/><circle cx=\"35.5\" cy=\"35.5\" r=\"1.1\" fill=\"#fde047\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-refinery",
+        "name": "Refinery",
+        "factionId": "vanguard",
+        "typeId": "refinery",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "2x2"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 80,
+        "defaultAnimSpeed": 1,
+        "tileW": 2,
+        "tileH": 2,
+        "coordinateSpace": {
+          "viewBox": "-6 -6 52 52",
+          "coreBodySize": 40,
+          "paddedCanvasSize": 52,
+          "center": {
+            "x": 20,
+            "y": 20
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#94a3b8",
+          "secondary": "#475569",
+          "accent": "#84cc16",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.9,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Refinery Rig",
+          "short": "Rig",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "tank",
+          "label": "Vespene Tank",
+          "short": "Tank",
+          "defaultPivot": {
+            "x": 14,
+            "y": 21
+          }
+        },
+        {
+          "id": "smoke",
+          "label": "Exhaust Plume",
+          "short": "Smoke",
+          "defaultPivot": {
+            "x": 31,
+            "y": 7
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "refinery-base",
+          "name": "Refinery Rig",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"3\" y=\"6\" width=\"34\" height=\"31\" rx=\"7\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4 25 L36 25 L36 30 A6.5 6.5 0 0 1 29.5 36.5 L10.5 36.5 A6.5 6.5 0 0 1 4 30 Z\" fill=\"#64748b\"/><path d=\"M18 12.6 L27.4 12.6 L27.4 29.4 L18 29.4 L18 26.6 L24.6 26.6 L24.6 15.4 L18 15.4 Z\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"22\" y=\"16\" width=\"11.5\" height=\"12\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"23.5\" y=\"17.5\" width=\"8.5\" height=\"3\" rx=\"1\" fill=\"#bae6fd\"/><rect x=\"27.5\" y=\"2.5\" width=\"7\" height=\"11\" rx=\"2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><ellipse cx=\"31\" cy=\"3.5\" rx=\"3.2\" ry=\"1.4\" fill=\"#1e293b\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"refinery-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"3\" y=\"6\" width=\"34\" height=\"31\" rx=\"7\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4 25 L36 25 L36 30 A6.5 6.5 0 0 1 29.5 36.5 L10.5 36.5 A6.5 6.5 0 0 1 4 30 Z\" fill=\"#64748b\"/><path d=\"M18 12.6 L27.4 12.6 L27.4 29.4 L18 29.4 L18 26.6 L24.6 26.6 L24.6 15.4 L18 15.4 Z\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"22\" y=\"16\" width=\"11.5\" height=\"12\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"23.5\" y=\"17.5\" width=\"8.5\" height=\"3\" rx=\"1\" fill=\"#bae6fd\"/><rect x=\"27.5\" y=\"2.5\" width=\"7\" height=\"11\" rx=\"2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><ellipse cx=\"31\" cy=\"3.5\" rx=\"3.2\" ry=\"1.4\" fill=\"#1e293b\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "refinery-tank",
+          "name": "Vespene Tank",
+          "rigSlot": "tank",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 14,
+            "y": 21
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"6.5\" y=\"11\" width=\"14\" height=\"20\" rx=\"5\" fill=\"#84cc16\" stroke=\"#365314\" stroke-width=\"0.9\"/><rect x=\"8.5\" y=\"13\" width=\"4.5\" height=\"15\" rx=\"2\" fill=\"#d9f99d\" opacity=\"0.85\"/><circle cx=\"13.5\" cy=\"21\" r=\"2.2\" fill=\"#ecfccb\" opacity=\"0.9\"/><rect x=\"6\" y=\"16.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/><rect x=\"6\" y=\"23.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"refinery-tank\" data-rig=\"tank\" shape-rendering=\"geometricPrecision\"><rect x=\"6.5\" y=\"11\" width=\"14\" height=\"20\" rx=\"5\" fill=\"#84cc16\" stroke=\"#365314\" stroke-width=\"0.9\"/><rect x=\"8.5\" y=\"13\" width=\"4.5\" height=\"15\" rx=\"2\" fill=\"#d9f99d\" opacity=\"0.85\"/><circle cx=\"13.5\" cy=\"21\" r=\"2.2\" fill=\"#ecfccb\" opacity=\"0.9\"/><rect x=\"6\" y=\"16.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/><rect x=\"6\" y=\"23.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "refinery-smoke",
+          "name": "Exhaust Plume",
+          "rigSlot": "smoke",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 31,
+            "y": 7
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<circle cx=\"31\" cy=\"1.5\" r=\"2.6\" fill=\"#e2e8f0\" stroke=\"#64748b\" stroke-width=\"0.6\" opacity=\"0.85\"/><circle cx=\"33.5\" cy=\"-2.2\" r=\"2.0\" fill=\"#f1f5f9\" stroke=\"#64748b\" stroke-width=\"0.5\" opacity=\"0.65\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"refinery-smoke\" data-rig=\"smoke\" shape-rendering=\"geometricPrecision\"><circle cx=\"31\" cy=\"1.5\" r=\"2.6\" fill=\"#e2e8f0\" stroke=\"#64748b\" stroke-width=\"0.6\" opacity=\"0.85\"/><circle cx=\"33.5\" cy=\"-2.2\" r=\"2.0\" fill=\"#f1f5f9\" stroke=\"#64748b\" stroke-width=\"0.5\" opacity=\"0.65\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.6,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "refinery-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:tank": {
+                  "scale": 1
+                },
+                "slot:smoke": {
+                  "dy": 0,
+                  "scale": 0.9,
+                  "opacity": 0.85
+                }
+              }
+            },
+            {
+              "id": "refinery-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:tank": {
+                  "scale": 1.04
+                },
+                "slot:smoke": {
+                  "dy": -2.2,
+                  "scale": 1.15,
+                  "opacity": 0.4
+                }
+              }
+            },
+            {
+              "id": "refinery-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:tank": {
+                  "scale": 1
+                },
+                "slot:smoke": {
+                  "dy": 0,
+                  "scale": 0.9,
+                  "opacity": 0.85
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_refinery_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_refinery_idle .rig-root { transform-origin: 20px 20px; }\n.vanguard_refinery_idle .anim-part-0 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_refinery_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.040); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_refinery_idle .anim-part-1 { transform-origin: 14.00px 21.00px; animation: vanguard_refinery_idle-kf-p1 1.600s ease-in-out infinite; }\n@keyframes vanguard_refinery_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(0.900); opacity: 0.85; } 50.0% { transform: translate(0.00px, -2.20px) rotate(0.0deg) scale(1.150); opacity: 0.40; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(0.900); opacity: 0.85; } }\n.vanguard_refinery_idle .anim-part-2 { transform-origin: 31.00px 7.00px; animation: vanguard_refinery_idle-kf-p2 1.600s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"refinery-base\" class=\"anim-part-0 rig-base\"><rect x=\"3\" y=\"6\" width=\"34\" height=\"31\" rx=\"7\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4 25 L36 25 L36 30 A6.5 6.5 0 0 1 29.5 36.5 L10.5 36.5 A6.5 6.5 0 0 1 4 30 Z\" fill=\"#64748b\"/><path d=\"M18 12.6 L27.4 12.6 L27.4 29.4 L18 29.4 L18 26.6 L24.6 26.6 L24.6 15.4 L18 15.4 Z\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"22\" y=\"16\" width=\"11.5\" height=\"12\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"23.5\" y=\"17.5\" width=\"8.5\" height=\"3\" rx=\"1\" fill=\"#bae6fd\"/><rect x=\"27.5\" y=\"2.5\" width=\"7\" height=\"11\" rx=\"2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><ellipse cx=\"31\" cy=\"3.5\" rx=\"3.2\" ry=\"1.4\" fill=\"#1e293b\"/></g>\n    <g data-part-id=\"refinery-tank\" class=\"anim-part-1 rig-tank\"><rect x=\"6.5\" y=\"11\" width=\"14\" height=\"20\" rx=\"5\" fill=\"#84cc16\" stroke=\"#365314\" stroke-width=\"0.9\"/><rect x=\"8.5\" y=\"13\" width=\"4.5\" height=\"15\" rx=\"2\" fill=\"#d9f99d\" opacity=\"0.85\"/><circle cx=\"13.5\" cy=\"21\" r=\"2.2\" fill=\"#ecfccb\" opacity=\"0.9\"/><rect x=\"6\" y=\"16.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/><rect x=\"6\" y=\"23.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"refinery-smoke\" class=\"anim-part-2 rig-smoke\"><circle cx=\"31\" cy=\"1.5\" r=\"2.6\" fill=\"#e2e8f0\" stroke=\"#64748b\" stroke-width=\"0.6\" opacity=\"0.85\"/><circle cx=\"33.5\" cy=\"-2.2\" r=\"2.0\" fill=\"#f1f5f9\" stroke=\"#64748b\" stroke-width=\"0.5\" opacity=\"0.65\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_refinery\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"refinery-base\" class=\"anim-part-0 rig-base\"><rect x=\"3\" y=\"6\" width=\"34\" height=\"31\" rx=\"7\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4 25 L36 25 L36 30 A6.5 6.5 0 0 1 29.5 36.5 L10.5 36.5 A6.5 6.5 0 0 1 4 30 Z\" fill=\"#64748b\"/><path d=\"M18 12.6 L27.4 12.6 L27.4 29.4 L18 29.4 L18 26.6 L24.6 26.6 L24.6 15.4 L18 15.4 Z\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"22\" y=\"16\" width=\"11.5\" height=\"12\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"23.5\" y=\"17.5\" width=\"8.5\" height=\"3\" rx=\"1\" fill=\"#bae6fd\"/><rect x=\"27.5\" y=\"2.5\" width=\"7\" height=\"11\" rx=\"2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><ellipse cx=\"31\" cy=\"3.5\" rx=\"3.2\" ry=\"1.4\" fill=\"#1e293b\"/></g>\n    <g data-part-id=\"refinery-tank\" class=\"anim-part-1 rig-tank\"><rect x=\"6.5\" y=\"11\" width=\"14\" height=\"20\" rx=\"5\" fill=\"#84cc16\" stroke=\"#365314\" stroke-width=\"0.9\"/><rect x=\"8.5\" y=\"13\" width=\"4.5\" height=\"15\" rx=\"2\" fill=\"#d9f99d\" opacity=\"0.85\"/><circle cx=\"13.5\" cy=\"21\" r=\"2.2\" fill=\"#ecfccb\" opacity=\"0.9\"/><rect x=\"6\" y=\"16.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/><rect x=\"6\" y=\"23.5\" width=\"15\" height=\"2\" rx=\"0.6\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"refinery-smoke\" class=\"anim-part-2 rig-smoke\"><circle cx=\"31\" cy=\"1.5\" r=\"2.6\" fill=\"#e2e8f0\" stroke=\"#64748b\" stroke-width=\"0.6\" opacity=\"0.85\"/><circle cx=\"33.5\" cy=\"-2.2\" r=\"2.0\" fill=\"#f1f5f9\" stroke=\"#64748b\" stroke-width=\"0.5\" opacity=\"0.65\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-barracks",
+        "name": "Barracks",
+        "factionId": "vanguard",
+        "typeId": "barracks",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "3x3"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 120,
+        "defaultAnimSpeed": 1,
+        "tileW": 3,
+        "tileH": 3,
+        "coordinateSpace": {
+          "viewBox": "-8 -8 76 76",
+          "coreBodySize": 60,
+          "paddedCanvasSize": 76,
+          "center": {
+            "x": 30,
+            "y": 30
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#94a3b8",
+          "secondary": "#475569",
+          "accent": "#facc15",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.95,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Infantry Bunker",
+          "short": "Bunker",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        },
+        {
+          "id": "roof",
+          "label": "Sloped Armor Roof",
+          "short": "Roof",
+          "defaultPivot": {
+            "x": 30,
+            "y": 21
+          }
+        },
+        {
+          "id": "beacons",
+          "label": "Squad Beacons",
+          "short": "Beacons",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "barracks-base",
+          "name": "Infantry Bunker",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"8\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"7.5\" width=\"48\" height=\"14\" rx=\"5\" fill=\"#cbd5e1\"/><path d=\"M5 38 L55 38 L55 46 A7 7 0 0 1 48 53 L12 53 A7 7 0 0 1 5 46 Z\" fill=\"#64748b\"/><rect x=\"3\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"3\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"17\" y=\"34\" width=\"26\" height=\"18\" rx=\"3.5\" fill=\"#1e293b\" stroke=\"#0f172a\" stroke-width=\"0.8\"/><rect x=\"19.5\" y=\"36\" width=\"21\" height=\"10\" rx=\"2\" fill=\"#334155\"/><polygon points=\"20.2,48.5 25,44.5 29.8,48.5 28.3,49.8 25,47.0 21.7,49.8\" fill=\"#facc15\"/><polygon points=\"30.2,48.5 35,44.5 39.8,48.5 38.3,49.8 35,47.0 31.7,49.8\" fill=\"#facc15\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"barracks-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"8\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"7.5\" width=\"48\" height=\"14\" rx=\"5\" fill=\"#cbd5e1\"/><path d=\"M5 38 L55 38 L55 46 A7 7 0 0 1 48 53 L12 53 A7 7 0 0 1 5 46 Z\" fill=\"#64748b\"/><rect x=\"3\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"3\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"17\" y=\"34\" width=\"26\" height=\"18\" rx=\"3.5\" fill=\"#1e293b\" stroke=\"#0f172a\" stroke-width=\"0.8\"/><rect x=\"19.5\" y=\"36\" width=\"21\" height=\"10\" rx=\"2\" fill=\"#334155\"/><polygon points=\"20.2,48.5 25,44.5 29.8,48.5 28.3,49.8 25,47.0 21.7,49.8\" fill=\"#facc15\"/><polygon points=\"30.2,48.5 35,44.5 39.8,48.5 38.3,49.8 35,47.0 31.7,49.8\" fill=\"#facc15\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "barracks-roof",
+          "name": "Sloped Armor Roof",
+          "rigSlot": "roof",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 21
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"9.5\" y=\"9.5\" width=\"41\" height=\"22\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"11\" width=\"36\" height=\"5.5\" rx=\"2.5\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"11\" y=\"24.5\" width=\"38\" height=\"5.5\" rx=\"2\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"19\" y=\"15.5\" width=\"22\" height=\"5\" rx=\"1.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\"/><line x1=\"25\" y1=\"15.5\" x2=\"22\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><line x1=\"35\" y1=\"15.5\" x2=\"32\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><rect x=\"13\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/><rect x=\"44\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"barracks-roof\" data-rig=\"roof\" shape-rendering=\"geometricPrecision\"><rect x=\"9.5\" y=\"9.5\" width=\"41\" height=\"22\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"11\" width=\"36\" height=\"5.5\" rx=\"2.5\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"11\" y=\"24.5\" width=\"38\" height=\"5.5\" rx=\"2\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"19\" y=\"15.5\" width=\"22\" height=\"5\" rx=\"1.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\"/><line x1=\"25\" y1=\"15.5\" x2=\"22\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><line x1=\"35\" y1=\"15.5\" x2=\"32\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><rect x=\"13\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/><rect x=\"44\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "barracks-beacons",
+          "name": "Squad Beacons",
+          "rigSlot": "beacons",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<circle cx=\"15\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"45\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"10.5\" r=\"1.7\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.55\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"barracks-beacons\" data-rig=\"beacons\" shape-rendering=\"geometricPrecision\"><circle cx=\"15\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"45\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"10.5\" r=\"1.7\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.55\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.8,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "barracks-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:roof": {
+                  "dy": 0
+                },
+                "slot:beacons": {
+                  "opacity": 1
+                }
+              }
+            },
+            {
+              "id": "barracks-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:roof": {
+                  "dy": -0.4
+                },
+                "slot:beacons": {
+                  "opacity": 0.45
+                }
+              }
+            },
+            {
+              "id": "barracks-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:roof": {
+                  "dy": 0
+                },
+                "slot:beacons": {
+                  "opacity": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_barracks_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_barracks_idle .rig-root { transform-origin: 30px 30px; }\n.vanguard_barracks_idle .anim-part-0 { transform-origin: 30.00px 30.00px; }\n@keyframes vanguard_barracks_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, -0.40px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_barracks_idle .anim-part-1 { transform-origin: 30.00px 21.00px; animation: vanguard_barracks_idle-kf-p1 1.800s ease-in-out infinite; }\n@keyframes vanguard_barracks_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.45; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_barracks_idle .anim-part-2 { transform-origin: 30.00px 30.00px; animation: vanguard_barracks_idle-kf-p2 1.800s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"barracks-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"8\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"7.5\" width=\"48\" height=\"14\" rx=\"5\" fill=\"#cbd5e1\"/><path d=\"M5 38 L55 38 L55 46 A7 7 0 0 1 48 53 L12 53 A7 7 0 0 1 5 46 Z\" fill=\"#64748b\"/><rect x=\"3\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"3\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"17\" y=\"34\" width=\"26\" height=\"18\" rx=\"3.5\" fill=\"#1e293b\" stroke=\"#0f172a\" stroke-width=\"0.8\"/><rect x=\"19.5\" y=\"36\" width=\"21\" height=\"10\" rx=\"2\" fill=\"#334155\"/><polygon points=\"20.2,48.5 25,44.5 29.8,48.5 28.3,49.8 25,47.0 21.7,49.8\" fill=\"#facc15\"/><polygon points=\"30.2,48.5 35,44.5 39.8,48.5 38.3,49.8 35,47.0 31.7,49.8\" fill=\"#facc15\"/></g>\n    <g data-part-id=\"barracks-roof\" class=\"anim-part-1 rig-roof\"><rect x=\"9.5\" y=\"9.5\" width=\"41\" height=\"22\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"11\" width=\"36\" height=\"5.5\" rx=\"2.5\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"11\" y=\"24.5\" width=\"38\" height=\"5.5\" rx=\"2\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"19\" y=\"15.5\" width=\"22\" height=\"5\" rx=\"1.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\"/><line x1=\"25\" y1=\"15.5\" x2=\"22\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><line x1=\"35\" y1=\"15.5\" x2=\"32\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><rect x=\"13\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/><rect x=\"44\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"barracks-beacons\" class=\"anim-part-2 rig-beacons\"><circle cx=\"15\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"45\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"10.5\" r=\"1.7\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.55\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_barracks\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"barracks-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"8\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"7.5\" width=\"48\" height=\"14\" rx=\"5\" fill=\"#cbd5e1\"/><path d=\"M5 38 L55 38 L55 46 A7 7 0 0 1 48 53 L12 53 A7 7 0 0 1 5 46 Z\" fill=\"#64748b\"/><rect x=\"3\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"8\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#cbd5e1\" stroke=\"#334155\" stroke-width=\"0.75\"/><rect x=\"3\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"48\" y=\"40\" width=\"9\" height=\"12\" rx=\"3\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><rect x=\"17\" y=\"34\" width=\"26\" height=\"18\" rx=\"3.5\" fill=\"#1e293b\" stroke=\"#0f172a\" stroke-width=\"0.8\"/><rect x=\"19.5\" y=\"36\" width=\"21\" height=\"10\" rx=\"2\" fill=\"#334155\"/><polygon points=\"20.2,48.5 25,44.5 29.8,48.5 28.3,49.8 25,47.0 21.7,49.8\" fill=\"#facc15\"/><polygon points=\"30.2,48.5 35,44.5 39.8,48.5 38.3,49.8 35,47.0 31.7,49.8\" fill=\"#facc15\"/></g>\n    <g data-part-id=\"barracks-roof\" class=\"anim-part-1 rig-roof\"><rect x=\"9.5\" y=\"9.5\" width=\"41\" height=\"22\" rx=\"5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"12\" y=\"11\" width=\"36\" height=\"5.5\" rx=\"2.5\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"11\" y=\"24.5\" width=\"38\" height=\"5.5\" rx=\"2\" fill=\"#0284c7\" opacity=\"0.6\"/><rect x=\"19\" y=\"15.5\" width=\"22\" height=\"5\" rx=\"1.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\"/><line x1=\"25\" y1=\"15.5\" x2=\"22\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><line x1=\"35\" y1=\"15.5\" x2=\"32\" y2=\"20.5\" stroke=\"#854d0e\" stroke-width=\"0.8\"/><rect x=\"13\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/><rect x=\"44\" y=\"14\" width=\"3\" height=\"8\" rx=\"1\" fill=\"#e0f2fe\" stroke=\"#0c4a6e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"barracks-beacons\" class=\"anim-part-2 rig-beacons\"><circle cx=\"15\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"45\" cy=\"44\" r=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"10.5\" r=\"1.7\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.55\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-techlab",
+        "name": "Tech Lab",
+        "factionId": "vanguard",
+        "typeId": "techlab",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "2x2"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 80,
+        "defaultAnimSpeed": 1,
+        "tileW": 2,
+        "tileH": 2,
+        "coordinateSpace": {
+          "viewBox": "-6 -6 52 52",
+          "coreBodySize": 40,
+          "paddedCanvasSize": 52,
+          "center": {
+            "x": 20,
+            "y": 20
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#cbd5e1",
+          "secondary": "#64748b",
+          "accent": "#22d3ee",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.9,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Lab Chassis",
+          "short": "Chassis",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "core",
+          "label": "Plasma Containment Core",
+          "short": "Core",
+          "defaultPivot": {
+            "x": 20,
+            "y": 18
+          }
+        },
+        {
+          "id": "dish",
+          "label": "Holo-Dish",
+          "short": "Dish",
+          "defaultPivot": {
+            "x": 31,
+            "y": 11
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "techlab-base",
+          "name": "Lab Chassis",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"3.5\" y=\"4.5\" width=\"33\" height=\"31.5\" rx=\"7\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4.5 25 L35.5 25 L35.5 29.5 A6 6 0 0 1 29.5 35.5 L10.5 35.5 A6 6 0 0 1 4.5 29.5 Z\" fill=\"#64748b\"/><line x1=\"5.5\" y1=\"12\" x2=\"9.5\" y2=\"12\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"16\" x2=\"9.5\" y2=\"16\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"20\" x2=\"9.5\" y2=\"20\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><rect x=\"8\" y=\"29\" width=\"24\" height=\"4.5\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.7\"/><rect x=\"11\" y=\"30.2\" width=\"10\" height=\"1.8\" rx=\"0.8\" fill=\"#e0f2fe\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"techlab-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"3.5\" y=\"4.5\" width=\"33\" height=\"31.5\" rx=\"7\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4.5 25 L35.5 25 L35.5 29.5 A6 6 0 0 1 29.5 35.5 L10.5 35.5 A6 6 0 0 1 4.5 29.5 Z\" fill=\"#64748b\"/><line x1=\"5.5\" y1=\"12\" x2=\"9.5\" y2=\"12\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"16\" x2=\"9.5\" y2=\"16\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"20\" x2=\"9.5\" y2=\"20\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><rect x=\"8\" y=\"29\" width=\"24\" height=\"4.5\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.7\"/><rect x=\"11\" y=\"30.2\" width=\"10\" height=\"1.8\" rx=\"0.8\" fill=\"#e0f2fe\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "techlab-core",
+          "name": "Plasma Containment Core",
+          "rigSlot": "core",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 18
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<circle cx=\"20\" cy=\"18\" r=\"10.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><circle cx=\"20\" cy=\"18\" r=\"8\" fill=\"#22d3ee\" stroke=\"#0e7490\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"18\" r=\"4.8\" fill=\"#a5f3fc\"/><circle cx=\"18.2\" cy=\"16\" r=\"2\" fill=\"#ffffff\" opacity=\"0.9\"/><rect x=\"18.5\" y=\"7\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"18.5\" y=\"25.5\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"9\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"27.5\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"techlab-core\" data-rig=\"core\" shape-rendering=\"geometricPrecision\"><circle cx=\"20\" cy=\"18\" r=\"10.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><circle cx=\"20\" cy=\"18\" r=\"8\" fill=\"#22d3ee\" stroke=\"#0e7490\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"18\" r=\"4.8\" fill=\"#a5f3fc\"/><circle cx=\"18.2\" cy=\"16\" r=\"2\" fill=\"#ffffff\" opacity=\"0.9\"/><rect x=\"18.5\" y=\"7\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"18.5\" y=\"25.5\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"9\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"27.5\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "techlab-dish",
+          "name": "Holo-Dish",
+          "rigSlot": "dish",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 31,
+            "y": 11
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<circle cx=\"31\" cy=\"11\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.6\"/><path d=\"M27.5 8.5 A4.5 4.5 0 0 1 34.5 8.5 L31 11 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><circle cx=\"31\" cy=\"6.8\" r=\"0.9\" fill=\"#38bdf8\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"techlab-dish\" data-rig=\"dish\" shape-rendering=\"geometricPrecision\"><circle cx=\"31\" cy=\"11\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.6\"/><path d=\"M27.5 8.5 A4.5 4.5 0 0 1 34.5 8.5 L31 11 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><circle cx=\"31\" cy=\"6.8\" r=\"0.9\" fill=\"#38bdf8\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.5,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "techlab-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:core": {
+                  "scale": 0.96,
+                  "opacity": 0.92
+                },
+                "slot:dish": {
+                  "rotate": -18
+                }
+              }
+            },
+            {
+              "id": "techlab-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:core": {
+                  "scale": 1.06,
+                  "opacity": 1
+                },
+                "slot:dish": {
+                  "rotate": 18
+                }
+              }
+            },
+            {
+              "id": "techlab-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:core": {
+                  "scale": 0.96,
+                  "opacity": 0.92
+                },
+                "slot:dish": {
+                  "rotate": -18
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_techlab_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_techlab_idle .rig-root { transform-origin: 20px 20px; }\n.vanguard_techlab_idle .anim-part-0 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_techlab_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(0.960); opacity: 0.92; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.060); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(0.960); opacity: 0.92; } }\n.vanguard_techlab_idle .anim-part-1 { transform-origin: 20.00px 18.00px; animation: vanguard_techlab_idle-kf-p1 1.500s ease-in-out infinite; }\n@keyframes vanguard_techlab_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(-18.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(18.0deg) scale(1.000); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(-18.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_techlab_idle .anim-part-2 { transform-origin: 31.00px 11.00px; animation: vanguard_techlab_idle-kf-p2 1.500s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"techlab-base\" class=\"anim-part-0 rig-base\"><rect x=\"3.5\" y=\"4.5\" width=\"33\" height=\"31.5\" rx=\"7\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4.5 25 L35.5 25 L35.5 29.5 A6 6 0 0 1 29.5 35.5 L10.5 35.5 A6 6 0 0 1 4.5 29.5 Z\" fill=\"#64748b\"/><line x1=\"5.5\" y1=\"12\" x2=\"9.5\" y2=\"12\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"16\" x2=\"9.5\" y2=\"16\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"20\" x2=\"9.5\" y2=\"20\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><rect x=\"8\" y=\"29\" width=\"24\" height=\"4.5\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.7\"/><rect x=\"11\" y=\"30.2\" width=\"10\" height=\"1.8\" rx=\"0.8\" fill=\"#e0f2fe\"/></g>\n    <g data-part-id=\"techlab-core\" class=\"anim-part-1 rig-core\"><circle cx=\"20\" cy=\"18\" r=\"10.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><circle cx=\"20\" cy=\"18\" r=\"8\" fill=\"#22d3ee\" stroke=\"#0e7490\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"18\" r=\"4.8\" fill=\"#a5f3fc\"/><circle cx=\"18.2\" cy=\"16\" r=\"2\" fill=\"#ffffff\" opacity=\"0.9\"/><rect x=\"18.5\" y=\"7\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"18.5\" y=\"25.5\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"9\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"27.5\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"techlab-dish\" class=\"anim-part-2 rig-dish\"><circle cx=\"31\" cy=\"11\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.6\"/><path d=\"M27.5 8.5 A4.5 4.5 0 0 1 34.5 8.5 L31 11 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><circle cx=\"31\" cy=\"6.8\" r=\"0.9\" fill=\"#38bdf8\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_techlab\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"techlab-base\" class=\"anim-part-0 rig-base\"><rect x=\"3.5\" y=\"4.5\" width=\"33\" height=\"31.5\" rx=\"7\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.95\" stroke-linejoin=\"round\"/><path d=\"M4.5 25 L35.5 25 L35.5 29.5 A6 6 0 0 1 29.5 35.5 L10.5 35.5 A6 6 0 0 1 4.5 29.5 Z\" fill=\"#64748b\"/><line x1=\"5.5\" y1=\"12\" x2=\"9.5\" y2=\"12\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"16\" x2=\"9.5\" y2=\"16\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"5.5\" y1=\"20\" x2=\"9.5\" y2=\"20\" stroke=\"#475569\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><rect x=\"8\" y=\"29\" width=\"24\" height=\"4.5\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.7\"/><rect x=\"11\" y=\"30.2\" width=\"10\" height=\"1.8\" rx=\"0.8\" fill=\"#e0f2fe\"/></g>\n    <g data-part-id=\"techlab-core\" class=\"anim-part-1 rig-core\"><circle cx=\"20\" cy=\"18\" r=\"10.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><circle cx=\"20\" cy=\"18\" r=\"8\" fill=\"#22d3ee\" stroke=\"#0e7490\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"18\" r=\"4.8\" fill=\"#a5f3fc\"/><circle cx=\"18.2\" cy=\"16\" r=\"2\" fill=\"#ffffff\" opacity=\"0.9\"/><rect x=\"18.5\" y=\"7\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"18.5\" y=\"25.5\" width=\"3\" height=\"3.5\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"9\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/><rect x=\"27.5\" y=\"16.5\" width=\"3.5\" height=\"3\" rx=\"0.8\" fill=\"#e2e8f0\" stroke=\"#334155\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"techlab-dish\" class=\"anim-part-2 rig-dish\"><circle cx=\"31\" cy=\"11\" r=\"2.2\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.6\"/><path d=\"M27.5 8.5 A4.5 4.5 0 0 1 34.5 8.5 L31 11 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><circle cx=\"31\" cy=\"6.8\" r=\"0.9\" fill=\"#38bdf8\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-factory",
+        "name": "Factory",
+        "factionId": "vanguard",
+        "typeId": "factory",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "3x3"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 120,
+        "defaultAnimSpeed": 1,
+        "tileW": 3,
+        "tileH": 3,
+        "coordinateSpace": {
+          "viewBox": "-8 -8 76 76",
+          "coreBodySize": 60,
+          "paddedCanvasSize": 76,
+          "center": {
+            "x": 30,
+            "y": 30
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#64748b",
+          "secondary": "#475569",
+          "accent": "#facc15",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.95,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Assembly Hall",
+          "short": "Hall",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        },
+        {
+          "id": "gantry",
+          "label": "Hazard Gantry Roof",
+          "short": "Gantry",
+          "defaultPivot": {
+            "x": 30,
+            "y": 18
+          }
+        },
+        {
+          "id": "gear",
+          "label": "Assembly Gear",
+          "short": "Gear",
+          "defaultPivot": {
+            "x": 30,
+            "y": 38
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "factory-base",
+          "name": "Assembly Hall",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"7\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"8\" width=\"48\" height=\"14\" rx=\"4\" fill=\"#94a3b8\"/><path d=\"M5 38 L55 38 L55 47 A6 6 0 0 1 49 53 L11 53 A6 6 0 0 1 5 47 Z\" fill=\"#475569\"/><rect x=\"2.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"51.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"14\" y=\"27\" width=\"32\" height=\"23\" rx=\"4\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"9\" y=\"2.5\" width=\"8\" height=\"10\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><ellipse cx=\"13\" cy=\"3.8\" rx=\"3\" ry=\"1.3\" fill=\"#0f172a\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"factory-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"7\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"8\" width=\"48\" height=\"14\" rx=\"4\" fill=\"#94a3b8\"/><path d=\"M5 38 L55 38 L55 47 A6 6 0 0 1 49 53 L11 53 A6 6 0 0 1 5 47 Z\" fill=\"#475569\"/><rect x=\"2.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"51.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"14\" y=\"27\" width=\"32\" height=\"23\" rx=\"4\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"9\" y=\"2.5\" width=\"8\" height=\"10\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><ellipse cx=\"13\" cy=\"3.8\" rx=\"3\" ry=\"1.3\" fill=\"#0f172a\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "factory-gantry",
+          "name": "Hazard Gantry Roof",
+          "rigSlot": "gantry",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 18
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"9\" y=\"10\" width=\"42\" height=\"15\" rx=\"4.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"11.5\" y=\"11.5\" width=\"37\" height=\"3.5\" rx=\"1.5\" fill=\"#fef08a\"/><polygon points=\"15,24 19,15 22,15 18,24\" fill=\"#475569\"/><polygon points=\"27,24 31,15 34,15 30,24\" fill=\"#475569\"/><polygon points=\"39,24 43,15 46,15 42,24\" fill=\"#475569\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"factory-gantry\" data-rig=\"gantry\" shape-rendering=\"geometricPrecision\"><rect x=\"9\" y=\"10\" width=\"42\" height=\"15\" rx=\"4.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"11.5\" y=\"11.5\" width=\"37\" height=\"3.5\" rx=\"1.5\" fill=\"#fef08a\"/><polygon points=\"15,24 19,15 22,15 18,24\" fill=\"#475569\"/><polygon points=\"27,24 31,15 34,15 30,24\" fill=\"#475569\"/><polygon points=\"39,24 43,15 46,15 42,24\" fill=\"#475569\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "factory-gear",
+          "name": "Assembly Gear",
+          "rigSlot": "gear",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 38
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<polygon points=\"30,25.5 32.5,28.5 36.2,27.0 36.8,30.8 40.6,31.4 39.1,35.1 42.5,38.0 39.1,40.9 40.6,44.6 36.8,45.2 36.2,49.0 32.5,47.5 30,50.5 27.5,47.5 23.8,49.0 23.2,45.2 19.4,44.6 20.9,40.9 17.5,38.0 20.9,35.1 19.4,31.4 23.2,30.8 23.8,27.0 27.5,28.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"38\" r=\"6\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"38\" r=\"2.6\" fill=\"#334155\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"factory-gear\" data-rig=\"gear\" shape-rendering=\"geometricPrecision\"><polygon points=\"30,25.5 32.5,28.5 36.2,27.0 36.8,30.8 40.6,31.4 39.1,35.1 42.5,38.0 39.1,40.9 40.6,44.6 36.8,45.2 36.2,49.0 32.5,47.5 30,50.5 27.5,47.5 23.8,49.0 23.2,45.2 19.4,44.6 20.9,40.9 17.5,38.0 20.9,35.1 19.4,31.4 23.2,30.8 23.8,27.0 27.5,28.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"38\" r=\"6\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"38\" r=\"2.6\" fill=\"#334155\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 3.2,
+          "easing": "linear",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "factory-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:gear": {
+                  "rotate": 0
+                },
+                "slot:gantry": {
+                  "dy": 0
+                }
+              }
+            },
+            {
+              "id": "factory-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:gear": {
+                  "rotate": 180
+                },
+                "slot:gantry": {
+                  "dy": -0.35
+                }
+              }
+            },
+            {
+              "id": "factory-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:gear": {
+                  "rotate": 360
+                },
+                "slot:gantry": {
+                  "dy": 0
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_factory_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_factory_idle .rig-root { transform-origin: 30px 30px; }\n.vanguard_factory_idle .anim-part-0 { transform-origin: 30.00px 30.00px; }\n@keyframes vanguard_factory_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, -0.35px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_factory_idle .anim-part-1 { transform-origin: 30.00px 18.00px; animation: vanguard_factory_idle-kf-p1 3.200s linear infinite; }\n@keyframes vanguard_factory_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(180.0deg) scale(1.000); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(360.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_factory_idle .anim-part-2 { transform-origin: 30.00px 38.00px; animation: vanguard_factory_idle-kf-p2 3.200s linear infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"factory-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"7\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"8\" width=\"48\" height=\"14\" rx=\"4\" fill=\"#94a3b8\"/><path d=\"M5 38 L55 38 L55 47 A6 6 0 0 1 49 53 L11 53 A6 6 0 0 1 5 47 Z\" fill=\"#475569\"/><rect x=\"2.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"51.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"14\" y=\"27\" width=\"32\" height=\"23\" rx=\"4\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"9\" y=\"2.5\" width=\"8\" height=\"10\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><ellipse cx=\"13\" cy=\"3.8\" rx=\"3\" ry=\"1.3\" fill=\"#0f172a\"/></g>\n    <g data-part-id=\"factory-gantry\" class=\"anim-part-1 rig-gantry\"><rect x=\"9\" y=\"10\" width=\"42\" height=\"15\" rx=\"4.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"11.5\" y=\"11.5\" width=\"37\" height=\"3.5\" rx=\"1.5\" fill=\"#fef08a\"/><polygon points=\"15,24 19,15 22,15 18,24\" fill=\"#475569\"/><polygon points=\"27,24 31,15 34,15 30,24\" fill=\"#475569\"/><polygon points=\"39,24 43,15 46,15 42,24\" fill=\"#475569\"/></g>\n    <g data-part-id=\"factory-gear\" class=\"anim-part-2 rig-gear\"><polygon points=\"30,25.5 32.5,28.5 36.2,27.0 36.8,30.8 40.6,31.4 39.1,35.1 42.5,38.0 39.1,40.9 40.6,44.6 36.8,45.2 36.2,49.0 32.5,47.5 30,50.5 27.5,47.5 23.8,49.0 23.2,45.2 19.4,44.6 20.9,40.9 17.5,38.0 20.9,35.1 19.4,31.4 23.2,30.8 23.8,27.0 27.5,28.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"38\" r=\"6\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"38\" r=\"2.6\" fill=\"#334155\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_factory\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"factory-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"6\" width=\"52\" height=\"48\" rx=\"7\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><rect x=\"6\" y=\"8\" width=\"48\" height=\"14\" rx=\"4\" fill=\"#94a3b8\"/><path d=\"M5 38 L55 38 L55 47 A6 6 0 0 1 49 53 L11 53 A6 6 0 0 1 5 47 Z\" fill=\"#475569\"/><rect x=\"2.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"51.5\" y=\"18\" width=\"6\" height=\"24\" rx=\"2.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.85\"/><rect x=\"14\" y=\"27\" width=\"32\" height=\"23\" rx=\"4\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"9\" y=\"2.5\" width=\"8\" height=\"10\" rx=\"2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><ellipse cx=\"13\" cy=\"3.8\" rx=\"3\" ry=\"1.3\" fill=\"#0f172a\"/></g>\n    <g data-part-id=\"factory-gantry\" class=\"anim-part-1 rig-gantry\"><rect x=\"9\" y=\"10\" width=\"42\" height=\"15\" rx=\"4.5\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><rect x=\"11.5\" y=\"11.5\" width=\"37\" height=\"3.5\" rx=\"1.5\" fill=\"#fef08a\"/><polygon points=\"15,24 19,15 22,15 18,24\" fill=\"#475569\"/><polygon points=\"27,24 31,15 34,15 30,24\" fill=\"#475569\"/><polygon points=\"39,24 43,15 46,15 42,24\" fill=\"#475569\"/></g>\n    <g data-part-id=\"factory-gear\" class=\"anim-part-2 rig-gear\"><polygon points=\"30,25.5 32.5,28.5 36.2,27.0 36.8,30.8 40.6,31.4 39.1,35.1 42.5,38.0 39.1,40.9 40.6,44.6 36.8,45.2 36.2,49.0 32.5,47.5 30,50.5 27.5,47.5 23.8,49.0 23.2,45.2 19.4,44.6 20.9,40.9 17.5,38.0 20.9,35.1 19.4,31.4 23.2,30.8 23.8,27.0 27.5,28.5\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\" stroke-linejoin=\"round\"/><circle cx=\"30\" cy=\"38\" r=\"6\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"38\" r=\"2.6\" fill=\"#334155\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-starport",
+        "name": "Starport",
+        "factionId": "vanguard",
+        "typeId": "starport",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "3x3"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 120,
+        "defaultAnimSpeed": 1,
+        "tileW": 3,
+        "tileH": 3,
+        "coordinateSpace": {
+          "viewBox": "-8 -8 76 76",
+          "coreBodySize": 60,
+          "paddedCanvasSize": 76,
+          "center": {
+            "x": 30,
+            "y": 30
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#475569",
+          "secondary": "#1e293b",
+          "accent": "#facc15",
+          "ink": "#0f172a",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.95,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Aerospace Landing Pad",
+          "short": "Pad",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        },
+        {
+          "id": "tower",
+          "label": "Control Tower",
+          "short": "Tower",
+          "defaultPivot": {
+            "x": 13,
+            "y": 14
+          }
+        },
+        {
+          "id": "beacons",
+          "label": "Approach Beacons",
+          "short": "Beacons",
+          "defaultPivot": {
+            "x": 30,
+            "y": 30
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "starport-base",
+          "name": "Aerospace Landing Pad",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<polygon points=\"12,3.5 48,3.5 56.5,12 56.5,48 48,56.5 12,56.5 3.5,48 3.5,12\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><polygon points=\"13,5.5 47,5.5 54,12.5 54,23 6,23 6,12.5\" fill=\"#64748b\"/><rect x=\"4.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><rect x=\"50.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"31\" r=\"18.5\" fill=\"#1e293b\" stroke=\"#334155\" stroke-width=\"0.9\"/><circle cx=\"30\" cy=\"31\" r=\"15.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><path d=\"M22 23 L25.2 23 L25.2 29.4 L34.8 29.4 L34.8 23 L38 23 L38 39 L34.8 39 L34.8 32.6 L25.2 32.6 L25.2 39 L22 39 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><rect x=\"23\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"35.8\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"25.5\" y=\"30.3\" width=\"9\" height=\"1.2\" rx=\"0.5\" fill=\"#fef08a\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"starport-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><polygon points=\"12,3.5 48,3.5 56.5,12 56.5,48 48,56.5 12,56.5 3.5,48 3.5,12\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><polygon points=\"13,5.5 47,5.5 54,12.5 54,23 6,23 6,12.5\" fill=\"#64748b\"/><rect x=\"4.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><rect x=\"50.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"31\" r=\"18.5\" fill=\"#1e293b\" stroke=\"#334155\" stroke-width=\"0.9\"/><circle cx=\"30\" cy=\"31\" r=\"15.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><path d=\"M22 23 L25.2 23 L25.2 29.4 L34.8 29.4 L34.8 23 L38 23 L38 39 L34.8 39 L34.8 32.6 L25.2 32.6 L25.2 39 L22 39 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><rect x=\"23\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"35.8\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"25.5\" y=\"30.3\" width=\"9\" height=\"1.2\" rx=\"0.5\" fill=\"#fef08a\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "starport-tower",
+          "name": "Control Tower",
+          "rigSlot": "tower",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 13,
+            "y": 14
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<rect x=\"6.5\" y=\"6.5\" width=\"13\" height=\"14\" rx=\"3.5\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"8.5\" y=\"8.5\" width=\"9\" height=\"6\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.65\"/><rect x=\"9.5\" y=\"9.5\" width=\"4\" height=\"2\" rx=\"0.8\" fill=\"#e0f2fe\"/><circle cx=\"16.5\" cy=\"17.5\" r=\"1.4\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"starport-tower\" data-rig=\"tower\" shape-rendering=\"geometricPrecision\"><rect x=\"6.5\" y=\"6.5\" width=\"13\" height=\"14\" rx=\"3.5\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"8.5\" y=\"8.5\" width=\"9\" height=\"6\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.65\"/><rect x=\"9.5\" y=\"9.5\" width=\"4\" height=\"2\" rx=\"0.8\" fill=\"#e0f2fe\"/><circle cx=\"16.5\" cy=\"17.5\" r=\"1.4\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "starport-beacons",
+          "name": "Approach Beacons",
+          "rigSlot": "beacons",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 30,
+            "y": 30
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.95
+          },
+          "svgMarkup": "<circle cx=\"48\" cy=\"11\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"11\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"49\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"6.5\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.55\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" data-part-id=\"starport-beacons\" data-rig=\"beacons\" shape-rendering=\"geometricPrecision\"><circle cx=\"48\" cy=\"11\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"11\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"49\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"6.5\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.55\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.4,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "starport-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:beacons": {
+                  "opacity": 1,
+                  "scale": 1
+                }
+              }
+            },
+            {
+              "id": "starport-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:beacons": {
+                  "opacity": 0.35,
+                  "scale": 1.04
+                }
+              }
+            },
+            {
+              "id": "starport-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:beacons": {
+                  "opacity": 1,
+                  "scale": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_starport_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_starport_idle .rig-root { transform-origin: 30px 30px; }\n.vanguard_starport_idle .anim-part-0 { transform-origin: 30.00px 30.00px; }\n.vanguard_starport_idle .anim-part-1 { transform-origin: 13.00px 14.00px; }\n@keyframes vanguard_starport_idle-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.040); opacity: 0.35; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_starport_idle .anim-part-2 { transform-origin: 30.00px 30.00px; animation: vanguard_starport_idle-kf-p2 1.400s ease-in-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"starport-base\" class=\"anim-part-0 rig-base\"><polygon points=\"12,3.5 48,3.5 56.5,12 56.5,48 48,56.5 12,56.5 3.5,48 3.5,12\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><polygon points=\"13,5.5 47,5.5 54,12.5 54,23 6,23 6,12.5\" fill=\"#64748b\"/><rect x=\"4.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><rect x=\"50.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"31\" r=\"18.5\" fill=\"#1e293b\" stroke=\"#334155\" stroke-width=\"0.9\"/><circle cx=\"30\" cy=\"31\" r=\"15.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><path d=\"M22 23 L25.2 23 L25.2 29.4 L34.8 29.4 L34.8 23 L38 23 L38 39 L34.8 39 L34.8 32.6 L25.2 32.6 L25.2 39 L22 39 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><rect x=\"23\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"35.8\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"25.5\" y=\"30.3\" width=\"9\" height=\"1.2\" rx=\"0.5\" fill=\"#fef08a\"/></g>\n    <g data-part-id=\"starport-tower\" class=\"anim-part-1 rig-tower\"><rect x=\"6.5\" y=\"6.5\" width=\"13\" height=\"14\" rx=\"3.5\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"8.5\" y=\"8.5\" width=\"9\" height=\"6\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.65\"/><rect x=\"9.5\" y=\"9.5\" width=\"4\" height=\"2\" rx=\"0.8\" fill=\"#e0f2fe\"/><circle cx=\"16.5\" cy=\"17.5\" r=\"1.4\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"starport-beacons\" class=\"anim-part-2 rig-beacons\"><circle cx=\"48\" cy=\"11\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"11\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"49\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"6.5\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.55\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"120\" viewBox=\"-8 -8 76 76\" overflow=\"visible\" class=\"vanguard_starport\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"starport-base\" class=\"anim-part-0 rig-base\"><polygon points=\"12,3.5 48,3.5 56.5,12 56.5,48 48,56.5 12,56.5 3.5,48 3.5,12\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"1.0\" stroke-linejoin=\"round\"/><polygon points=\"13,5.5 47,5.5 54,12.5 54,23 6,23 6,12.5\" fill=\"#64748b\"/><rect x=\"4.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><rect x=\"50.5\" y=\"21\" width=\"5\" height=\"18\" rx=\"2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"30\" cy=\"31\" r=\"18.5\" fill=\"#1e293b\" stroke=\"#334155\" stroke-width=\"0.9\"/><circle cx=\"30\" cy=\"31\" r=\"15.5\" fill=\"none\" stroke=\"#38bdf8\" stroke-width=\"1.1\" stroke-dasharray=\"4 3\"/><path d=\"M22 23 L25.2 23 L25.2 29.4 L34.8 29.4 L34.8 23 L38 23 L38 39 L34.8 39 L34.8 32.6 L25.2 32.6 L25.2 39 L22 39 Z\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.65\" stroke-linejoin=\"round\"/><rect x=\"23\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"35.8\" y=\"24\" width=\"1.2\" height=\"14\" rx=\"0.5\" fill=\"#fef08a\"/><rect x=\"25.5\" y=\"30.3\" width=\"9\" height=\"1.2\" rx=\"0.5\" fill=\"#fef08a\"/></g>\n    <g data-part-id=\"starport-tower\" class=\"anim-part-1 rig-tower\"><rect x=\"6.5\" y=\"6.5\" width=\"13\" height=\"14\" rx=\"3.5\" fill=\"#cbd5e1\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"8.5\" y=\"8.5\" width=\"9\" height=\"6\" rx=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.65\"/><rect x=\"9.5\" y=\"9.5\" width=\"4\" height=\"2\" rx=\"0.8\" fill=\"#e0f2fe\"/><circle cx=\"16.5\" cy=\"17.5\" r=\"1.4\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/></g>\n    <g data-part-id=\"starport-beacons\" class=\"anim-part-2 rig-beacons\"><circle cx=\"48\" cy=\"11\" r=\"2.2\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.6\"/><circle cx=\"11\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"49\" cy=\"49\" r=\"2.2\" fill=\"#fef08a\" stroke=\"#854d0e\" stroke-width=\"0.6\"/><circle cx=\"30\" cy=\"6.5\" r=\"1.8\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.55\"/></g>\n  </g>\n</svg>"
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "bundleType": "character",
+      "exportedAt": "2026-12-20T23:59:00.000Z",
+      "meta": {
+        "id": "bldg-vanguard-turret",
+        "name": "Missile Turret",
+        "factionId": "vanguard",
+        "typeId": "turret",
+        "category": "building",
+        "customTags": [
+          "vanguard",
+          "building",
+          "2x2"
+        ],
+        "squadId": "vanguard-buildings",
+        "exportPixelSize": 80,
+        "defaultAnimSpeed": 1,
+        "tileW": 2,
+        "tileH": 2,
+        "coordinateSpace": {
+          "viewBox": "-6 -6 52 52",
+          "coreBodySize": 40,
+          "paddedCanvasSize": 52,
+          "center": {
+            "x": 20,
+            "y": 20
+          },
+          "facing": "top-down"
+        }
+      },
+      "visuals": {
+        "palette": {
+          "primary": "#64748b",
+          "secondary": "#334155",
+          "accent": "#ef4444",
+          "ink": "#1e293b",
+          "teamAccent": "#38bdf8"
+        },
+        "strokeWidth": 0.9,
+        "celHighlight": true,
+        "halftoneShadow": false
+      },
+      "rigs": [
+        {
+          "id": "base",
+          "label": "Reinforced Pedestal",
+          "short": "Base",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "beacon",
+          "label": "Pedestal Status Lights",
+          "short": "Lights",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        },
+        {
+          "id": "turret",
+          "label": "Twin-Pod Missile Launcher",
+          "short": "Turret",
+          "defaultPivot": {
+            "x": 20,
+            "y": 20
+          }
+        }
+      ],
+      "parts": [
+        {
+          "drawOrder": 0,
+          "id": "turret-base",
+          "name": "Reinforced Pedestal",
+          "rigSlot": "base",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"4\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"4\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><circle cx=\"20\" cy=\"20\" r=\"14\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"20\" cy=\"20\" r=\"10.5\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"20\" r=\"12.2\" fill=\"none\" stroke=\"#facc15\" stroke-width=\"0.85\" stroke-dasharray=\"3.5 2.5\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"turret-base\" data-rig=\"base\" shape-rendering=\"geometricPrecision\"><rect x=\"4\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"4\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><circle cx=\"20\" cy=\"20\" r=\"14\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"20\" cy=\"20\" r=\"10.5\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"20\" r=\"12.2\" fill=\"none\" stroke=\"#facc15\" stroke-width=\"0.85\" stroke-dasharray=\"3.5 2.5\"/></svg>"
+        },
+        {
+          "drawOrder": 1,
+          "id": "turret-beacon",
+          "name": "Pedestal Status Lights",
+          "rigSlot": "beacon",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<circle cx=\"8.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"8.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"turret-beacon\" data-rig=\"beacon\" shape-rendering=\"geometricPrecision\"><circle cx=\"8.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"8.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/></svg>"
+        },
+        {
+          "drawOrder": 2,
+          "id": "turret-launcher",
+          "name": "Twin-Pod Missile Launcher",
+          "rigSlot": "turret",
+          "visible": true,
+          "transform": {
+            "offsetX": 0,
+            "offsetY": 0,
+            "rotation": 0,
+            "scale": 1,
+            "flipX": false,
+            "flipY": false
+          },
+          "pivot": {
+            "x": 20,
+            "y": 20
+          },
+          "colorOverrides": {
+            "fill": null,
+            "stroke": null,
+            "strokeWidth": 0.9
+          },
+          "svgMarkup": "<rect x=\"9.5\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"10.5\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"10.5,9 12.75,4.5 15,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"24\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"25\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"25,9 27.25,4.5 29.5,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"13.5\" y=\"12.5\" width=\"13\" height=\"14.5\" rx=\"4\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><rect x=\"15.5\" y=\"14\" width=\"9\" height=\"4.5\" rx=\"2\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"15.5\" y=\"25.5\" width=\"9\" height=\"3.5\" rx=\"1.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><circle cx=\"20\" cy=\"14\" r=\"2.7\" fill=\"#22d3ee\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"19.3\" cy=\"13.3\" r=\"0.9\" fill=\"#ffffff\"/>",
+          "standaloneSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" data-part-id=\"turret-launcher\" data-rig=\"turret\" shape-rendering=\"geometricPrecision\"><rect x=\"9.5\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"10.5\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"10.5,9 12.75,4.5 15,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"24\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"25\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"25,9 27.25,4.5 29.5,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"13.5\" y=\"12.5\" width=\"13\" height=\"14.5\" rx=\"4\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><rect x=\"15.5\" y=\"14\" width=\"9\" height=\"4.5\" rx=\"2\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"15.5\" y=\"25.5\" width=\"9\" height=\"3.5\" rx=\"1.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><circle cx=\"20\" cy=\"14\" r=\"2.7\" fill=\"#22d3ee\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"19.3\" cy=\"13.3\" r=\"0.9\" fill=\"#ffffff\"/></svg>"
+        }
+      ],
+      "animations": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "duration": 1.8,
+          "easing": "ease-in-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "turret-idle-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:beacon": {
+                  "opacity": 1
+                }
+              }
+            },
+            {
+              "id": "turret-idle-kf-1",
+              "time": 50,
+              "partStates": {
+                "slot:beacon": {
+                  "opacity": 0.35
+                }
+              }
+            },
+            {
+              "id": "turret-idle-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:beacon": {
+                  "opacity": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_turret_idle\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_turret_idle .rig-root { transform-origin: 20px 20px; }\n.vanguard_turret_idle .anim-part-0 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_turret_idle-kf-p1 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 50.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 0.35; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_turret_idle .anim-part-1 { transform-origin: 20.00px 20.00px; animation: vanguard_turret_idle-kf-p1 1.800s ease-in-out infinite; }\n.vanguard_turret_idle .anim-part-2 { transform-origin: 20.00px 20.00px; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"turret-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"4\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><circle cx=\"20\" cy=\"20\" r=\"14\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"20\" cy=\"20\" r=\"10.5\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"20\" r=\"12.2\" fill=\"none\" stroke=\"#facc15\" stroke-width=\"0.85\" stroke-dasharray=\"3.5 2.5\"/></g>\n    <g data-part-id=\"turret-beacon\" class=\"anim-part-1 rig-beacon\"><circle cx=\"8.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"8.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/></g>\n    <g data-part-id=\"turret-launcher\" class=\"anim-part-2 rig-turret\"><rect x=\"9.5\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"10.5\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"10.5,9 12.75,4.5 15,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"24\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"25\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"25,9 27.25,4.5 29.5,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"13.5\" y=\"12.5\" width=\"13\" height=\"14.5\" rx=\"4\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><rect x=\"15.5\" y=\"14\" width=\"9\" height=\"4.5\" rx=\"2\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"15.5\" y=\"25.5\" width=\"9\" height=\"3.5\" rx=\"1.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><circle cx=\"20\" cy=\"14\" r=\"2.7\" fill=\"#22d3ee\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"19.3\" cy=\"13.3\" r=\"0.9\" fill=\"#ffffff\"/></g>\n  </g>\n</svg>"
+        },
+        {
+          "id": "attack",
+          "name": "Fire",
+          "duration": 0.4,
+          "easing": "ease-out",
+          "fxType": "none",
+          "keyframes": [
+            {
+              "id": "turret-attack-kf-0",
+              "time": 0,
+              "partStates": {
+                "slot:turret": {
+                  "dy": 0,
+                  "scale": 1
+                }
+              }
+            },
+            {
+              "id": "turret-attack-kf-1",
+              "time": 30,
+              "partStates": {
+                "slot:turret": {
+                  "dy": 1.6,
+                  "scale": 1.04
+                }
+              }
+            },
+            {
+              "id": "turret-attack-kf-2",
+              "time": 100,
+              "partStates": {
+                "slot:turret": {
+                  "dy": 0,
+                  "scale": 1
+                }
+              }
+            }
+          ],
+          "animatedSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_turret_attack\" shape-rendering=\"geometricPrecision\">\n  <style>.vanguard_turret_attack .rig-root { transform-origin: 20px 20px; }\n.vanguard_turret_attack .anim-part-0 { transform-origin: 20.00px 20.00px; }\n.vanguard_turret_attack .anim-part-1 { transform-origin: 20.00px 20.00px; }\n@keyframes vanguard_turret_attack-kf-p2 { 0.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } 30.0% { transform: translate(0.00px, 1.60px) rotate(0.0deg) scale(1.040); opacity: 1.00; } 100.0% { transform: translate(0.00px, 0.00px) rotate(0.0deg) scale(1.000); opacity: 1.00; } }\n.vanguard_turret_attack .anim-part-2 { transform-origin: 20.00px 20.00px; animation: vanguard_turret_attack-kf-p2 0.400s ease-out infinite; }</style>\n  <g class=\"rig-root\">\n    <g data-part-id=\"turret-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"4\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><circle cx=\"20\" cy=\"20\" r=\"14\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"20\" cy=\"20\" r=\"10.5\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"20\" r=\"12.2\" fill=\"none\" stroke=\"#facc15\" stroke-width=\"0.85\" stroke-dasharray=\"3.5 2.5\"/></g>\n    <g data-part-id=\"turret-beacon\" class=\"anim-part-1 rig-beacon\"><circle cx=\"8.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"8.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/></g>\n    <g data-part-id=\"turret-launcher\" class=\"anim-part-2 rig-turret\"><rect x=\"9.5\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"10.5\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"10.5,9 12.75,4.5 15,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"24\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"25\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"25,9 27.25,4.5 29.5,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"13.5\" y=\"12.5\" width=\"13\" height=\"14.5\" rx=\"4\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><rect x=\"15.5\" y=\"14\" width=\"9\" height=\"4.5\" rx=\"2\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"15.5\" y=\"25.5\" width=\"9\" height=\"3.5\" rx=\"1.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><circle cx=\"20\" cy=\"14\" r=\"2.7\" fill=\"#22d3ee\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"19.3\" cy=\"13.3\" r=\"0.9\" fill=\"#ffffff\"/></g>\n  </g>\n</svg>"
+        }
+      ],
+      "assets": {
+        "staticSvg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"-6 -6 52 52\" overflow=\"visible\" class=\"vanguard_turret\" shape-rendering=\"geometricPrecision\">\n  <g class=\"rig-root\">\n    <g data-part-id=\"turret-base\" class=\"anim-part-0 rig-base\"><rect x=\"4\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"4\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"4\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><rect x=\"27\" y=\"27\" width=\"9\" height=\"9\" rx=\"2.5\" fill=\"#475569\" stroke=\"#1e293b\" stroke-width=\"0.8\"/><circle cx=\"20\" cy=\"20\" r=\"14\" fill=\"#64748b\" stroke=\"#1e293b\" stroke-width=\"0.95\"/><circle cx=\"20\" cy=\"20\" r=\"10.5\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.75\"/><circle cx=\"20\" cy=\"20\" r=\"12.2\" fill=\"none\" stroke=\"#facc15\" stroke-width=\"0.85\" stroke-dasharray=\"3.5 2.5\"/></g>\n    <g data-part-id=\"turret-beacon\" class=\"anim-part-1 rig-beacon\"><circle cx=\"8.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"8.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"8.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/><circle cx=\"31.5\" cy=\"31.5\" r=\"1.3\" fill=\"#fde047\"/></g>\n    <g data-part-id=\"turret-launcher\" class=\"anim-part-2 rig-turret\"><rect x=\"9.5\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"10.5\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"10.5,9 12.75,4.5 15,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"24\" y=\"9\" width=\"6.5\" height=\"17.5\" rx=\"2.2\" fill=\"#94a3b8\" stroke=\"#1e293b\" stroke-width=\"0.85\"/><rect x=\"25\" y=\"13.5\" width=\"4.5\" height=\"3\" rx=\"0.8\" fill=\"#facc15\" stroke=\"#854d0e\" stroke-width=\"0.5\"/><polygon points=\"25,9 27.25,4.5 29.5,9\" fill=\"#ef4444\" stroke=\"#7f1d1d\" stroke-width=\"0.7\" stroke-linejoin=\"round\"/><rect x=\"13.5\" y=\"12.5\" width=\"13\" height=\"14.5\" rx=\"4\" fill=\"#38bdf8\" stroke=\"#0c4a6e\" stroke-width=\"0.9\"/><rect x=\"15.5\" y=\"14\" width=\"9\" height=\"4.5\" rx=\"2\" fill=\"#bae6fd\" opacity=\"0.85\"/><rect x=\"15.5\" y=\"25.5\" width=\"9\" height=\"3.5\" rx=\"1.2\" fill=\"#334155\" stroke=\"#1e293b\" stroke-width=\"0.7\"/><circle cx=\"20\" cy=\"14\" r=\"2.7\" fill=\"#22d3ee\" stroke=\"#0c4a6e\" stroke-width=\"0.75\"/><circle cx=\"19.3\" cy=\"13.3\" r=\"0.9\" fill=\"#ffffff\"/></g>\n  </g>\n</svg>"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9h10c0-5-5-6-5-9s5-4 5-9H7z" fill="#fde047" stroke="#14111f" stroke-width="2" stroke-linejoin="round"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Hourglass</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Hourglass</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">hourglass</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">hourglass</text>
+</svg>

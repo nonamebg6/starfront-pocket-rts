@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="138" viewBox="0 0 104 138">
+<g transform="translate(11, 6)">
+<path d="M 63.509 44.632 L 51.353 46.778 L 55.908 58.251 L 45.216 52.081 L 41.331 63.798 L 37.107 52.199 L 26.6 58.677 L 30.82 47.077 L 18.606 45.285 L 29.295 39.111 L 21.091 29.888 L 33.248 32.029 L 32.891 19.691 L 40.828 29.145 L 48.486 19.464 L 48.488 31.808 L 60.578 29.314 L 52.645 38.772 Z" fill="#facc15" fill-opacity="0.8" stroke="none"/>
+<path d="M 63.509 44.632 L 51.353 46.778 L 55.908 58.251 L 45.216 52.081 L 41.331 63.798 L 37.107 52.199 L 26.6 58.677 L 30.82 47.077 L 18.606 45.285 L 29.295 39.111 L 21.091 29.888 L 33.248 32.029 L 32.891 19.691 L 40.828 29.145 L 48.486 19.464 L 48.488 31.808 L 60.578 29.314 L 52.645 38.772 Z" fill="none" stroke="#14111f" stroke-width="2.8" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 52.173 38.735 L 46.524 42.404 L 49.737 48.323 L 43.347 46.194 L 40.722 52.397 L 38.402 46.074 L 31.916 47.888 L 35.414 42.132 L 29.951 38.193 L 36.632 37.338 L 36.306 30.611 L 41.139 35.302 L 46.195 30.853 L 45.542 37.556 Z" fill="#ffffff" fill-opacity="0.8" stroke="none"/>
+</g>
+<text x="52" y="97.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Explosion /</text>
+<text x="52" y="97.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Explosion /</text>
+<text x="52" y="110.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Splash</text>
+<text x="52" y="110.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Splash</text>
+<text x="52" y="123.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Tank r=38 Splash</text>
+<text x="52" y="123.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Tank r=38 Splash</text>
+</svg>

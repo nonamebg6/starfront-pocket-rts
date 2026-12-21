@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="135" viewBox="0 0 108 135">
+<g transform="translate(10, 6)">
+<path d="M 31 28 L 57 28 Q 62 28 62 33 L 62 59 Q 62 64 57 64 L 31 64 Q 26 64 26 59 L 26 33 Q 26 28 31 28 Z" fill="#475569" stroke="none"/>
+<path d="M 31 28 L 57 28 Q 62 28 62 33 L 62 59 Q 62 64 57 64 L 31 64 Q 26 64 26 59 L 26 33 Q 26 28 31 28 Z" fill="none" stroke="#14111f" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 33 32 L 55 32 Q 58 32 58 35 L 58 57 Q 58 60 55 60 L 33 60 Q 30 60 30 57 L 30 35 Q 30 32 33 32 Z" fill="#334155" stroke="none"/>
+<path d="M 34 42 L 44 49 L 54 42" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Depot (Lowered)</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Depot (Lowered)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</svg>

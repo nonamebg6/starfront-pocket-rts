@@ -7,6 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createAppServer } from '../server.mjs';
+import {
+  BUILDING_BUNDLES,
+  CHARACTER_BUNDLES,
+  MAP_BUNDLES,
+} from '../src/render/CharacterBundleRenderer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -247,6 +252,7 @@ test('HTTP static server serves expected assets with proper Content-Types and bl
     ['/manifest.webmanifest', 'manifest+json'],
     ['/sw.js', 'javascript'],
     ['/assets/icon.svg', 'image/svg+xml'],
+    ['/assets/characters/lotus/monk_lotus_squad_bundle.json', 'application/json'],
   ];
 
   for (const [reqPath, expectedMime] of checks) {
@@ -599,4 +605,45 @@ test('Presence API: tracks active player count, handles leave=1, and ignores mal
   assert.equal(JSON.parse(staleLeave.body.toString('utf8')).online, 1);
   const currentLeave = await httpGet(port, '/api/presence?sid=player_session_02&gen=2&leave=1');
   assert.equal(JSON.parse(currentLeave.body.toString('utf8')).online, 0);
+});
+
+test('HTTP static server serves all 7 active unit, building, and map JSON bundles with HTTP 200 and application/json', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  t.after(async () => {
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const expectedBundleUrls = [
+    '/assets/characters/lotus/monk_lotus_squad_bundle.json',
+    '/assets/characters/vanguard/vanguard_squad_bundle.json',
+    '/assets/characters/swarm/swarm_squad_bundle.json',
+    '/assets/buildings/vanguard/vanguard_buildings_bundle.json',
+    '/assets/buildings/swarm/swarm_buildings_bundle.json',
+    '/assets/buildings/lotus/lotus_buildings_bundle.json',
+    '/assets/maps/arenas_bundle.json',
+  ];
+
+  const registryUrls = new Set([
+    ...Object.values(CHARACTER_BUNDLES).map((b) => b.src),
+    ...Object.values(BUILDING_BUNDLES).map((b) => b.src),
+    ...Object.values(MAP_BUNDLES).map((b) => b.src),
+  ]);
+  assert.equal(registryUrls.size, expectedBundleUrls.length, 'Expected exactly 7 unique bundle URLs in registries');
+  for (const url of expectedBundleUrls) {
+    assert.ok(registryUrls.has(url), `Registry missing bundle URL ${url}`);
+    const res = await httpGet(port, url);
+    assert.equal(res.status, 200, `Expected HTTP 200 for ${url}, got ${res.status}`);
+    assert.ok(
+      String(res.headers['content-type'] || '').includes('application/json'),
+      `Expected application/json Content-Type for ${url}, got "${res.headers['content-type']}"`
+    );
+    const parsed = JSON.parse(res.body);
+    assert.equal(parsed.schemaVersion, '1.0', `${url} schemaVersion`);
+    assert.equal(parsed.bundleType, 'squad', `${url} bundleType`);
+    assert.equal(parsed.unitCount, parsed.characters.length, `${url} unitCount`);
+  }
 });

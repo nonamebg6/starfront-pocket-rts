@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="73" viewBox="0 0 108 73">
+<g transform="translate(24, 6)">
+<path d="M 12 7.5 L 14.1 12.9 L 19.5 15 L 14.1 17.1 L 12 22.5 L 9.9 17.1 L 4.5 15 L 9.9 12.9 Z" fill="#fef08a" stroke="none"/>
+<path d="M 30 4 L 32.52 10.48 L 39 13 L 32.52 15.52 L 30 22 L 27.48 15.52 L 21 13 L 27.48 10.48 Z" fill="#22d3ee" stroke="none"/>
+<path d="M 48 10.5 L 49.82 15.18 L 54.5 17 L 49.82 18.82 L 48 23.5 L 46.18 18.82 L 41.5 17 L 46.18 15.18 Z" fill="#f472b6" stroke="none"/>
+</g>
+<text x="54" y="45.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">4-Point Stars</text>
+<text x="54" y="45.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">4-Point Stars</text>
+<text x="54" y="58.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Astro-Deck Motif</text>
+<text x="54" y="58.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Astro-Deck Motif</text>
+</svg>

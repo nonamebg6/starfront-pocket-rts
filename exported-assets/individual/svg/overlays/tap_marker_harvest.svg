@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="91" viewBox="0 0 112 91">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#38bdf8" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Harvest</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Harvest</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#38bdf8</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#38bdf8</text>
+</svg>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="99" viewBox="0 0 112 99">
+<g transform="translate(16, 6)">
+<rect x="5" y="5" width="70" height="46" fill="rgb(56,189,248)" fill-opacity="0.22" stroke="none"/>
+<rect x="5" y="5" width="70" height="46" fill="none" stroke="#14111f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="5" y="5" width="70" height="46" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="56" y="71.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Lasso Box</text>
+<text x="56" y="71.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Lasso Box</text>
+<text x="56" y="84.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Drag-Select</text>
+<text x="56" y="84.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Drag-Select</text>
+</svg>

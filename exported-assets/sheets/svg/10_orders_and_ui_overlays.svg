@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="672" height="472" viewBox="0 0 672 472">
+<text x="336" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="4.8" stroke-linejoin="round" stroke-miterlimit="2">ORDERS, RALLY, SELECTION &amp; CANVAS OVERLAYS (1:1 SCALE)</text>
+<text x="336" y="31" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="20" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">ORDERS, RALLY, SELECTION &amp; CANVAS OVERLAYS (1:1 SCALE)</text>
+<text x="336" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.86" stroke-linejoin="round" stroke-miterlimit="2">Exact world-unit proportions from ArenaRenderer.js (1 unit = 1px / 1 SVG unit)</text>
+<text x="336" y="56.05" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Exact world-unit proportions from ArenaRenderer.js (1 unit = 1px / 1 SVG unit)</text>
+<line x1="20" y1="75" x2="652" y2="75" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="6 5"/>
+<g transform="translate(22, 85)">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#22c55e" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Move</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Move</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#22c55e</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#22c55e</text>
+</g>
+<g transform="translate(156, 85)">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#ef4444" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Attack</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Attack</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#ef4444</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#ef4444</text>
+</g>
+<g transform="translate(288, 85)">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#38bdf8" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Harvest</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Harvest</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#38bdf8</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#38bdf8</text>
+</g>
+<g transform="translate(414, 85)">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#facc15" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#facc15" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Ability</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Ability</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#facc15</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#facc15</text>
+</g>
+<g transform="translate(540, 85)">
+<g transform="translate(32, 6)">
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#14111f" stroke-width="4.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 41.72 24 A 17.72 17.72 0 1 1 6.28 24 A 17.72 17.72 0 1 1 41.72 24" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-opacity="0.813" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 27.253 24 A 3.253 3.253 0 1 1 20.747 24 A 3.253 3.253 0 1 1 27.253 24" fill="#fbbf24" fill-opacity="0.813" stroke="none"/>
+</g>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tap: Rally</text>
+<text x="56" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tap: Rally</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">#fbbf24</text>
+<text x="56" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">#fbbf24</text>
+</g>
+<g transform="translate(20, 192)">
+<g transform="translate(8, 6)">
+<path d="M 18 50 L 74 32" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M 74 32 L 74 14" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 74 14 L 86 19.476 L 74 23 Z" fill="#facc15" stroke="none"/>
+<path d="M 74 14 L 86 19.476 L 74 23 Z" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 22 50 A 4 4 0 1 1 14 50 A 4 4 0 1 1 22 50" fill="#facc15" stroke="none"/>
+<path d="M 22 50 A 4 4 0 1 1 14 50 A 4 4 0 1 1 22 50" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="58" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Walk Rally &amp; Flag</text>
+<text x="58" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Walk Rally &amp; Flag</text>
+<text x="58" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Standard Building</text>
+<text x="58" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Standard Building</text>
+</g>
+<g transform="translate(150, 190)">
+<g transform="translate(8, 6)">
+<path d="M 20 54 L 78 38" fill="none" stroke="#ff2e93" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M 89.396 38 A 11.396 11.396 0 1 1 66.604 38 A 11.396 11.396 0 1 1 89.396 38" fill="none" stroke="#14111f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 89.396 38 A 11.396 11.396 0 1 1 66.604 38 A 11.396 11.396 0 1 1 89.396 38" fill="none" stroke="#ff2e93" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 78 30 L 84 38 L 78 46 L 72 38 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 78 30 L 84 38 L 78 46 L 72 38 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 65 11 L 91 11 Q 96 11 96 16 L 96 20 Q 96 25 91 25 L 65 25 Q 60 25 60 20 L 60 16 Q 60 11 65 11 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 65 11 L 91 11 Q 96 11 96 16 L 96 20 Q 96 25 91 25 L 65 25 Q 60 25 60 20 L 60 16 Q 60 11 65 11 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="78" y="18.5" font-family="'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">WARP</text>
+<path d="M 24 54 A 4 4 0 1 1 16 54 A 4 4 0 1 1 24 54" fill="#ff2e93" stroke="none"/>
+<path d="M 24 54 A 4 4 0 1 1 16 54 A 4 4 0 1 1 24 54" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="62" y="87.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Warp Rally Beacon</text>
+<text x="62" y="87.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Warp Rally Beacon</text>
+<text x="62" y="100.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Lotus Inside-Field</text>
+<text x="62" y="100.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Lotus Inside-Field</text>
+</g>
+<g transform="translate(288, 197)">
+<g transform="translate(27, 6)">
+<path d="M 38.5 40.5 A 9.5 5.2 0 1 1 19.5 40.5 A 9.5 5.2 0 1 1 38.5 40.5" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 7 0 A 8 10 0 1 1 -9 0 A 8 10 0 1 1 7 0" transform="matrix(0 -1 1 0 27 35)" fill="#ff2e93" stroke="none"/>
+<path d="M 7 0 A 8 10 0 1 1 -9 0 A 8 10 0 1 1 7 0" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11.798 -6 A 3.4 3.4 0 1 1 4.998 -6 A 3.4 3.4 0 1 1 11.798 -6 L 9.002 6 A 3.4 3.4 0 1 1 2.202 6 A 3.4 3.4 0 1 1 9.002 6" transform="matrix(0 -1 1 0 27 35)" fill="#f9a8d4" stroke="none"/>
+<path d="M 11.798 -6 A 3.4 3.4 0 1 1 4.998 -6 A 3.4 3.4 0 1 1 11.798 -6 L 9.002 6 A 3.4 3.4 0 1 1 2.202 6 A 3.4 3.4 0 1 1 9.002 6" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.5 0 A 5.5 5.5 0 1 1 -4.5 0 A 5.5 5.5 0 1 1 6.5 0" transform="matrix(0 -1 1 0 27 35)" fill="#f5cba7" stroke="none"/>
+<path d="M 6.5 0 A 5.5 5.5 0 1 1 -4.5 0 A 5.5 5.5 0 1 1 6.5 0" transform="matrix(0 -1 1 0 27 35)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="-1" y="-5" width="2.5" height="10" transform="matrix(0 -1 1 0 27 35)" fill="#38bdf8" stroke="none"/>
+<path d="M 41 35 A 14 14 0 1 1 13 35 A 14 14 0 1 1 41 35" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="16" y="17" width="22" height="5" fill="#14111f" stroke="none"/>
+<rect x="17" y="18" width="20" height="3" fill="#334155" stroke="none"/>
+<rect x="17" y="18" width="14.5" height="3" fill="#22c55e" stroke="none"/>
+<rect x="16" y="12" width="22" height="5" fill="#14111f" stroke="none"/>
+<rect x="17" y="13" width="20" height="3" fill="#334155" stroke="none"/>
+<rect x="17" y="13" width="14.4" height="3" fill="#ff2e93" stroke="none"/>
+<path d="M 45.5 25 A 6.5 6.5 0 1 1 32.5 25 A 6.5 6.5 0 1 1 45.5 25" fill="#38bdf8" stroke="none"/>
+<path d="M 45.5 25 A 6.5 6.5 0 1 1 32.5 25 A 6.5 6.5 0 1 1 45.5 25" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="39" y="25.5" font-family="'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif" font-size="8" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#14111f" stroke="none">A</text>
+</g>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Selection &amp; Bars</text>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Selection &amp; Bars</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Ally Acolyte + Squad A</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Ally Acolyte + Squad A</text>
+</g>
+<g transform="translate(414, 197)">
+<g transform="translate(15, 6)">
+<path d="M 21.5 19 A 6.5 6.5 0 1 1 8.5 19 A 6.5 6.5 0 1 1 21.5 19" fill="#f472b6" stroke="none"/>
+<path d="M 21.5 19 A 6.5 6.5 0 1 1 8.5 19 A 6.5 6.5 0 1 1 21.5 19" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="15" y="19.5" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#14111f" stroke="none">B</text>
+<rect x="30" y="13" width="38" height="5" fill="#14111f" stroke="none"/>
+<rect x="31" y="14" width="36" height="3" fill="#334155" stroke="none"/>
+<rect x="31" y="14" width="27" height="3" fill="#22c55e" stroke="none"/>
+<rect x="30" y="23" width="38" height="5" fill="#14111f" stroke="none"/>
+<rect x="31" y="24" width="36" height="3" fill="#334155" stroke="none"/>
+<rect x="31" y="24" width="17.28" height="3" fill="#ef4444" stroke="none"/>
+<rect x="30" y="33" width="38" height="5" fill="#14111f" stroke="none"/>
+<rect x="31" y="34" width="36" height="3" fill="#334155" stroke="none"/>
+<rect x="31" y="34" width="22.32" height="3" fill="#ff2e93" stroke="none"/>
+<rect x="12" y="44" width="58" height="5" fill="#14111f" stroke="none"/>
+<rect x="13" y="45" width="56" height="3" fill="#1e293b" stroke="none"/>
+<rect x="13" y="45" width="32.48" height="3" fill="#facc15" stroke="none"/>
+<rect x="12" y="52" width="58" height="5" fill="#14111f" stroke="none"/>
+<rect x="13" y="53" width="56" height="3" fill="#1e293b" stroke="none"/>
+<rect x="13" y="53" width="40.32" height="3" fill="#38bdf8" stroke="none"/>
+</g>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Bars &amp; Squad B</text>
+<text x="56" y="73.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Bars &amp; Squad B</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">HP / Shield / Progress</text>
+<text x="56" y="86.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">HP / Shield / Progress</text>
+</g>
+<g transform="translate(540, 192)">
+<g transform="translate(22, 6)">
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="rgb(34,197,94)" fill-opacity="0.35" stroke="none"/>
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="none" stroke="#14111f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Placement (Valid)</text>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Placement (Valid)</text>
+<text x="56" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="56" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(22, 323.5)">
+<g transform="translate(22, 6)">
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="rgb(239,68,68)" fill-opacity="0.38" stroke="none"/>
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="none" stroke="#14111f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11 5 L 57 5 Q 63 5 63 11 L 63 57 Q 63 63 57 63 L 11 63 Q 5 63 5 57 L 5 11 Q 5 5 11 5 Z" fill="none" stroke="#f87171" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Placement</text>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Placement</text>
+<text x="56" y="96.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Invalid)</text>
+<text x="56" y="96.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Invalid)</text>
+<text x="56" y="109.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">3×3 (60×60)</text>
+<text x="56" y="109.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">3×3 (60×60)</text>
+</g>
+<g transform="translate(156, 319)">
+<g transform="translate(11, 6)">
+<path d="M 85 45 A 40 40 0 1 1 5 45 A 40 40 0 1 1 85 45" fill="none" stroke="#facc15" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 6" stroke-dashoffset="-4"/>
+</g>
+<text x="56" y="105.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Targeting Reticle</text>
+<text x="56" y="105.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Targeting Reticle</text>
+<text x="56" y="118.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">r=40 Example</text>
+<text x="56" y="118.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">r=40 Example</text>
+</g>
+<g transform="translate(288, 336)">
+<g transform="translate(16, 6)">
+<rect x="5" y="5" width="70" height="46" fill="rgb(56,189,248)" fill-opacity="0.22" stroke="none"/>
+<rect x="5" y="5" width="70" height="46" fill="none" stroke="#14111f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="5" y="5" width="70" height="46" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+</g>
+<text x="56" y="71.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Lasso Box</text>
+<text x="56" y="71.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Lasso Box</text>
+<text x="56" y="84.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Drag-Select</text>
+<text x="56" y="84.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Drag-Select</text>
+</g>
+<g transform="translate(414, 330)">
+<g transform="translate(22, 6)">
+<path d="M 62.35 34 A 28.35 28.35 0 1 1 5.65 34 A 28.35 28.35 0 1 1 62.35 34" fill="none" stroke="#14111f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 62.35 34 A 28.35 28.35 0 1 1 5.65 34 A 28.35 28.35 0 1 1 62.35 34" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 48.229 34 A 14.229 14.229 0 1 1 19.771 34 A 14.229 14.229 0 1 1 48.229 34" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Tutorial Beacon</text>
+<text x="56" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Tutorial Beacon</text>
+<text x="56" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">r=23..29 Rings</text>
+<text x="56" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">r=23..29 Rings</text>
+</g>
+</svg>

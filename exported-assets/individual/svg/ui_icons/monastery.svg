@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<rect x="4" y="12" width="16" height="8" rx="1.5" fill="#f5cba7" stroke="#14111f" stroke-width="2"/><polygon points="2,13 12,5 22,13" fill="#ff2e93" stroke="#14111f" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="16" r="2.5" fill="#ff2e93" stroke="#14111f" stroke-width="1.6"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Monastery</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Monastery</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">monastery</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">monastery</text>
+</svg>

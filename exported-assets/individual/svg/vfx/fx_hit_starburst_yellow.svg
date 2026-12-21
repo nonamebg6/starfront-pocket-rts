@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="85" viewBox="0 0 104 85">
+<g transform="translate(31, 6)">
+<path d="M 16.017 29.52 L 17.316 23.481 L 11.232 22.416 L 16.763 19.667 L 13.803 14.246 L 19.401 16.856 L 21.793 11.162 L 23.242 17.166 L 29.186 15.486 L 25.396 20.363 L 30.415 23.962 L 24.239 24.039 L 24.554 30.208 L 20.643 25.427 Z" fill="#fef08a" fill-opacity="0.9" stroke="none"/>
+<path d="M 16.017 29.52 L 17.316 23.481 L 11.232 22.416 L 16.763 19.667 L 13.803 14.246 L 19.401 16.856 L 21.793 11.162 L 23.242 17.166 L 29.186 15.486 L 25.396 20.363 L 30.415 23.962 L 24.239 24.039 L 24.554 30.208 L 20.643 25.427 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-opacity="0.9" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="52" y="57.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Hit Starburst (Y)</text>
+<text x="52" y="57.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Hit Starburst (Y)</text>
+<text x="52" y="70.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">r=14 Default</text>
+<text x="52" y="70.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">r=14 Default</text>
+</svg>

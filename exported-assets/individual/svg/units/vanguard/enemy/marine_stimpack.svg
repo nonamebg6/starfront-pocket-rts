@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="120" viewBox="0 0 100 120">
+<g transform="translate(20, 6)">
+<path d="M 40.55 34.95 A 8.55 4.68 0 1 1 23.45 34.95 A 8.55 4.68 0 1 1 40.55 34.95" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 13 0 A 13 13 0 1 1 -13 0 A 13 13 0 1 1 13 0" transform="matrix(1 0 0 1 30 30)" fill="none" stroke="#f97316" stroke-width="2.5" stroke-opacity="0.94" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="#475569" stroke="none"/>
+<path d="M 4 2 L 12 2 Q 14 2 14 4 L 14 5 Q 14 7 12 7 L 4 7 Q 2 7 2 5 L 2 4 Q 2 2 4 2 Z" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="#fb7185" stroke="none"/>
+<path d="M 8.5 0 A 8.5 8.5 0 1 1 -8.5 0 A 8.5 8.5 0 1 1 8.5 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="#facc15" stroke="none"/>
+<path d="M 6.8 0 A 4.8 4.8 0 1 1 -2.8 0 A 4.8 4.8 0 1 1 6.8 0" transform="matrix(0 1 -1 0 30 30)" fill="none" stroke="#14111f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 5 -1.5 A 1.5 1.5 0 1 1 2 -1.5 A 1.5 1.5 0 1 1 5 -1.5" transform="matrix(0 1 -1 0 30 30)" fill="#ffffff" stroke="none"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Marine</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Marine</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Stimpack)</text>
+<text x="50" y="92.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Stimpack)</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Aura State · r=9</text>
+<text x="50" y="105.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Aura State · r=9</text>
+</svg>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="110" viewBox="0 0 108 110">
+<g transform="translate(9, 6)">
+<rect x="7" y="12" width="76" height="40" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 11 5 L 79 5 Q 84 5 84 10 L 84 44 Q 84 49 79 49 L 11 49 Q 6 49 6 44 L 6 10 Q 6 5 11 5 Z" fill="#22d3ee" stroke="none"/>
+<rect x="7" y="6" width="76" height="6" fill="#facc15" stroke="none"/>
+<rect x="7" y="43" width="76" height="5" fill="#facc15" stroke="none"/>
+<path d="M 19 12 L 19 43" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 33 12 L 33 43" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 47 12 L 47 43" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 61 12 L 61 43" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 75 12 L 75 43" fill="none" stroke="#14111f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11 5 L 79 5 Q 84 5 84 10 L 84 44 Q 84 49 79 49 L 11 49 Q 6 49 6 44 L 6 10 Q 6 5 11 5 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 13 9 A 2 2 0 1 1 9 9 A 2 2 0 1 1 13 9" fill="#ffffff" stroke="none"/>
+<path d="M 81 9 A 2 2 0 1 1 77 9 A 2 2 0 1 1 81 9" fill="#ffffff" stroke="none"/>
+<path d="M 13 46 A 2 2 0 1 1 9 46 A 2 2 0 1 1 13 46" fill="#ffffff" stroke="none"/>
+<path d="M 81 46 A 2 2 0 1 1 77 46 A 2 2 0 1 1 81 46" fill="#ffffff" stroke="none"/>
+</g>
+<text x="54" y="69.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Astro-Deck</text>
+<text x="54" y="69.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Astro-Deck</text>
+<text x="54" y="82.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Bridge</text>
+<text x="54" y="82.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Bridge</text>
+<text x="54" y="95.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">4×2 (80×40)</text>
+<text x="54" y="95.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">4×2 (80×40)</text>
+</svg>

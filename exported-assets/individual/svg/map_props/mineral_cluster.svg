@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="79" viewBox="0 0 108 79">
+<g transform="translate(36, 6)">
+<path d="M 13 6 A 11 6 0 1 1 -9 6 A 11 6 0 1 1 13 6" transform="matrix(1 0 0 1 18 21)" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 0 -12 L 4.55 -3.6 L 3.5 4.2 L -3.5 4.2 L -4.55 -3.6 Z" transform="matrix(0.949 -0.315 0.315 0.949 13 22)" fill="#38bdf8" stroke="none"/>
+<path d="M 0 -12 L 4.55 -3.6 L 3.5 4.2 L 0 4.2 Z" transform="matrix(0.949 -0.315 0.315 0.949 13 22)" fill="#0284c7" stroke="none"/>
+<path d="M -1 -10 L -3.15 -3.36 L -1 -1.2 Z" transform="matrix(0.949 -0.315 0.315 0.949 13 22)" fill="#e0f2fe" stroke="none"/>
+<path d="M 0 -12 L 4.55 -3.6 L 3.5 4.2 L -3.5 4.2 L -4.55 -3.6 Z" transform="matrix(0.949 -0.315 0.315 0.949 13 22)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 0 -11 L 4.55 -3.3 L 3.5 3.85 L -3.5 3.85 L -4.55 -3.3 Z" transform="matrix(0.939 0.343 -0.343 0.939 23 23)" fill="#38bdf8" stroke="none"/>
+<path d="M 0 -11 L 4.55 -3.3 L 3.5 3.85 L 0 3.85 Z" transform="matrix(0.939 0.343 -0.343 0.939 23 23)" fill="#0284c7" stroke="none"/>
+<path d="M -1 -9 L -3.15 -3.08 L -1 -1.1 Z" transform="matrix(0.939 0.343 -0.343 0.939 23 23)" fill="#e0f2fe" stroke="none"/>
+<path d="M 0 -11 L 4.55 -3.3 L 3.5 3.85 L -3.5 3.85 L -4.55 -3.3 Z" transform="matrix(0.939 0.343 -0.343 0.939 23 23)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 0 -15 L 5.2 -4.5 L 4 5.25 L -4 5.25 L -5.2 -4.5 Z" transform="matrix(0.999 0.05 -0.05 0.999 18 20)" fill="#38bdf8" stroke="none"/>
+<path d="M 0 -15 L 5.2 -4.5 L 4 5.25 L 0 5.25 Z" transform="matrix(0.999 0.05 -0.05 0.999 18 20)" fill="#0284c7" stroke="none"/>
+<path d="M -1 -13 L -3.6 -4.2 L -1 -1.5 Z" transform="matrix(0.999 0.05 -0.05 0.999 18 20)" fill="#e0f2fe" stroke="none"/>
+<path d="M 0 -15 L 5.2 -4.5 L 4 5.25 L -4 5.25 L -5.2 -4.5 Z" transform="matrix(0.999 0.05 -0.05 0.999 18 20)" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="51.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Mineral Cluster</text>
+<text x="54" y="51.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Mineral Cluster</text>
+<text x="54" y="64.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">1×1 Crystal Node</text>
+<text x="54" y="64.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">1×1 Crystal Node</text>
+</svg>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="91" viewBox="0 0 108 91">
+<g transform="translate(30, 6)">
+<rect x="4" y="4" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 14.5 9 A 5.5 5.5 0 1 1 3.5 9 A 5.5 5.5 0 1 1 14.5 9" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="14" y="4" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="24" y="4" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="34" y="4" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 44.5 9 A 5.5 5.5 0 1 1 33.5 9 A 5.5 5.5 0 1 1 44.5 9" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="4" y="14" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="14" y="14" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="24" y="14" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 34.5 19 A 5.5 5.5 0 1 1 23.5 19 A 5.5 5.5 0 1 1 34.5 19" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="34" y="14" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="4" y="24" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="14" y="24" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 24.5 29 A 5.5 5.5 0 1 1 13.5 29 A 5.5 5.5 0 1 1 24.5 29" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="24" y="24" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="34" y="24" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="4" y="34" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 14.5 39 A 5.5 5.5 0 1 1 3.5 39 A 5.5 5.5 0 1 1 14.5 39" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="14" y="34" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="24" y="34" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<rect x="34" y="34" width="10.5" height="10.5" fill="rgb(20,17,43)" fill-opacity="0.92" stroke="none"/>
+<path d="M 44.5 39 A 5.5 5.5 0 1 1 33.5 39 A 5.5 5.5 0 1 1 44.5 39" fill="rgb(49,46,129)" fill-opacity="0.35" stroke="none"/>
+<rect x="4" y="4" width="40" height="40" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Fog: Unexplored</text>
+<text x="54" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Fog: Unexplored</text>
+<text x="54" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 Tile Patch</text>
+<text x="54" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 Tile Patch</text>
+</svg>

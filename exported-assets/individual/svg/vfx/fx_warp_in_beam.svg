@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="142" viewBox="0 0 104 142">
+<g transform="translate(14, 6)">
+<rect x="30.26" y="11.16" width="15.48" height="47.84" fill="rgb(255,46,147)" fill-opacity="0.36" stroke="none"/>
+<rect x="34.594" y="15.944" width="6.811" height="43.056" fill="rgb(253,230,138)" fill-opacity="0.6" stroke="none"/>
+<path d="M 53.96 59 A 15.96 15.96 0 1 1 22.04 59 A 15.96 15.96 0 1 1 53.96 59" fill="none" stroke="#14111f" stroke-width="5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 53.96 59 A 15.96 15.96 0 1 1 22.04 59 A 15.96 15.96 0 1 1 53.96 59" fill="none" stroke="#ff2e93" stroke-width="3" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 45.228 66.442 L 39.172 63.642 L 35.169 68.98 L 34.565 62.336 L 27.941 61.538 L 33.394 57.693 L 30.772 51.558 L 36.828 54.358 L 40.831 49.02 L 41.435 55.664 L 48.059 56.462 L 42.606 60.307 Z" fill="none" stroke="#f5cba7" stroke-width="2" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="52" y="101.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Lotus Warp-In</text>
+<text x="52" y="101.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Lotus Warp-In</text>
+<text x="52" y="114.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Beam</text>
+<text x="52" y="114.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Beam</text>
+<text x="52" y="127.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">r=28 · h=52</text>
+<text x="52" y="127.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">r=28 · h=52</text>
+</svg>

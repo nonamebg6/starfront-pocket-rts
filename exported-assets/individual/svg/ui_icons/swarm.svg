@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<path d="M12 4c5 0 8 4 8 9 0 4-3 7-8 7s-8-3-8-7c0-5 3-9 8-9z" fill="#a855f7" stroke="#14111f" stroke-width="2"/><path d="M5 8L3 4M19 8l2-4" stroke="#84cc16" stroke-width="2.2" stroke-linecap="round"/><circle cx="9.2" cy="11.5" r="1.8" fill="#a3e635" stroke="#14111f" stroke-width="1.2"/><circle cx="14.8" cy="11.5" r="1.8" fill="#a3e635" stroke="#14111f" stroke-width="1.2"/><path d="M9 16l3-1.5 3 1.5" fill="none" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Swarm</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Swarm</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">swarm</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">swarm</text>
+</svg>

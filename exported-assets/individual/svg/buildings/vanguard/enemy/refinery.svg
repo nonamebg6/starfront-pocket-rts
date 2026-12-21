@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="135" viewBox="0 0 108 135">
+<g transform="translate(10, 6)">
+<path d="M 39 41 L 55 41 Q 65 41 65 51 L 65 67 Q 65 77 55 77 L 39 77 Q 29 77 29 67 L 29 51 Q 29 41 39 41 Z" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 36 40 L 52 40 Q 61 40 61 49 L 61 62 Q 61 71 52 71 L 36 71 Q 27 71 27 62 L 27 49 Q 27 40 36 40 Z" fill="#94a3b8" stroke="none"/>
+<path d="M 36 40 L 52 40 Q 61 40 61 49 L 61 62 Q 61 71 52 71 L 36 71 Q 27 71 27 62 L 27 49 Q 27 40 36 40 Z" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 36 47 L 40 47 Q 45 47 45 52 L 45 58 Q 45 63 40 63 L 36 63 Q 31 63 31 58 L 31 52 Q 31 47 36 47 Z" fill="#84cc16" stroke="none"/>
+<path d="M 36 47 L 40 47 Q 45 47 45 52 L 45 58 Q 45 63 40 63 L 36 63 Q 31 63 31 58 L 31 52 Q 31 47 36 47 Z" fill="none" stroke="#14111f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="47" y="50" width="10" height="10" fill="#fb7185" stroke="none"/>
+<rect x="47" y="50" width="10" height="10" fill="none" stroke="#14111f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 52 36 L 56 36 Q 58 36 58 38 L 58 48 Q 58 50 56 50 L 52 50 Q 50 50 50 48 L 50 38 Q 50 36 52 36 Z" fill="#475569" stroke="none"/>
+<path d="M 52 36 L 56 36 Q 58 36 58 38 L 58 48 Q 58 50 56 50 L 52 50 Q 50 50 50 48 L 50 38 Q 50 36 52 36 Z" fill="none" stroke="#14111f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 59.142 32.11 A 3.838 3.838 0 1 1 51.467 32.11 A 3.838 3.838 0 1 1 59.142 32.11" fill="#e2e8f0" fill-opacity="0.865" stroke="none"/>
+<path d="M 59.142 32.11 A 3.838 3.838 0 1 1 51.467 32.11 A 3.838 3.838 0 1 1 59.142 32.11" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.865" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 61.641 27.49 A 4.663 4.663 0 1 1 52.316 27.49 A 4.663 4.663 0 1 1 61.641 27.49" fill="#e2e8f0" fill-opacity="0.535" stroke="none"/>
+<path d="M 61.641 27.49 A 4.663 4.663 0 1 1 52.316 27.49 A 4.663 4.663 0 1 1 61.641 27.49" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.535" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 61.401 22.87 A 5.488 5.488 0 1 1 50.426 22.87 A 5.488 5.488 0 1 1 61.401 22.87" fill="#e2e8f0" fill-opacity="0.205" stroke="none"/>
+<path d="M 61.401 22.87 A 5.488 5.488 0 1 1 50.426 22.87 A 5.488 5.488 0 1 1 61.401 22.87" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.205" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Refinery</text>
+<text x="54" y="107.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Refinery</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 (40×40)</text>
+<text x="54" y="120.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 (40×40)</text>
+</svg>

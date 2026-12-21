@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="111" viewBox="0 0 116 111">
+<g transform="translate(8, 6)">
+<path d="M 18 50 L 74 32" fill="none" stroke="#facc15" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M 74 32 L 74 14" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 74 14 L 86 19.476 L 74 23 Z" fill="#facc15" stroke="none"/>
+<path d="M 74 14 L 86 19.476 L 74 23 Z" fill="none" stroke="#14111f" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 22 50 A 4 4 0 1 1 14 50 A 4 4 0 1 1 22 50" fill="#facc15" stroke="none"/>
+<path d="M 22 50 A 4 4 0 1 1 14 50 A 4 4 0 1 1 22 50" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="58" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Walk Rally &amp; Flag</text>
+<text x="58" y="83.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Walk Rally &amp; Flag</text>
+<text x="58" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Standard Building</text>
+<text x="58" y="96.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Standard Building</text>
+</svg>

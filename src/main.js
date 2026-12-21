@@ -9,7 +9,7 @@ import { SoundEngine } from './audio/SoundEngine.js';
 import { NetClient } from './net/NetClient.js';
 import { ArenaRenderer } from './render/ArenaRenderer.js';
 import { InputController } from './input/InputController.js';
-import { HUDController } from './ui/HUDController.js';
+import { HUDController, resolveInitialLobbyMode } from './ui/HUDController.js';
 import {
   getNextTutorialPartId,
   getTutorialPart,
@@ -414,6 +414,7 @@ class StarfrontApp {
     this._wireNetworkEvents();
     this._bindGlobalListeners();
     this._registerServiceWorker();
+    this._initFirstVisitStartupMode();
     this._startPresenceHeartbeat();
     const initialSettings = this.hud.getSettings();
     this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
@@ -487,6 +488,27 @@ class StarfrontApp {
     return { sid, gen };
   }
 
+  _initFirstVisitStartupMode() {
+    const VISITED_KEY = 'starfront_has_visited_v1';
+    let isFirstVisit = false;
+    try {
+      const visited = window.localStorage?.getItem(VISITED_KEY);
+      if (!visited) {
+        isFirstVisit = true;
+        window.localStorage?.setItem(VISITED_KEY, '1');
+      }
+    } catch {
+      isFirstVisit = false;
+    }
+
+    if (isFirstVisit) {
+      this._initialModeResolved = true;
+      this.hud.setLobbyMode(resolveInitialLobbyMode({ isFirstVisit: true }));
+    } else {
+      this._initialModeResolved = false;
+    }
+  }
+
   _startPresenceHeartbeat() {
     const { sid, gen } = this._getPresenceIdentity();
     this._presenceSid = sid;
@@ -502,6 +524,14 @@ class StarfrontApp {
         const data = await res.json();
         if (typeof data?.online === 'number') {
           this.hud.setOnlineCount(data.online);
+          if (!this._initialModeResolved) {
+            this._initialModeResolved = true;
+            if (!this.hud.hasUserChosenLobbyMode() && this.hud.uiState.screen === 'lobby') {
+              this.hud.setLobbyMode(
+                resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: data.online })
+              );
+            }
+          }
         }
       } catch {
         // Offline / static file fallback: leave current pill untouched

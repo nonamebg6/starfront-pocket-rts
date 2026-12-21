@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="68" viewBox="0 0 92 68">
+<g transform="translate(34, 8)">
+<circle cx="12" cy="12" r="3.2" fill="#fef08a" stroke="#14111f" stroke-width="2"/><path d="M19.4 13.5a7.7 7.7 0 0 0 .1-3l2-1.4-2-3.4-2.3.8a7.4 7.4 0 0 0-2.5-1.5L14.2 2.5h-4.4l-.5 2.5a7.4 7.4 0 0 0-2.5 1.5l-2.3-.8-2 3.4 2 1.4a7.7 7.7 0 0 0 0 3l-2 1.4 2 3.4 2.3-.8a7.4 7.4 0 0 0 2.5 1.5l.5 2.5h4.4l.5-2.5a7.4 7.4 0 0 0 2.5-1.5l2.3.8 2-3.4-2-1.4z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round"/>
+</g>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.375" stroke-linejoin="round" stroke-miterlimit="2">Settings</text>
+<text x="46" y="41.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Settings</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-miterlimit="2">settings</text>
+<text x="46" y="54.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#bae6fd" stroke="none">settings</text>
+</svg>

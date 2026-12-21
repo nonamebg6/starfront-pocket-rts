@@ -23,74 +23,37 @@
             <h1 class="brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
             <p class="brand-sub">5-Min Action RTS · Vanguard · Swarm · Lotus</p>
           </div>
-          <div id="lobby-online-pill" class="online-pill" title="Active Players Online" aria-live="polite">
-            <span class="online-dot" aria-hidden="true"></span>
-            <span id="lobby-online-count">1</span>
-            <span class="online-label">Online</span>
+          <div class="header-right-actions">
+            <div id="lobby-online-pill" class="online-pill" title="Active Players Online" aria-live="polite">
+              <span class="online-dot" aria-hidden="true"></span>
+              <span id="lobby-online-count">1</span>
+              <span class="online-label">Online</span>
+            </div>
+            <button id="btn-open-guide" class="btn-header-settings" type="button" title="Field Guide &amp; Settings" aria-label="Field Guide and Settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-md"></span></button>
           </div>
         </div>
       </header>
 
       <div class="lobby-scroll">
-        <!-- Mode Switch -->
-        <div class="cartoon-panel mode-panel">
-          <div class="panel-label">BATTLE MODE</div>
-          <div class="segmented-switch" role="tablist" aria-label="Battle Mode">
-            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs Bots</span></button>
-            <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp"><span class="ico-slot" data-ico="mode_mp"></span><span>1v1 Live</span></button>
-            <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial"><span class="ico-slot" data-ico="mode_tutorial"></span><span>Tutorial</span></button>
-            <button id="btn-mode-test" class="seg-btn" type="button" data-mode="test"><span class="ico-slot" data-ico="mode_test"></span><span>Testing</span></button>
-          </div>
-
-          <!-- Multiplayer Room Controls -->
-          <div id="mp-panel" class="mp-panel hidden">
-            <div class="mp-actions-row">
-              <button id="btn-mp-create" class="chunky-btn btn-cyan" type="button">Create Room</button>
-              <button id="btn-mp-quick" class="chunky-btn btn-lime" type="button">Quick Match</button>
-            </div>
-
-            <div class="mp-join-row">
-              <input id="input-room-code" class="room-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="4-letter Room Code" />
-              <button id="btn-mp-join" class="chunky-btn btn-yellow" type="button">Join Room</button>
-            </div>
-
-            <div id="mp-room-box" class="mp-room-box hidden">
-              <div class="room-code-wrap">
-                <span class="room-code-label">ROOM CODE</span>
-                <span id="mp-room-code" class="room-code-value">----</span>
-                <button id="btn-mp-copy" class="chunky-btn btn-white btn-xs" type="button">Copy</button>
-              </div>
-              <div id="mp-status-text" class="mp-status-text">Waiting for opponent...</div>
-              <button id="btn-mp-cancel" class="chunky-btn btn-coral btn-xs" type="button">Leave Room</button>
-            </div>
-
-            <div id="mp-error-text" class="mp-error-text hidden"></div>
-          </div>
-        </div>
-
         <!-- Faction Selection -->
         <div class="cartoon-panel">
           <div id="player-faction-label" class="panel-label">YOUR FACTION</div>
           <div id="player-faction-cards" class="card-grid three-col">
             <button class="select-card faction-card active" type="button" data-faction="vanguard">
-              <div class="card-badge badge-cyan">MECH &amp; LASER</div>
-              <div class="card-title"><span class="ico-slot" data-ico="vanguard"></span><span>Terran Vanguard</span></div>
-              <div class="card-desc">Steel-clad space marines who fortify the line with grit and heavy fire.</div>
+              <div class="faction-emblem"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-xl"></span></div>
+              <div class="card-badge badge-cyan faction-name-badge">Terran Vanguard</div>
             </button>
             <button class="select-card faction-card" type="button" data-faction="swarm">
-              <div class="card-badge badge-purple">BIO &amp; CREEP</div>
-              <div class="card-title"><span class="ico-slot" data-ico="swarm"></span><span>Kryll Swarm</span></div>
-              <div class="card-desc">A ravenous alien hive that evolves fast and swarms in endless waves.</div>
+              <div class="faction-emblem"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-xl"></span></div>
+              <div class="card-badge badge-purple faction-name-badge">Kryll Swarm</div>
             </button>
             <button class="select-card faction-card" type="button" data-faction="lotus">
-              <div class="card-badge badge-magenta">CHI &amp; WARP</div>
-              <div class="card-title"><span class="ico-slot" data-ico="lotus"></span><span>Lotus Covenant</span></div>
-              <div class="card-desc">Mystic warrior monks who bend astral chi and warp straight into battle.</div>
+              <div class="faction-emblem"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-xl"></span></div>
+              <div class="card-badge badge-magenta faction-name-badge">Lotus Covenant</div>
             </button>
             <button class="select-card faction-card faction-card-random" type="button" data-faction="random">
               <div class="card-badge badge-yellow">SHUFFLE</div>
               <div class="card-title"><span class="ico-slot" data-ico="shuffle"></span><span>Random Faction</span></div>
-              <div class="card-desc">Roll Vanguard, Swarm, or Lotus at match start!</div>
             </button>
           </div>
 
@@ -141,7 +104,6 @@
                     <span id="tut-done-part1_building" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>SCVs, Resources &amp; Building</span></div>
-                  <div class="tut-part-desc">SCVs, Blue/Gold Crystals, Gas &amp; Barracks</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part2_army">
                   <div class="tut-part-top">
@@ -149,7 +111,6 @@
                     <span id="tut-done-part2_army" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="cat_science" data-ico-class="ico-sm"></span><span>Army &amp; Upgrades</span></div>
-                  <div class="tut-part-desc">Troop Roles, Capacity 30+, Tech Lab &amp; Tanks</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part3_battling">
                   <div class="tut-part-top">
@@ -157,7 +118,6 @@
                     <span id="tut-done-part3_battling" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>Battling &amp; Winning</span></div>
-                  <div class="tut-part-desc">Win Rules, Lasso, Watchtower &amp; HQ Push</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part4_factions">
                   <div class="tut-part-top">
@@ -165,7 +125,6 @@
                     <span id="tut-done-part4_factions" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Kryll Swarm Faction</span></div>
-                  <div class="tut-part-desc">Bio-Creep, Twin Buglings, Roaches &amp; Frenzy</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part5_lotus">
                   <div class="tut-part-top">
@@ -173,7 +132,6 @@
                     <span id="tut-done-part5_lotus" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Covenant Faction</span></div>
-                  <div class="tut-part-desc">Chi Shields, Set Warp-In Point, Blink &amp; Chrono</div>
                 </button>
                 <button class="tut-part-card" type="button" data-tut-part="part6_skirmish">
                   <div class="tut-part-top">
@@ -181,46 +139,72 @@
                     <span id="tut-done-part6_skirmish" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
                   </div>
                   <div class="tut-part-name"><span class="ico-slot" data-ico="trophy" data-ico-class="ico-sm"></span><span>First Real Battle</span></div>
-                  <div class="tut-part-desc">Super-Easy Bot: Defend 1-Min Raids &amp; Push Hive</div>
                 </button>
               </div>
             </div>
           </div>
         </div>
 
+        <!-- Multiplayer Room Controls (1v1 Live) -->
+        <div id="mp-panel" class="cartoon-panel mp-panel hidden">
+          <div class="panel-label">1V1 MULTIPLAYER</div>
+          <div class="mp-actions-row">
+            <button id="btn-mp-create" class="chunky-btn btn-yellow" type="button">Create Room</button>
+          </div>
+
+          <div class="mp-join-row">
+            <input id="input-room-code" class="room-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="4-letter Room Code" />
+            <button id="btn-mp-join" class="chunky-btn btn-yellow" type="button">Join Room</button>
+          </div>
+
+          <div id="mp-room-box" class="mp-room-box hidden">
+            <div class="room-code-wrap">
+              <span class="room-code-label">ROOM CODE</span>
+              <span id="mp-room-code" class="room-code-value">----</span>
+              <button id="btn-mp-copy" class="chunky-btn btn-white btn-xs" type="button">Copy</button>
+            </div>
+            <div id="mp-status-text" class="mp-status-text">Waiting for opponent...</div>
+            <button id="btn-mp-cancel" class="chunky-btn btn-coral btn-xs" type="button">Leave Room</button>
+          </div>
+
+          <div id="mp-error-text" class="mp-error-text hidden"></div>
+        </div>
+
         <!-- Arena Map Selection (vs Bots, Testing & 1v1 Live) -->
         <div id="arena-panel" class="cartoon-panel">
           <div class="panel-label">ARENA BATTLEFIELD</div>
-          <div id="arena-mp-note" class="arena-mp-note hidden">Room Creator picks the arena · Quick Match plays a Random map</div>
           <div id="arena-cards" class="card-grid four-col">
             <button class="select-card arena-card active" type="button" data-map="random">
               <div class="arena-swatch swatch-random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-xs"></span></div>
               <div class="card-title-sm">Random</div>
-              <div class="card-meta">Shuffle Arena</div>
             </button>
             <button class="select-card arena-card" type="button" data-map="twin_bridges">
               <div class="arena-swatch swatch-bridges"></div>
               <div class="card-title-sm">Twin Bridges</div>
-              <div class="card-meta">Choke Bridges</div>
             </button>
             <button class="select-card arena-card" type="button" data-map="volcano_basin">
               <div class="arena-swatch swatch-volcano"></div>
               <div class="card-title-sm">Crater Basalt</div>
-              <div class="card-meta">Lava Flanks</div>
             </button>
             <button class="select-card arena-card" type="button" data-map="astro_deck">
               <div class="arena-swatch swatch-astro"></div>
               <div class="card-title-sm">Astro-Deck</div>
-              <div class="card-meta">Space Station</div>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Lobby Footer CTAs -->
+      <!-- Lobby Footer CTAs & Mode Selection -->
       <footer class="lobby-footer">
-        <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-lg"></span><span>LAUNCH BATTLE!</span></button>
-        <button id="btn-open-guide" class="chunky-btn btn-white btn-guide" type="button"><span class="ico-slot" data-ico="guide" data-ico-class="ico-md"></span><span>Field Guide</span></button>
+        <div class="cartoon-panel mode-panel">
+          <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-lg"></span><span>LAUNCH BATTLE!</span></button>
+          <div class="segmented-switch mode-switch-bar" role="tablist" aria-label="Battle Mode">
+            <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs Bots</span></button>
+            <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp"><span class="ico-slot" data-ico="mode_mp"></span><span>1v1 Live</span></button>
+            <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial"><span class="ico-slot" data-ico="mode_tutorial"></span><span>Tutorial</span></button>
+            <button id="btn-mode-test" class="seg-btn" type="button" data-mode="test"><span class="ico-slot" data-ico="mode_test"></span><span>Testing</span></button>
+          </div>
+        </div>
       </footer>
     </section>
 
@@ -411,7 +395,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.7 · Build 30</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.8 · Build 31</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 

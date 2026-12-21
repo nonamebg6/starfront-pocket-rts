@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="115" viewBox="0 0 124 115">
+<g transform="translate(8, 6)">
+<path d="M 20 54 L 78 38" fill="none" stroke="#ff2e93" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+<path d="M 89.396 38 A 11.396 11.396 0 1 1 66.604 38 A 11.396 11.396 0 1 1 89.396 38" fill="none" stroke="#14111f" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 89.396 38 A 11.396 11.396 0 1 1 66.604 38 A 11.396 11.396 0 1 1 89.396 38" fill="none" stroke="#ff2e93" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 78 30 L 84 38 L 78 46 L 72 38 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 78 30 L 84 38 L 78 46 L 72 38 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 65 11 L 91 11 Q 96 11 96 16 L 96 20 Q 96 25 91 25 L 65 25 Q 60 25 60 20 L 60 16 Q 60 11 65 11 Z" fill="#ff2e93" stroke="none"/>
+<path d="M 65 11 L 91 11 Q 96 11 96 16 L 96 20 Q 96 25 91 25 L 65 25 Q 60 25 60 20 L 60 16 Q 60 11 65 11 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="78" y="18.5" font-family="'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">WARP</text>
+<path d="M 24 54 A 4 4 0 1 1 16 54 A 4 4 0 1 1 24 54" fill="#ff2e93" stroke="none"/>
+<path d="M 24 54 A 4 4 0 1 1 16 54 A 4 4 0 1 1 24 54" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="62" y="87.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Warp Rally Beacon</text>
+<text x="62" y="87.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Warp Rally Beacon</text>
+<text x="62" y="100.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Lotus Inside-Field</text>
+<text x="62" y="100.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Lotus Inside-Field</text>
+</svg>

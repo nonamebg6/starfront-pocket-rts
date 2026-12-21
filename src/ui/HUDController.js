@@ -299,6 +299,11 @@ export function applyTroopCardSelection(uiState, typeId, { isDoubleTap = false }
   };
 }
 
+export function resolveInitialLobbyMode({ isFirstVisit = false, onlineCount = 1 } = {}) {
+  if (isFirstVisit) return 'tutorial';
+  return typeof onlineCount === 'number' && onlineCount > 1 ? 'mp' : 'ai';
+}
+
 export class HUDController {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -348,6 +353,7 @@ export class HUDController {
     this._lastShownAlertKey = null;
     this._endShown = false;
     this._mpWaiting = false;
+    this._userChoseLobbyMode = false;
     this._userDeselectedArmy = false;
     this._activeHudInfoKey = null;
     this._hudInfoTimer = null;
@@ -420,7 +426,6 @@ export class HUDController {
       tutorialModeNote: id('tutorial-mode-note'),
       tutorialPartList: id('tutorial-part-list'),
       arenaPanel: id('arena-panel'),
-      arenaMpNote: id('arena-mp-note'),
       arenaCards: id('arena-cards'),
       btnOpenGuide: id('btn-open-guide'),
       btnLaunchBattle: id('btn-launch-battle'),
@@ -548,21 +553,25 @@ export class HUDController {
     // Lobby mode toggle
     el.btnModeAi?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
+      this._userChoseLobbyMode = true;
       this.lobbyConfig.mode = 'ai';
       this._syncLobbyUI();
     });
     el.btnModeMp?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
+      this._userChoseLobbyMode = true;
       this.lobbyConfig.mode = 'mp';
       this._syncLobbyUI();
     });
     el.btnModeTutorial?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
+      this._userChoseLobbyMode = true;
       this.lobbyConfig.mode = 'tutorial';
       this._syncLobbyUI();
     });
     el.btnModeTest?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
+      this._userChoseLobbyMode = true;
       this.lobbyConfig.mode = 'test';
       this._syncLobbyUI();
     });
@@ -1085,7 +1094,6 @@ export class HUDController {
     el.testModeNote?.classList.toggle('hidden', !isTest);
     el.tutorialModeNote?.classList.toggle('hidden', !isTut);
     el.arenaPanel?.classList.toggle('hidden', isTut);
-    el.arenaMpNote?.classList.toggle('hidden', !isMp);
 
     this._syncTutorialPartCards();
 
@@ -1106,6 +1114,8 @@ export class HUDController {
     });
 
     if (el.btnLaunchBattle) {
+      el.btnLaunchBattle.classList.remove('btn-lime');
+      el.btnLaunchBattle.classList.add('btn-yellow');
       if (isTut) {
         const activePart = getTutorialPart(this.lobbyConfig.tutorialPartId);
         el.btnLaunchBattle.disabled = false;
@@ -1454,6 +1464,16 @@ export class HUDController {
   setMuteUI(muted) {
     const iconHtml = renderIcon(muted ? 'sound_off' : 'sound_on');
     if (this._el.btnHudMute) this._el.btnHudMute.innerHTML = iconHtml;
+  }
+
+  hasUserChosenLobbyMode() {
+    return this._userChoseLobbyMode;
+  }
+
+  setLobbyMode(mode) {
+    if (mode !== 'ai' && mode !== 'mp' && mode !== 'tutorial' && mode !== 'test') return;
+    this.lobbyConfig.mode = mode;
+    this._syncLobbyUI();
   }
 
   setOnlineCount(count) {

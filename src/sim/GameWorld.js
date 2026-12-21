@@ -352,6 +352,7 @@ export class GameWorld {
       shield: def.shield ? (constructed ? def.shield : Math.round(def.shield * 0.25)) : 0,
       maxShield: def.shield || 0,
       lastDamagedAt: -999,
+      lastAttackAt: -999,
       armor: def.armor || 0,
       sightRange: def.sightRange || 120,
       isMainBase: Boolean(def.isMainBase),
@@ -370,6 +371,7 @@ export class GameWorld {
       attack: def.attack ? { ...def.attack } : null,
       attackCooldown: 0,
       abilityCooldown: 0,
+      facing: team === 0 ? -Math.PI / 2 : Math.PI / 2,
       rallyPoint: {
         x,
         y: clamp(team === 0 ? y - 48 : y + 48, 16, WORLD_HEIGHT - 16),
@@ -416,12 +418,14 @@ export class GameWorld {
       y: clamp(y, def.radius || 9, WORLD_HEIGHT - (def.radius || 9)),
       vx: 0,
       vy: 0,
+      facing: team === 0 ? -Math.PI / 2 : Math.PI / 2,
       radius: def.radius || 9,
       hp: maxHp,
       maxHp,
       shield: maxShield,
       maxShield,
       lastDamagedAt: -999,
+      lastAttackAt: -999,
       armor: def.armor || 0,
       moveSpeed: def.moveSpeed || 70,
       sightRange: def.sightRange || 135,
@@ -480,9 +484,12 @@ export class GameWorld {
       y: clamp(y, 12, WORLD_HEIGHT - 12),
       vx: 0,
       vy: 0,
+      facing: team === 0 ? -Math.PI / 2 : Math.PI / 2,
       radius: 10.5,
       hp: BALANCE.economy.muleHp,
       maxHp: BALANCE.economy.muleHp,
+      lastDamagedAt: -999,
+      lastAttackAt: -999,
       armor: 0,
       moveSpeed: BALANCE.economy.muleMoveSpeed,
       sightRange: 110,
@@ -1579,6 +1586,11 @@ export class GameWorld {
         }
       } else if (u.harvestState === 'mining') {
         u.wantsMove = false;
+        const dxRes = res.x - u.x;
+        const dyRes = res.y - u.y;
+        if (dxRes * dxRes + dyRes * dyRes > 1e-4) {
+          u.facing = Math.atan2(dyRes, dxRes);
+        }
         u.miningTimer -= dt;
         if (u.miningTimer <= 0) {
           const baseYield = res.yieldPerTrip || 8;
@@ -1595,6 +1607,11 @@ export class GameWorld {
         const reach = res.kind === 'gas' ? 40 : 28;
         if (d <= reach) {
           u.wantsMove = false;
+          const dxRes = res.x - u.x;
+          const dyRes = res.y - u.y;
+          if (dxRes * dxRes + dyRes * dyRes > 1e-4) {
+            u.facing = Math.atan2(dyRes, dxRes);
+          }
           u.harvestState = 'mining';
           u.miningTimer = u.isMule
             ? BALANCE.economy.muleMiningTimeSec
@@ -1732,6 +1749,7 @@ export class GameWorld {
           }
         }
         const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);
+        unit.facing = baseAngle;
         this.pathing._pushOutOfObstacles(this, unit);
         this.teams[b.team].stats.unitsTrained += 1;
 
@@ -2248,6 +2266,7 @@ export class GameWorld {
         isConstructed: e.isConstructed,
         buildProgress: e.buildProgress,
         isLowered: e.isLowered,
+        facing: e.facing ?? (e.team === 0 ? -Math.PI / 2 : Math.PI / 2),
         resourceId: e.resourceId ?? null,
         rallyPoint: isFriendly ? { ...e.rallyPoint } : null,
         queue: isFriendly ? e.queue.map((q) => ({ ...q })) : [],
@@ -2264,6 +2283,7 @@ export class GameWorld {
       y: e.y,
       vx: e.vx,
       vy: e.vy,
+      facing: e.facing ?? (e.team === 0 ? -Math.PI / 2 : Math.PI / 2),
       radius: e.radius,
       hp: e.hp,
       maxHp: e.maxHp,
@@ -2285,6 +2305,9 @@ export class GameWorld {
       healTargetId: e.healTargetId,
       cargoAmount: e.cargoAmount,
       cargoKind: e.cargoKind,
+      harvestState: e.isWorker ? e.harvestState : null,
+      lastAttackAt: e.lastAttackAt ?? -999,
+      lastDamagedAt: e.lastDamagedAt ?? -999,
       order: isFriendly ? e.order : null,
       targetX: isFriendly ? e.targetX : null,
       targetY: isFriendly ? e.targetY : null,

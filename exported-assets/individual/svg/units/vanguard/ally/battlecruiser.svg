@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="107" viewBox="0 0 100 107">
+<g transform="translate(20, 6)">
+<path d="M 51.3 44 A 15.3 9.36 0 1 1 20.7 44 A 15.3 9.36 0 1 1 51.3 44" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M -12 -7 A 6 3 0 1 1 -24 -7 A 6 3 0 1 1 -12 -7 L -12 7 A 6 3 0 1 1 -24 7 A 6 3 0 1 1 -12 7" transform="matrix(0 -1 1 0 30 26)" fill="#38bdf8" stroke="none"/>
+<path d="M 19 -8 L 19 8 L 9 12 L 4 7 L -16 11 L -16 -11 L 4 -7 L 9 -12 Z" transform="matrix(0 -1 1 0 30 26)" fill="#94a3b8" stroke="none"/>
+<path d="M 19 -8 L 19 8 L 9 12 L 4 7 L -16 11 L -16 -11 L 4 -7 L 9 -12 Z" transform="matrix(0 -1 1 0 30 26)" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -7 -5 L 5 -5 Q 8 -5 8 -2 L 8 2 Q 8 5 5 5 L -7 5 Q -10 5 -10 2 L -10 -2 Q -10 -5 -7 -5 Z" transform="matrix(0 -1 1 0 30 26)" fill="#38bdf8" stroke="none"/>
+<path d="M -7 -5 L 5 -5 Q 8 -5 8 -2 L 8 2 Q 8 5 5 5 L -7 5 Q -10 5 -10 2 L -10 -2 Q -10 -5 -7 -5 Z" transform="matrix(0 -1 1 0 30 26)" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 17 0 A 4 4 0 1 1 9 0 A 4 4 0 1 1 17 0" transform="matrix(0 -1 1 0 30 26)" fill="#22d3ee" stroke="none"/>
+<path d="M 17 0 A 4 4 0 1 1 9 0 A 4 4 0 1 1 17 0" transform="matrix(0 -1 1 0 30 26)" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Battlecruiser</text>
+<text x="50" y="79.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Battlecruiser</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">Flying · r=18</text>
+<text x="50" y="92.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">Flying · r=18</text>
+</svg>

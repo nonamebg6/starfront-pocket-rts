@@ -9,11 +9,82 @@ import {
 } from '../data/constants.js';
 import { getBuildingDef, getFaction } from '../data/factions.js';
 import { getMap } from '../data/maps.js';
+import {
+  BuildingBundleManager,
+  CharacterBundleManager,
+  MapBundleManager,
+} from './CharacterBundleRenderer.js';
 
 const INK = '#14111f';
 const SHADOW_COLOR = 'rgba(20, 17, 31, 0.34)';
 const FONT_FAMILY =
   "'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif";
+
+const LOTUS_UNIT_SPRITES = Object.freeze({
+  initiate: Object.freeze({
+    src: '/assets/sprites/lotus/initiate.png',
+    w: 106,
+    h: 117,
+    anchorX: 53.0,
+    anchorY: 59.5,
+    scale: 0.24,
+    bob: false,
+  }),
+  initiate_cargo: Object.freeze({
+    src: '/assets/sprites/lotus/initiate_cargo.png',
+    w: 110,
+    h: 125,
+    anchorX: 55.0,
+    anchorY: 63.5,
+    scale: 0.24,
+    bob: false,
+  }),
+  acolyte: Object.freeze({
+    src: '/assets/sprites/lotus/acolyte.png',
+    w: 101,
+    h: 88,
+    anchorX: 50.5,
+    anchorY: 40.5,
+    scale: 0.26,
+    bob: false,
+  }),
+  channeler: Object.freeze({
+    src: '/assets/sprites/lotus/channeler.png',
+    w: 111,
+    h: 113,
+    anchorX: 55.5,
+    anchorY: 53.5,
+    scale: 0.26,
+    bob: false,
+  }),
+  sage: Object.freeze({
+    src: '/assets/sprites/lotus/sage.png',
+    w: 125,
+    h: 122,
+    anchorX: 62.5,
+    anchorY: 61.0,
+    scale: 0.26,
+    bob: false,
+  }),
+  skymonk: Object.freeze({
+    src: '/assets/sprites/lotus/skymonk.png',
+    w: 144,
+    h: 140,
+    anchorX: 72.5,
+    anchorY: 52.5,
+    scale: 0.26,
+    bob: true,
+  }),
+  avatar: Object.freeze({
+    src: '/assets/sprites/lotus/avatar.png',
+    w: 186,
+    h: 195,
+    anchorX: 92.0,
+    anchorY: 87.5,
+    scale: 0.26,
+    bob: true,
+  }),
+});
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -79,11 +150,51 @@ export class ArenaRenderer {
     this._fogCtx = this._fogCanvas.getContext('2d');
     this._localTapMarkers = [];
     this._lastTime = 0;
+    this._frameDt = 0;
+    this._renderAngles = new Map();
+    this._renderViewerTeam = null;
+    this._seenAngleIds = null;
     this._beaconSmooth = null;
     this._beaconLastNow = 0;
     this._beaconScreenPos = null;
+    this._lotusSprites = new Map();
+    this._initLotusSprites();
+    this._charBundles = new CharacterBundleManager();
+    this._buildingBundles = new BuildingBundleManager();
+    this._mapBundles = new MapBundleManager({
+      onMapReady: (mapId) => {
+        this._terrainCache.delete(`${mapId}_0`);
+        this._terrainCache.delete(`${mapId}_1`);
+      },
+    });
 
     this.resize();
+  }
+
+  _initLotusSprites() {
+    if (typeof Image === 'undefined') return;
+    for (const [key, meta] of Object.entries(LOTUS_UNIT_SPRITES)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = meta.src;
+      this._lotusSprites.set(key, { img, meta });
+    }
+  }
+
+  _getLotusUnitSpriteKey(u) {
+    if (u.typeId === 'initiate') {
+      const carry = u.cargoAmount ?? u.carryAmount ?? u.carryingAmount ?? (u.carryingResource ? 8 : 0);
+      return carry > 0 ? 'initiate_cargo' : 'initiate';
+    }
+    return Object.hasOwn(LOTUS_UNIT_SPRITES, u.typeId) ? u.typeId : null;
+  }
+
+  _getLoadedLotusSprite(u) {
+    const key = this._getLotusUnitSpriteKey(u);
+    if (!key) return null;
+    const entry = this._lotusSprites.get(key);
+    if (!entry?.img?.complete || !entry.img.naturalWidth) return null;
+    return entry;
   }
 
   _createOffscreenCanvas(width, height) {
@@ -194,6 +305,25 @@ export class ArenaRenderer {
     return viewerTeam === 1 ? -angle : angle;
   }
 
+  _smoothAngle(id, targetAngle, dt) {
+    if (id == null || !Number.isFinite(targetAngle)) return targetAngle || 0;
+    if (this._seenAngleIds) this._seenAngleIds.add(id);
+    const prev = this._renderAngles.get(id);
+    if (prev == null || !Number.isFinite(prev) || dt <= 0) {
+      this._renderAngles.set(id, targetAngle);
+      return targetAngle;
+    }
+    const diff = Math.atan2(Math.sin(targetAngle - prev), Math.cos(targetAngle - prev));
+    if (Math.abs(diff) < 0.002) {
+      this._renderAngles.set(id, targetAngle);
+      return targetAngle;
+    }
+    const alpha = 1 - Math.exp(-20 * dt);
+    const next = prev + diff * alpha;
+    this._renderAngles.set(id, next);
+    return next;
+  }
+
   _getNowSec(viewSnapshot) {
     if (typeof performance !== 'undefined') return performance.now() * 0.001;
     return viewSnapshot?.time ?? 0;
@@ -215,7 +345,16 @@ export class ArenaRenderer {
     const mapId = viewSnapshot?.mapId || viewSnapshot?.map?.id || 'twin_bridges';
     const map = getMap(mapId) || getMap('twin_bridges');
     const now = this._getNowSec(viewSnapshot);
+    const prevNow = this._lastTime;
+    this._frameDt = prevNow > 0 ? clamp(now - prevNow, 0, 0.05) : 0;
     this._lastTime = now;
+    if (this._renderViewerTeam !== viewerTeam) {
+      this._renderAngles.clear();
+      this._charBundles.tracker.clear();
+      this._renderViewerTeam = viewerTeam;
+    }
+    this._seenAngleIds = new Set();
+    this._charBundles.beginFrame();
 
     ctx.save();
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -297,13 +436,13 @@ export class ArenaRenderer {
     // Ground shadows pass
     for (const item of groundDrawables) {
       if (item.kind === 'building') {
-        this._drawBuildingShadow(ctx, item.entity, viewerTeam);
+        this._drawBuildingShadow(ctx, item.entity, viewerTeam, now);
       } else {
-        this._drawUnitShadow(ctx, item.entity, viewerTeam, false);
+        this._drawUnitShadow(ctx, item.entity, viewerTeam, false, now);
       }
     }
     for (const item of airDrawables) {
-      this._drawUnitShadow(ctx, item.entity, viewerTeam, true);
+      this._drawUnitShadow(ctx, item.entity, viewerTeam, true, now);
     }
 
     // Ground entities pass
@@ -324,6 +463,17 @@ export class ArenaRenderer {
     for (const item of airDrawables) {
       this._drawUnit(ctx, item.entity, viewerTeam, selectedUnitIds, uiState, now);
     }
+
+    // Prune angle cache entries for entities no longer rendered
+    if (this._seenAngleIds && this._renderAngles.size > this._seenAngleIds.size) {
+      for (const id of this._renderAngles.keys()) {
+        if (!this._seenAngleIds.has(id)) {
+          this._renderAngles.delete(id);
+        }
+      }
+    }
+    this._seenAngleIds = null;
+    this._charBundles.endFrame();
 
     // 12. Vision Zones (Scanner Sweep / Watcher Eye spores)
     this._drawVisionZones(ctx, viewSnapshot?.visionZones, viewerTeam, now);
@@ -358,9 +508,10 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // Crisp outer comic frame border around 540x960 arena
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.5;
+    // Crisp hue-matched frame border around 540x960 arena
+    ctx.strokeStyle =
+      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#1e1b4b' : '#334155';
+    ctx.lineWidth = 2;
     ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
     ctx.restore();
@@ -409,8 +560,8 @@ export class ArenaRenderer {
         const x = ((i * 197 + now * speed) % (cw + 140)) - 70;
         const r = 13 + (i % 3) * 4;
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0c4a6e';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(x - r * 0.8, y + 3, r * 0.65, 0, Math.PI * 2);
         ctx.arc(x, y - 2, r * 0.88, 0, Math.PI * 2);
@@ -431,8 +582,8 @@ export class ArenaRenderer {
         const y = ch - ((i * 93 + now * speed) % (ch + 60)) + 30;
         const r = 5 + (i % 3) * 3;
         ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fb923c';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#7c2d12';
+        ctx.lineWidth = 1.4;
         if (i % 2 === 0) {
           ctx.beginPath();
           ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -476,28 +627,306 @@ export class ArenaRenderer {
     }
     ctx.restore();
 
-    // Hard comic drop shadow + crisp 2D ink border framing the 540x960 battlefield panel
-    ctx.fillStyle = 'rgba(20, 17, 31, 0.55)';
+    // Soft hue-matched drop shadow + thin border framing the 540x960 battlefield panel
+    ctx.fillStyle = 'rgba(20, 17, 31, 0.42)';
     ctx.fillRect(
-      this.offsetX + 6 * this.scale,
-      this.offsetY + 6 * this.scale,
+      this.offsetX + 5 * this.scale,
+      this.offsetY + 5 * this.scale,
       WORLD_WIDTH * this.scale,
       WORLD_HEIGHT * this.scale
     );
 
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle =
+      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#1e1b4b' : '#334155';
+    ctx.lineWidth = 1.8;
     ctx.strokeRect(
-      this.offsetX - 1.5,
-      this.offsetY - 1.5,
-      WORLD_WIDTH * this.scale + 3,
-      WORLD_HEIGHT * this.scale + 3
+      this.offsetX - 1,
+      this.offsetY - 1,
+      WORLD_WIDTH * this.scale + 2,
+      WORLD_HEIGHT * this.scale + 2
     );
+  }
+
+  _drawTerrainTileGridAndDepth(tctx, map, viewerTeam) {
+    const chasmSet = new Set();
+    const rockSet = new Set();
+    for (const rect of map.blockedTiles || []) {
+      const target = rect.kind === 'chasm' ? chasmSet : rect.kind === 'rock' ? rockSet : null;
+      if (!target) continue;
+      for (let r = rect.row; r < rect.row + rect.h; r++) {
+        for (let c = rect.col; c < rect.col + rect.w; c++) {
+          target.add(r * GRID_COLS + c);
+        }
+      }
+    }
+
+    const isVolcano = map.id === 'volcano_basin';
+    const isAstro = map.id === 'astro_deck';
+    const seamColor = isVolcano
+      ? 'rgba(54, 22, 8, 0.22)'
+      : isAstro
+        ? 'rgba(15, 23, 66, 0.26)'
+        : 'rgba(16, 66, 36, 0.18)';
+    const hiColor = isAstro
+      ? 'rgba(186, 230, 253, 0.16)'
+      : isVolcano
+        ? 'rgba(254, 215, 170, 0.15)'
+        : 'rgba(220, 252, 231, 0.16)';
+    const loColor = isVolcano
+      ? 'rgba(40, 14, 5, 0.16)'
+      : isAstro
+        ? 'rgba(15, 23, 56, 0.18)'
+        : 'rgba(14, 56, 30, 0.14)';
+    const checkerDark = isVolcano
+      ? 'rgba(42, 16, 6, 0.065)'
+      : isAstro
+        ? 'rgba(15, 23, 58, 0.075)'
+        : 'rgba(15, 62, 34, 0.055)';
+    const checkerLight = isAstro
+      ? 'rgba(219, 234, 254, 0.045)'
+      : 'rgba(255, 255, 255, 0.04)';
+
+    // 1. Always-visible tactile 2D tile grid (checker + bevel rims + crisp 20x20 seams on walkable tiles)
+    tctx.save();
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * TILE_SIZE;
+      for (let col = 0; col < GRID_COLS; col++) {
+        const key = row * GRID_COLS + col;
+        if (chasmSet.has(key) || rockSet.has(key)) continue;
+        const px = col * TILE_SIZE;
+        tctx.fillStyle = (col + row) % 2 === 1 ? checkerDark : checkerLight;
+        tctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      }
+    }
+
+    // Crisp beveled inner highlight (top/left) & shade (bottom/right) per tile
+    tctx.lineWidth = 0.9;
+    tctx.strokeStyle = hiColor;
+    tctx.beginPath();
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * TILE_SIZE;
+      for (let col = 0; col < GRID_COLS; col++) {
+        const key = row * GRID_COLS + col;
+        if (chasmSet.has(key) || rockSet.has(key)) continue;
+        const px = col * TILE_SIZE;
+        tctx.moveTo(px + 1, py + TILE_SIZE - 1);
+        tctx.lineTo(px + 1, py + 1);
+        tctx.lineTo(px + TILE_SIZE - 1, py + 1);
+      }
+    }
+    tctx.stroke();
+
+    tctx.strokeStyle = loColor;
+    tctx.beginPath();
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * TILE_SIZE;
+      for (let col = 0; col < GRID_COLS; col++) {
+        const key = row * GRID_COLS + col;
+        if (chasmSet.has(key) || rockSet.has(key)) continue;
+        const px = col * TILE_SIZE;
+        tctx.moveTo(px + 1, py + TILE_SIZE - 1);
+        tctx.lineTo(px + TILE_SIZE - 1, py + TILE_SIZE - 1);
+        tctx.lineTo(px + TILE_SIZE - 1, py + 1);
+      }
+    }
+    tctx.stroke();
+
+    // Fine 20x20 grid seams
+    tctx.strokeStyle = seamColor;
+    tctx.lineWidth = 0.85;
+    tctx.beginPath();
+    for (let row = 0; row < GRID_ROWS; row++) {
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * TILE_SIZE;
+      for (let col = 0; col < GRID_COLS; col++) {
+        const key = row * GRID_COLS + col;
+        if (chasmSet.has(key) || rockSet.has(key)) continue;
+        const px = col * TILE_SIZE;
+        tctx.rect(px + 0.25, py + 0.25, TILE_SIZE - 0.5, TILE_SIZE - 0.5);
+      }
+    }
+    tctx.stroke();
+
+    // Micro tactical grid corner ticks at every 3rd tile intersection
+    tctx.fillStyle = isAstro ? 'rgba(125, 211, 252, 0.34)' : 'rgba(20, 17, 31, 0.22)';
+    for (let row = 3; row < GRID_ROWS; row += 3) {
+      if (row >= 23 && row <= 25) continue;
+      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+      const py = dr * TILE_SIZE;
+      for (let col = 3; col < GRID_COLS; col += 3) {
+        const key = row * GRID_COLS + col;
+        if (chasmSet.has(key) || rockSet.has(key)) continue;
+        const px = col * TILE_SIZE;
+        tctx.fillRect(px - 1, py - 1, 2, 2);
+      }
+    }
+    tctx.restore();
+
+    // 2. Viewer-space 3D depth shadows (always top-left light -> bottom-right cast for both teams!)
+    tctx.save();
+
+    // Chasm deep overhang drop-shadow along top edge + subtle rim bounce on bottom edge
+    for (const rect of map.blockedTiles || []) {
+      if (rect.kind !== 'chasm') continue;
+      const x = rect.col * TILE_SIZE;
+      const w = rect.w * TILE_SIZE;
+      const h = rect.h * TILE_SIZE;
+      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+
+      const topShadow = tctx.createLinearGradient(0, y, 0, y + 14);
+      topShadow.addColorStop(0, 'rgba(10, 8, 22, 0.58)');
+      topShadow.addColorStop(0.55, 'rgba(10, 8, 22, 0.24)');
+      topShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
+      tctx.fillStyle = topShadow;
+      tctx.fillRect(x + 1, y + 1, w - 2, 14);
+
+      // Subtle side-wall contact shadows (left bank)
+      const leftShadow = tctx.createLinearGradient(x, 0, x + 7, 0);
+      leftShadow.addColorStop(0, 'rgba(10, 8, 22, 0.36)');
+      leftShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
+      tctx.fillStyle = leftShadow;
+      tctx.fillRect(x + 1, y + 1, 7, h - 2);
+    }
+
+    // Bridge elevation drop-shadow onto chasm edges
+    for (const br of map.bridges || []) {
+      const x = br.col * TILE_SIZE;
+      const w = br.w * TILE_SIZE;
+      const h = br.h * TILE_SIZE;
+      const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
+
+      tctx.fillStyle = 'rgba(10, 8, 22, 0.36)';
+      tctx.fillRect(x + w, y + 5, 6, h - 4);
+      const bGrad = tctx.createLinearGradient(0, y + h, 0, y + h + 8);
+      bGrad.addColorStop(0, 'rgba(10, 8, 22, 0.32)');
+      bGrad.addColorStop(1, 'rgba(10, 8, 22, 0)');
+      tctx.fillStyle = bGrad;
+      tctx.fillRect(x + 4, y + h, w - 4, 8);
+    }
+
+    // Obstacle bottom-right directional ground cast shadow (drawn cleanly outside rock footprint)
+    for (const rect of map.blockedTiles || []) {
+      if (rect.kind !== 'rock') continue;
+      const x = rect.col * TILE_SIZE;
+      const w = rect.w * TILE_SIZE;
+      const h = rect.h * TILE_SIZE;
+      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+
+      tctx.fillStyle = 'rgba(12, 10, 24, 0.28)';
+      tctx.beginPath();
+      tctx.moveTo(x + w * 0.22, y + h - 1);
+      tctx.lineTo(x + w - 2, y + h - 2);
+      tctx.lineTo(x + w - 1, y + h * 0.28);
+      tctx.lineTo(x + w + 6, y + h * 0.42);
+      tctx.lineTo(x + w + 5, y + h + 5);
+      tctx.lineTo(x + w * 0.32, y + h + 6);
+      tctx.closePath();
+      tctx.fill();
+    }
+
+    // Subtle outer battlefield depth frame vignette (gives recessed tabletop arena depth)
+    const vigSize = 18;
+    const topV = tctx.createLinearGradient(0, 0, 0, vigSize);
+    topV.addColorStop(0, 'rgba(12, 10, 24, 0.24)');
+    topV.addColorStop(1, 'rgba(12, 10, 24, 0)');
+    tctx.fillStyle = topV;
+    tctx.fillRect(0, 0, WORLD_WIDTH, vigSize);
+
+    const botV = tctx.createLinearGradient(0, WORLD_HEIGHT, 0, WORLD_HEIGHT - vigSize);
+    botV.addColorStop(0, 'rgba(12, 10, 24, 0.26)');
+    botV.addColorStop(1, 'rgba(12, 10, 24, 0)');
+    tctx.fillStyle = botV;
+    tctx.fillRect(0, WORLD_HEIGHT - vigSize, WORLD_WIDTH, vigSize);
+
+    const leftV = tctx.createLinearGradient(0, 0, vigSize, 0);
+    leftV.addColorStop(0, 'rgba(12, 10, 24, 0.2)');
+    leftV.addColorStop(1, 'rgba(12, 10, 24, 0)');
+    tctx.fillStyle = leftV;
+    tctx.fillRect(0, 0, vigSize, WORLD_HEIGHT);
+
+    const rightV = tctx.createLinearGradient(WORLD_WIDTH, 0, WORLD_WIDTH - vigSize, 0);
+    rightV.addColorStop(0, 'rgba(12, 10, 24, 0.22)');
+    rightV.addColorStop(1, 'rgba(12, 10, 24, 0)');
+    tctx.fillStyle = rightV;
+    tctx.fillRect(WORLD_WIDTH - vigSize, 0, vigSize, WORLD_HEIGHT);
+
+    tctx.restore();
+  }
+
+  _drawTerrainZoneOverlays(tctx, map, viewerTeam) {
+    const theme = map.theme;
+
+    // Subtle buildable zone boundary ticks
+    for (const team of [0, 1]) {
+      const bz = map.buildZones?.[team];
+      if (!bz) continue;
+      const boundaryRow = team === 0 ? bz.minRow : bz.maxRow + 1;
+      const yWorld = boundaryRow * TILE_SIZE;
+      const dy = this._mapY(yWorld, viewerTeam);
+      tctx.save();
+      tctx.strokeStyle = team === viewerTeam ? '#22c55e' : '#f43f5e';
+      tctx.globalAlpha = 0.28;
+      tctx.lineWidth = 1.8;
+      tctx.setLineDash([6, 6]);
+      tctx.beginPath();
+      tctx.moveTo(8, dy);
+      tctx.lineTo(WORLD_WIDTH - 8, dy);
+      tctx.stroke();
+      tctx.restore();
+    }
+
+    // Subtle expansion hint markers
+    for (const hint of map.expansionHints || []) {
+      const x = hint.tileX * TILE_SIZE;
+      const y = this._mapRectY(hint.tileY * TILE_SIZE, hint.tileH * TILE_SIZE, viewerTeam);
+      const w = hint.tileW * TILE_SIZE;
+      const h = hint.tileH * TILE_SIZE;
+      tctx.save();
+      tctx.strokeStyle = theme.groundEdge;
+      tctx.globalAlpha = 0.3;
+      tctx.lineWidth = 1.6;
+      tctx.setLineDash([5, 5]);
+      drawRoundedRectPath(tctx, x + 3, y + 3, w - 6, h - 6, 8);
+      tctx.stroke();
+      tctx.restore();
+    }
   }
 
   _getTerrainCanvas(map, viewerTeam) {
     const key = `${map.id}_${viewerTeam}`;
     if (this._terrainCache.has(key)) return this._terrainCache.get(key);
+
+    const mapBundleCanvas = this._mapBundles.getReadyCanvas(map.id);
+    if (mapBundleCanvas) {
+      const cw = mapBundleCanvas.width || WORLD_WIDTH;
+      const ch = mapBundleCanvas.height || WORLD_HEIGHT;
+      const c = this._createOffscreenCanvas(cw, ch);
+      const tctx = c.getContext('2d');
+      if (!tctx) return c;
+
+      tctx.save();
+      tctx.imageSmoothingEnabled = true;
+      if (viewerTeam === 1) {
+        tctx.translate(0, ch);
+        tctx.scale(1, -1);
+      }
+      tctx.drawImage(mapBundleCanvas, 0, 0, cw, ch);
+      tctx.restore();
+
+      tctx.save();
+      tctx.scale(cw / WORLD_WIDTH, ch / WORLD_HEIGHT);
+      tctx.lineJoin = 'round';
+      tctx.lineCap = 'round';
+      this._drawTerrainTileGridAndDepth(tctx, map, viewerTeam);
+      this._drawTerrainZoneOverlays(tctx, map, viewerTeam);
+      tctx.restore();
+
+      this._terrainCache.set(key, c);
+      return c;
+    }
 
     const c = this._createOffscreenCanvas(WORLD_WIDTH, WORLD_HEIGHT);
     const tctx = c.getContext('2d');
@@ -542,40 +971,14 @@ export class ArenaRenderer {
     tctx.stroke();
     tctx.restore();
 
-    // Subtle buildable zone boundary ticks
-    for (const team of [0, 1]) {
-      const bz = map.buildZones?.[team];
-      if (!bz) continue;
-      const boundaryRow = team === 0 ? bz.minRow : bz.maxRow + 1;
-      const yWorld = boundaryRow * TILE_SIZE;
-      const dy = this._mapY(yWorld, viewerTeam);
-      tctx.save();
-      tctx.strokeStyle = team === viewerTeam ? '#22c55e' : '#f43f5e';
-      tctx.globalAlpha = 0.25;
-      tctx.lineWidth = 2;
-      tctx.setLineDash([6, 6]);
-      tctx.beginPath();
-      tctx.moveTo(8, dy);
-      tctx.lineTo(WORLD_WIDTH - 8, dy);
-      tctx.stroke();
-      tctx.restore();
-    }
+    this._drawTerrainZoneOverlays(tctx, map, viewerTeam);
 
-    // Subtle expansion hint markers
-    for (const hint of map.expansionHints || []) {
-      const x = hint.tileX * TILE_SIZE;
-      const y = this._mapRectY(hint.tileY * TILE_SIZE, hint.tileH * TILE_SIZE, viewerTeam);
-      const w = hint.tileW * TILE_SIZE;
-      const h = hint.tileH * TILE_SIZE;
-      tctx.save();
-      tctx.strokeStyle = theme.groundEdge;
-      tctx.globalAlpha = 0.26;
-      tctx.lineWidth = 2;
-      tctx.setLineDash([5, 5]);
-      drawRoundedRectPath(tctx, x + 3, y + 3, w - 6, h - 6, 8);
-      tctx.stroke();
-      tctx.restore();
-    }
+    const chasmStroke =
+      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#1e1b4b' : '#14532d';
+    const bridgeStroke =
+      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#0c4a6e' : '#713f12';
+    const rockStroke =
+      map.id === 'volcano_basin' ? '#334155' : map.id === 'astro_deck' ? '#4c1d95' : '#334155';
 
     // Chasms
     for (const rect of map.blockedTiles || []) {
@@ -597,8 +1000,8 @@ export class ArenaRenderer {
       tctx.fillRect(x + 4, y + 6, w - 8, 6);
       tctx.globalAlpha = 1;
 
-      tctx.strokeStyle = INK;
-      tctx.lineWidth = 2.5;
+      tctx.strokeStyle = chasmStroke;
+      tctx.lineWidth = 1.6;
       tctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     }
 
@@ -624,8 +1027,8 @@ export class ArenaRenderer {
       tctx.fillRect(x + 2, y + h - 4, w - 4, 5);
 
       // Plank seams
-      tctx.strokeStyle = INK;
-      tctx.lineWidth = 1.6;
+      tctx.strokeStyle = bridgeStroke;
+      tctx.lineWidth = 1.2;
       for (let px = x + 14; px < x + w - 4; px += 14) {
         tctx.beginPath();
         tctx.moveTo(px, y + 5);
@@ -633,8 +1036,8 @@ export class ArenaRenderer {
         tctx.stroke();
       }
 
-      // Bold ink outline
-      tctx.lineWidth = 3;
+      // Thin hue-matched outline
+      tctx.lineWidth = 1.8;
       drawRoundedRectPath(tctx, x + 1, y - 2, w - 2, h + 4, 5);
       tctx.stroke();
 
@@ -690,7 +1093,7 @@ export class ArenaRenderer {
       tctx.fill();
 
       // Bottom-right cel shadow crescent
-      tctx.fillStyle = 'rgba(20, 17, 31, 0.25)';
+      tctx.fillStyle = 'rgba(20, 17, 31, 0.22)';
       tctx.beginPath();
       tctx.moveTo(x + w * 0.64, y + h * 0.42);
       tctx.lineTo(x + w * 0.86, y + h * 0.28);
@@ -701,9 +1104,9 @@ export class ArenaRenderer {
       tctx.closePath();
       tctx.fill();
 
-      // Ink outline
-      tctx.strokeStyle = INK;
-      tctx.lineWidth = 3;
+      // Thin hue-matched outline
+      tctx.strokeStyle = rockStroke;
+      tctx.lineWidth = 1.8;
       tctx.beginPath();
       tctx.moveTo(x + 5, y + h * 0.72);
       tctx.lineTo(x + w * 0.16, y + h * 0.22);
@@ -716,6 +1119,7 @@ export class ArenaRenderer {
       tctx.stroke();
     }
 
+    this._drawTerrainTileGridAndDepth(tctx, map, viewerTeam);
     this._terrainCache.set(key, c);
     return c;
   }
@@ -729,18 +1133,90 @@ export class ArenaRenderer {
       const w = rect.w * TILE_SIZE;
       const h = rect.h * TILE_SIZE;
       const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
-      const count = Math.max(2, Math.floor(w / 24));
-      ctx.fillStyle = theme.chasmAccent;
-      ctx.globalAlpha = 0.55;
-      for (let i = 0; i < count; i++) {
-        const px = x + ((i + 0.5) / count) * w + Math.sin(now * 2 + i) * 4;
-        const py = y + h * 0.55 + Math.cos(now * 2.4 + i * 1.7) * 4;
-        const r = 2 + Math.sin(now * 3 + i) * 0.8;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + 2, y + 6, w - 4, h - 8);
+      ctx.clip();
+
+      if (map.id === 'twin_bridges') {
+        // Flowing sky-river current ribbons & whitewater foam arcs
+        const streakCount = Math.max(2, Math.floor(w / 24));
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineCap = 'round';
+        for (let i = 0; i < streakCount; i++) {
+          const speed = 12 + (i % 2) * 5;
+          const sx = x + (((i * 29 + now * speed) % (w + 18)) - 9);
+          const sy = y + 16 + (i % 3) * 6 + Math.sin(now * 2.2 + i) * 1.4;
+          const len = 8 + (i % 3) * 4;
+          ctx.globalAlpha = 0.42 + 0.18 * Math.sin(now * 3 + i);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + len, sy);
+          ctx.stroke();
+        }
+        // Gentle edge foam ripples
+        ctx.fillStyle = '#bae6fd';
+        ctx.globalAlpha = 0.45 + 0.2 * Math.sin(now * 2.8 + x);
         ctx.beginPath();
-        ctx.arc(px, py, Math.max(1, r), 0, Math.PI * 2);
+        ctx.ellipse(x + 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + w - 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
         ctx.fill();
+      } else if (map.id === 'volcano_basin') {
+        // Slowly drifting glowing magma streams & swelling lava bubbles
+        const count = Math.max(2, Math.floor(w / 22));
+        for (let i = 0; i < count; i++) {
+          const sx = x + (((i * 27 + now * 8) % (w + 14)) - 7);
+          const sy = y + 17 + (i % 3) * 5.5;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
+          ctx.globalAlpha = 0.48 + 0.25 * Math.sin(now * 2.6 + i * 1.4);
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 6 + (i % 2) * 3, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rising ember spark
+          const ex = x + ((i + 0.5) / count) * w + Math.sin(now * 2.1 + i * 2) * 3;
+          const ey = y + h - 6 - ((now * 10 + i * 11) % (h - 10));
+          ctx.fillStyle = '#fef9c3';
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Astro-Deck: twinkling deep-space stars & drifting nebula dust
+        const count = Math.max(2, Math.floor(w / 18));
+        for (let i = 0; i < count; i++) {
+          const sx = x + ((i + 0.5) / count) * w + Math.sin(now * 0.9 + i) * 1.8;
+          const sy = y + 15 + ((i * 7) % 16);
+          const pulse = 0.45 + 0.55 * Math.abs(Math.sin(now * 2.1 + i * 1.7));
+          const s = (1.6 + (i % 3) * 0.8) * pulse;
+          ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#22d3ee' : '#f472b6';
+          ctx.globalAlpha = 0.45 + 0.45 * pulse;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // Astro-Deck: subtle pulsing cyan energy flow along sky-bridges
+    if (map.id === 'astro_deck') {
+      for (const br of map.bridges || []) {
+        const x = br.col * TILE_SIZE;
+        const w = br.w * TILE_SIZE;
+        const h = br.h * TILE_SIZE;
+        const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
+        const pulseX = x + 6 + ((now * 34) % Math.max(8, w - 16));
+        ctx.fillStyle = '#ecfeff';
+        ctx.globalAlpha = 0.48;
+        ctx.fillRect(pulseX, y + h * 0.5 - 2, 10, 4);
       }
     }
+
     ctx.restore();
   }
 
@@ -758,9 +1234,12 @@ export class ArenaRenderer {
       const r = creepRadius * prog;
 
       ctx.fillStyle = 'rgba(88, 28, 135, 0.45)';
+      ctx.strokeStyle = 'rgba(76, 29, 149, 0.55)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
 
     // Inner bright purple/magenta bubbly mat
@@ -876,8 +1355,8 @@ export class ArenaRenderer {
 
     // Stone dais
     ctx.fillStyle = '#475569';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(x, y, 17, 0, Math.PI * 2);
     ctx.fill();
@@ -885,6 +1364,9 @@ export class ArenaRenderer {
 
     // Inner beacon ring
     ctx.fillStyle = ringColor;
+    ctx.strokeStyle =
+      owner === -1 ? '#334155' : owner === viewerTeam ? '#0c4a6e' : '#881337';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(x, y, 10, 0, Math.PI * 2);
     ctx.fill();
@@ -893,9 +1375,10 @@ export class ArenaRenderer {
     // Spinning beacon core
     const rot = now * 2.2;
     ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#713f12';
     drawStarPolygonPath(ctx, x, y, 7, 3.2, 4, rot);
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
 
     ctx.restore();
@@ -982,8 +1465,8 @@ export class ArenaRenderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = isGold ? '#7c2d12' : '#0c4a6e';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, -sh.h);
       ctx.lineTo(sh.w * 0.65, -sh.h * 0.3);
@@ -1015,9 +1498,9 @@ export class ArenaRenderer {
     ctx.translate(x, y);
 
     // Shadow / outer rim
-    ctx.fillStyle = '#334155';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.ellipse(0, 1, 17, 13, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1025,10 +1508,11 @@ export class ArenaRenderer {
 
     // Glowing green pool
     ctx.fillStyle = '#84cc16';
+    ctx.strokeStyle = '#365314';
     ctx.beginPath();
     ctx.ellipse(0, 0, 11, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     // Rising cartoon gas bubbles
@@ -1042,8 +1526,8 @@ export class ArenaRenderer {
       ctx.beginPath();
       ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#365314';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
     }
 
@@ -1094,9 +1578,42 @@ export class ArenaRenderer {
     return { x: wx, y: dy, w, h, cx: wx + w / 2, cy: dy + h / 2 };
   }
 
-  _drawBuildingShadow(ctx, b, viewerTeam) {
-    if (b.typeId === 'depot' && b.isLowered) return;
+  _peekUnitDisplayAngle(u, viewerTeam) {
+    if (u?.id != null && this._renderAngles.has(u.id)) {
+      return this._renderAngles.get(u.id);
+    }
+    let worldAngle = u?.facing ?? u?.angle;
+    if (worldAngle == null) {
+      if (Math.hypot(u?.vx || 0, u?.vy || 0) > 1) {
+        worldAngle = Math.atan2(u.vy, u.vx);
+      } else if (
+        u?.targetX != null &&
+        u?.targetY != null &&
+        Math.hypot(u.targetX - u.x, u.targetY - u.y) > 4
+      ) {
+        worldAngle = Math.atan2(u.targetY - u.y, u.targetX - u.x);
+      } else {
+        worldAngle = u?.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+      }
+    }
+    return this._mapAngle(worldAngle, viewerTeam);
+  }
+
+  _peekBuildingTurretAngle(b, viewerTeam) {
+    if (b?.id != null && this._renderAngles.has(b.id)) {
+      return this._renderAngles.get(b.id);
+    }
+    const towerDefaultFacing = b?.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+    return this._mapAngle(b?.facing ?? b?.angle ?? towerDefaultFacing, viewerTeam);
+  }
+
+  _drawBuildingShadow(ctx, b, viewerTeam, now = 0) {
     const r = this._getBuildingRect(b, viewerTeam);
+    const turretAngle = this._peekBuildingTurretAngle(b, viewerTeam);
+    if (this._buildingBundles.drawBuildingShadow(ctx, b, r, turretAngle, now)) {
+      return;
+    }
+    if (b.typeId === 'depot' && b.isLowered) return;
     ctx.save();
     ctx.fillStyle = SHADOW_COLOR;
     drawRoundedRectPath(ctx, r.x + 5, r.y + 7, r.w - 4, r.h - 4, 10);
@@ -1110,13 +1627,30 @@ export class ArenaRenderer {
     const teamAccent = isFriendly ? '#38bdf8' : '#fb7185';
     const progress = b.buildProgress != null ? clamp(b.buildProgress, 0, 1) : 1;
     const isConstructing = b.isConstructing ?? (b.isConstructed === false ? true : progress < 1);
+    const towerDefaultFacing = b.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+    const getTowerAngle = () =>
+      this._smoothAngle(
+        b.id,
+        this._mapAngle(b.facing ?? b.angle ?? towerDefaultFacing, viewerTeam),
+        this._frameDt
+      );
 
     ctx.save();
     if (isConstructing) {
       ctx.globalAlpha = 0.55 + progress * 0.45;
     }
 
-    switch (b.typeId) {
+    const drewBundle = this._buildingBundles.drawBuilding(
+      ctx,
+      b,
+      r,
+      isFriendly,
+      getTowerAngle(),
+      now
+    );
+
+    if (!drewBundle) {
+      switch (b.typeId) {
       case 'cc':
         this._spriteCC(ctx, r, teamAccent, now);
         break;
@@ -1139,7 +1673,7 @@ export class ArenaRenderer {
         this._spriteStarport(ctx, r, teamAccent, now);
         break;
       case 'turret':
-        this._spriteTurret(ctx, r, teamAccent, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        this._spriteTurret(ctx, r, teamAccent, getTowerAngle());
         break;
       case 'hatchery':
         this._spriteHatchery(ctx, r, teamAccent, now);
@@ -1166,7 +1700,7 @@ export class ArenaRenderer {
         this._spriteSpire(ctx, r, teamAccent, now);
         break;
       case 'spore':
-        this._spriteSpore(ctx, r, teamAccent, now, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        this._spriteSpore(ctx, r, teamAccent, now, getTowerAngle());
         break;
       case 'monastery':
         this._spriteMonastery(ctx, r, teamAccent, now);
@@ -1190,7 +1724,7 @@ export class ArenaRenderer {
         this._spritePagoda(ctx, r, teamAccent, now);
         break;
       case 'obelisk':
-        this._spriteObelisk(ctx, r, teamAccent, now, this._mapAngle(b.facing ?? b.angle ?? 0, viewerTeam));
+        this._spriteObelisk(ctx, r, teamAccent, now, getTowerAngle());
         break;
       default:
         ctx.fillStyle = teamAccent;
@@ -1200,6 +1734,7 @@ export class ArenaRenderer {
         ctx.fill();
         ctx.stroke();
         break;
+      }
     }
 
     if (isConstructing) {
@@ -1459,14 +1994,34 @@ export class ArenaRenderer {
     ctx.save();
     ctx.translate(r.cx, r.cy);
     ctx.rotate(angle);
+    const pulse = Math.sin(now * 6) * 1.2;
     ctx.fillStyle = '#ff2e93';
-    drawStarPolygonPath(ctx, 0, 0, 10 + Math.sin(now * 6) * 1.2, 5, 4, 0);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(14 + pulse, 0);
+    ctx.lineTo(4, -5);
+    ctx.lineTo(0, -10 - pulse * 0.4);
+    ctx.lineTo(-4, -5);
+    ctx.lineTo(-10 - pulse * 0.4, 0);
+    ctx.lineTo(-4, 5);
+    ctx.lineTo(0, 10 + pulse * 0.4);
+    ctx.lineTo(4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Forward emitter lens showing aim direction
+    ctx.fillStyle = '#fde68a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(8.5 + pulse * 0.5, 0, 2.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = teamAccent;
     ctx.beginPath();
-    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.arc(1.5, 0, 3.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -2034,10 +2589,28 @@ export class ArenaRenderer {
   }
 
   // ---- UNIT SHADOWS & SPRITES ----
-  _drawUnitShadow(ctx, u, viewerTeam, isFlying) {
+  _drawUnitShadow(ctx, u, viewerTeam, isFlying, now = 0) {
+    // Extracted static Lotus PNG sprites already include baked drop shadows;
+    // animated Flow character bundles omit baked shadows and use this unified pass.
+    if (!this._charBundles.hasReadyBundle(u) && this._getLoadedLotusSprite(u)) return;
     const x = u.x;
     const y = this._mapY(u.y, viewerTeam);
     const rad = u.radius || 10;
+
+    if (this._charBundles.hasReadyBundle(u)) {
+      ctx.save();
+      ctx.translate(x, y);
+      const drewShadow = this._charBundles.drawUnitShadow(
+        ctx,
+        u,
+        this._peekUnitDisplayAngle(u, viewerTeam),
+        now,
+        isFlying
+      );
+      ctx.restore();
+      if (drewShadow) return;
+    }
+
     ctx.save();
     ctx.fillStyle = SHADOW_COLOR;
     ctx.beginPath();
@@ -2069,7 +2642,7 @@ export class ArenaRenderer {
         worldAngle = u.team === 0 ? -Math.PI / 2 : Math.PI / 2;
       }
     }
-    const angle = this._mapAngle(worldAngle, viewerTeam);
+    const angle = this._smoothAngle(u.id, this._mapAngle(worldAngle, viewerTeam), this._frameDt);
 
     ctx.save();
     ctx.translate(x, y);
@@ -2092,6 +2665,11 @@ export class ArenaRenderer {
       ctx.arc(0, 0, (u.radius || 10) + 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    }
+
+    if (this._drawAnimatedCharacter(ctx, u, isFriendly, angle, now)) {
+      ctx.restore();
+      return;
     }
 
     switch (u.typeId) {
@@ -2133,22 +2711,34 @@ export class ArenaRenderer {
         this._spriteUltralisk(ctx, teamAccent, angle, now);
         break;
       case 'initiate':
-        this._spriteInitiate(ctx, u, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteInitiate(ctx, u, teamAccent, angle, now);
+        }
         break;
       case 'acolyte':
-        this._spriteAcolyte(ctx, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteAcolyte(ctx, teamAccent, angle, now);
+        }
         break;
       case 'channeler':
-        this._spriteChanneler(ctx, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteChanneler(ctx, teamAccent, angle, now);
+        }
         break;
       case 'sage':
-        this._spriteSage(ctx, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteSage(ctx, teamAccent, angle, now);
+        }
         break;
       case 'skymonk':
-        this._spriteSkyMonk(ctx, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteSkyMonk(ctx, teamAccent, angle, now);
+        }
         break;
       case 'avatar':
-        this._spriteAvatar(ctx, teamAccent, angle, now);
+        if (!this._drawLotusUnitSprite(ctx, u, isFriendly, angle, now)) {
+          this._spriteAvatar(ctx, teamAccent, angle, now);
+        }
         break;
       default:
         ctx.fillStyle = teamAccent;
@@ -2746,8 +3336,54 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
+  // ---- ANIMATED CHARACTER BUNDLES (GEMINI FLOW RIGS -> BAKED ATLAS) ----
+  _drawAnimatedCharacter(ctx, u, isFriendly, angle, now) {
+    return this._charBundles.drawUnit(ctx, u, isFriendly, angle, now, this._frameDt);
+  }
+
   // ---- OVERLAYS: SELECTION, HP, SQUADS, HEAL BEAMS, PROJECTILES, VFX ----
   // ---- LOTUS COVENANT UNIT SPRITES ----
+  _drawLotusUnitSprite(ctx, u, isFriendly, angle, now) {
+    const entry = this._getLoadedLotusSprite(u);
+    if (!entry) return false;
+    const { img, meta } = entry;
+    const seed = idSeed(u.id);
+    const rad = u.radius || 10;
+
+    // Subtle enemy ring so Ally vs Enemy Lotus units stay unmistakably readable
+    if (!isFriendly) {
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, rad + 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const dw = meta.w * meta.scale;
+    const dh = meta.h * meta.scale;
+    const dx = -meta.anchorX * meta.scale;
+    const dy = -meta.anchorY * meta.scale;
+    const bobY = meta.bob ? Math.sin(now * 3.8 + seed) * 1.4 : 0;
+
+    ctx.save();
+    if (bobY) ctx.translate(0, bobY);
+    // Extracted Lotus sprites are drawn facing down (+PI/2) in image space
+    ctx.rotate(angle - Math.PI / 2);
+    if (!meta.bob) {
+      const breathe = 1 + Math.sin(now * 3.2 + seed) * 0.025;
+      ctx.scale(breathe, 2 - breathe);
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+    return true;
+  }
+
   _spriteInitiate(ctx, u, teamAccent, angle, now) {
     ctx.save();
     ctx.rotate(angle);

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="91" viewBox="0 0 108 91">
+<g transform="translate(30, 6)">
+<path d="M 17 1 A 17 13 0 1 1 -17 1 A 17 13 0 1 1 17 1" transform="matrix(1 0 0 1 24 30)" fill="#334155" stroke="none"/>
+<path d="M 17 1 A 17 13 0 1 1 -17 1 A 17 13 0 1 1 17 1" transform="matrix(1 0 0 1 24 30)" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 11 0 A 11 8 0 1 1 -11 0 A 11 8 0 1 1 11 0" transform="matrix(1 0 0 1 24 30)" fill="#84cc16" stroke="none"/>
+<path d="M 11 0 A 11 8 0 1 1 -11 0 A 11 8 0 1 1 11 0" transform="matrix(1 0 0 1 24 30)" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 4.925 -2.112 A 3.736 3.736 0 1 1 -2.547 -2.112 A 3.736 3.736 0 1 1 4.925 -2.112" transform="matrix(1 0 0 1 24 30)" fill="#bef264" fill-opacity="0.868" stroke="none"/>
+<path d="M 4.925 -2.112 A 3.736 3.736 0 1 1 -2.547 -2.112 A 3.736 3.736 0 1 1 4.925 -2.112" transform="matrix(1 0 0 1 24 30)" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.868" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 6.668 -7.392 A 3.076 3.076 0 1 1 0.516 -7.392 A 3.076 3.076 0 1 1 6.668 -7.392" transform="matrix(1 0 0 1 24 30)" fill="#bef264" fill-opacity="0.538" stroke="none"/>
+<path d="M 6.668 -7.392 A 3.076 3.076 0 1 1 0.516 -7.392 A 3.076 3.076 0 1 1 6.668 -7.392" transform="matrix(1 0 0 1 24 30)" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.538" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M -2.4 -12.672 A 2.416 2.416 0 1 1 -7.232 -12.672 A 2.416 2.416 0 1 1 -2.4 -12.672" transform="matrix(1 0 0 1 24 30)" fill="#bef264" fill-opacity="0.208" stroke="none"/>
+<path d="M -2.4 -12.672 A 2.416 2.416 0 1 1 -7.232 -12.672 A 2.416 2.416 0 1 1 -2.4 -12.672" transform="matrix(1 0 0 1 24 30)" fill="none" stroke="#14111f" stroke-width="1.5" stroke-opacity="0.208" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="54" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Gas Geyser</text>
+<text x="54" y="63.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Gas Geyser</text>
+<text x="54" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">2×2 Gas Vent</text>
+<text x="54" y="76.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">2×2 Gas Vent</text>
+</svg>

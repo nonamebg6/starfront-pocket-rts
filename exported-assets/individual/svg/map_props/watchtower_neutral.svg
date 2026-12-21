@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="150" viewBox="0 0 110 150">
+<g transform="translate(8, 6)">
+<path d="M 88.491 47 A 41.491 41.491 0 1 1 5.509 47 A 41.491 41.491 0 1 1 88.491 47" fill="none" stroke="#cbd5e1" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 6"/>
+<path d="M 68 53 A 19 12 0 1 1 30 53 A 19 12 0 1 1 68 53" fill="rgb(20,17,31)" fill-opacity="0.34" stroke="none"/>
+<path d="M 64 47 A 17 17 0 1 1 30 47 A 17 17 0 1 1 64 47" fill="#475569" stroke="none"/>
+<path d="M 64 47 A 17 17 0 1 1 30 47 A 17 17 0 1 1 64 47" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 57 47 A 10 10 0 1 1 37 47 A 10 10 0 1 1 57 47" fill="#cbd5e1" stroke="none"/>
+<path d="M 57 47 A 10 10 0 1 1 37 47 A 10 10 0 1 1 57 47" fill="none" stroke="#14111f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 52.53 51.292 L 47.4 50.175 L 42.708 52.53 L 43.825 47.4 L 41.47 42.708 L 46.6 43.825 L 51.292 41.47 L 50.175 46.6 Z" fill="#fef08a" stroke="none"/>
+<path d="M 52.53 51.292 L 47.4 50.175 L 42.708 52.53 L 43.825 47.4 L 41.47 42.708 L 46.6 43.825 L 51.292 41.47 L 50.175 46.6 Z" fill="none" stroke="#14111f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<text x="55" y="109.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">Watchtower</text>
+<text x="55" y="109.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">Watchtower</text>
+<text x="55" y="122.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.625" stroke-linejoin="round" stroke-miterlimit="2">(Neutral)</text>
+<text x="55" y="122.25" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#ffffff" stroke="none">(Neutral)</text>
+<text x="55" y="135.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="none" stroke="#14111f" stroke-width="2.125" stroke-linejoin="round" stroke-miterlimit="2">r=40 · Unclaimed</text>
+<text x="55" y="135.75" font-family="'Segoe UI', 'Roboto', system-ui, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fef08a" stroke="none">r=40 · Unclaimed</text>
+</svg>
