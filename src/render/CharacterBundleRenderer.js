@@ -28,6 +28,32 @@ const SWARM_BUILDINGS_PATH = '/assets/buildings/swarm/swarm_buildings_bundle.jso
 const LOTUS_BUILDINGS_PATH = '/assets/buildings/lotus/lotus_buildings_bundle.json';
 const ARENAS_BUNDLE_PATH = '/assets/maps/arenas_bundle.json';
 
+const OUTLINE_OUTER_DIRS = Object.freeze(
+  Array.from({ length: 12 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 12;
+    return Object.freeze([Math.cos(a), Math.sin(a)]);
+  })
+);
+const OUTLINE_INNER_DIRS = Object.freeze(
+  Array.from({ length: 6 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 6 + Math.PI / 6;
+    return Object.freeze([Math.cos(a), Math.sin(a)]);
+  })
+);
+
+function yieldToMainThread() {
+  return new Promise((resolve) => {
+    if (
+      typeof requestAnimationFrame === 'function' &&
+      (typeof document === 'undefined' || document.visibilityState !== 'hidden')
+    ) {
+      requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
+
 /**
  * Registry of animated Gemini Flow character bundles across all 3 factions.
  * Supports both standalone `bundleType: "character"` JSONs and shared
@@ -375,6 +401,38 @@ export const MAP_BUNDLES = Object.freeze({
     height: 960,
   }),
 });
+
+const FACTION_UNIT_BUNDLE_SRC = Object.freeze({
+  vanguard: VANGUARD_BUNDLE_PATH,
+  swarm: SWARM_BUNDLE_PATH,
+  lotus: SQUAD_BUNDLE_PATH,
+});
+
+const FACTION_BUILDING_BUNDLE_SRC = Object.freeze({
+  vanguard: VANGUARD_BUILDINGS_PATH,
+  swarm: SWARM_BUILDINGS_PATH,
+  lotus: LOTUS_BUILDINGS_PATH,
+});
+
+export function getFactionUnitBundleKeys(factionId) {
+  const src = Object.hasOwn(FACTION_UNIT_BUNDLE_SRC, factionId)
+    ? FACTION_UNIT_BUNDLE_SRC[factionId]
+    : null;
+  if (!src) return [];
+  return Object.entries(CHARACTER_BUNDLES)
+    .filter(([, meta]) => meta.src === src)
+    .map(([key]) => key);
+}
+
+export function getFactionBuildingBundleKeys(factionId) {
+  const src = Object.hasOwn(FACTION_BUILDING_BUNDLE_SRC, factionId)
+    ? FACTION_BUILDING_BUNDLE_SRC[factionId]
+    : null;
+  if (!src) return [];
+  return Object.entries(BUILDING_BUNDLES)
+    .filter(([, meta]) => meta.src === src)
+    .map(([key]) => key);
+}
 
 export function resolveUnitBundleKey(u) {
   if (!u || typeof u.typeId !== 'string') return null;
@@ -1040,11 +1098,14 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
   if (!cellCanvas || !ctx || w <= 0 || h <= 0) return cellCanvas;
 
   // Step 1: Soft directional top-left highlight -> bottom-right shade (opaque pixels only)
-  if (opts.shade !== false && typeof ctx.createLinearGradient === 'function') {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0.0, 'rgba(255, 250, 236, 0.12)');
-    grad.addColorStop(0.48, 'rgba(255, 255, 255, 0)');
-    grad.addColorStop(1.0, 'rgba(18, 12, 36, 0.24)');
+  if (opts.shade !== false && (opts.shadeGrad || typeof ctx.createLinearGradient === 'function')) {
+    let grad = opts.shadeGrad;
+    if (!grad) {
+      grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0.0, 'rgba(255, 250, 236, 0.12)');
+      grad.addColorStop(0.48, 'rgba(255, 255, 255, 0)');
+      grad.addColorStop(1.0, 'rgba(18, 12, 36, 0.24)');
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
     ctx.fillStyle = grad;
@@ -1055,9 +1116,13 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
   // Step 2: Exterior-only silhouette outline stamped behind the sprite (zero interior darkening)
   const outlinePx = Number.isFinite(opts.outlinePx) ? opts.outlinePx : 0;
   if (outlinePx > 0) {
-    const maskCanvas = createCanvas(w, h);
+    const maskCanvas =
+      opts.maskCanvas && opts.maskCanvas.width === w && opts.maskCanvas.height === h
+        ? opts.maskCanvas
+        : createCanvas(w, h);
     const mctx = maskCanvas?.getContext?.('2d');
     if (maskCanvas && mctx) {
+      mctx.globalCompositeOperation = 'source-over';
       mctx.clearRect(0, 0, w, h);
       mctx.drawImage(cellCanvas, 0, 0, w, h);
       mctx.globalCompositeOperation = 'source-in';
@@ -1069,17 +1134,15 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
       ctx.globalCompositeOperation = 'destination-over';
       ctx.globalAlpha = Number.isFinite(opts.outlineAlpha) ? opts.outlineAlpha : 0.90;
 
-      const outerSteps = 12;
-      for (let i = 0; i < outerSteps; i++) {
-        const a = (i * Math.PI * 2) / outerSteps;
-        ctx.drawImage(maskCanvas, Math.cos(a) * outlinePx, Math.sin(a) * outlinePx);
+      for (let i = 0; i < OUTLINE_OUTER_DIRS.length; i++) {
+        const dir = OUTLINE_OUTER_DIRS[i];
+        ctx.drawImage(maskCanvas, dir[0] * outlinePx, dir[1] * outlinePx);
       }
       if (outlinePx >= 2) {
         const innerR = outlinePx * 0.55;
-        const innerSteps = 6;
-        for (let i = 0; i < innerSteps; i++) {
-          const a = (i * Math.PI * 2) / innerSteps + Math.PI / innerSteps;
-          ctx.drawImage(maskCanvas, Math.cos(a) * innerR, Math.sin(a) * innerR);
+        for (let i = 0; i < OUTLINE_INNER_DIRS.length; i++) {
+          const dir = OUTLINE_INNER_DIRS[i];
+          ctx.drawImage(maskCanvas, dir[0] * innerR, dir[1] * innerR);
         }
       }
       ctx.restore();
@@ -1128,6 +1191,7 @@ export function bakeCharacterAtlas(parsed, partBitmaps, opts = {}) {
   const cellCanvas = createCanvas(frameSize, frameSize);
   const cctx = cellCanvas?.getContext?.('2d');
   if (!cellCanvas || !cctx) return null;
+  const maskCanvas = createCanvas(frameSize, frameSize);
 
   const { viewBox, center, parts, animationList } = parsed;
   const scaleX = frameSize / viewBox.w;
@@ -1138,6 +1202,13 @@ export function bakeCharacterAtlas(parsed, partBitmaps, opts = {}) {
     : Math.max(1.6, frameSize * 0.025);
   const outlineAlpha = Number.isFinite(opts.outlineAlpha) ? opts.outlineAlpha : 0.90;
   const shade = opts.shade !== false;
+  let shadeGrad = null;
+  if (shade && typeof cctx.createLinearGradient === 'function') {
+    shadeGrad = cctx.createLinearGradient(0, 0, frameSize, frameSize);
+    shadeGrad.addColorStop(0.0, 'rgba(255, 250, 236, 0.12)');
+    shadeGrad.addColorStop(0.48, 'rgba(255, 255, 255, 0)');
+    shadeGrad.addColorStop(1.0, 'rgba(18, 12, 36, 0.24)');
+  }
 
   ctx.imageSmoothingEnabled = true;
   cctx.imageSmoothingEnabled = true;
@@ -1208,7 +1279,13 @@ export function bakeCharacterAtlas(parsed, partBitmaps, opts = {}) {
       }
 
       cctx.restore();
-      applySpriteDepthAndOutline(cellCanvas, { outlinePx, outlineAlpha, shade });
+      applySpriteDepthAndOutline(cellCanvas, {
+        outlinePx,
+        outlineAlpha,
+        shade,
+        maskCanvas,
+        shadeGrad,
+      });
       ctx.drawImage(cellCanvas, cellX, cellY, frameSize, frameSize);
     }
   }
@@ -1266,12 +1343,15 @@ function bakeStaticLayerCanvas(parsed, partBitmaps, frameSize = 96, opts = {}) {
  * into a single GPU-friendly offscreen sprite sheet atlas at startup.
  */
 export class CharacterBundleManager {
-  constructor(registry = CHARACTER_BUNDLES) {
+  constructor(registry = CHARACTER_BUNDLES, opts = {}) {
     this._registry = registry;
     this._entries = new Map(); // bundleKey -> { status, meta, atlas, enemyAtlas }
+    this._pending = new Map(); // bundleKey -> Promise<boolean>
     this._bundleJsonCache = new Map(); // src -> Promise<object>
     this.tracker = new CharacterAnimStateTracker();
-    this._preloadAll();
+    if (opts.autoPreload !== false) {
+      this._preloadAll();
+    }
   }
 
   _fetchBundleJson(src) {
@@ -1286,14 +1366,85 @@ export class CharacterBundleManager {
     return p;
   }
 
-  _preloadAll() {
-    if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
-    for (const [bundleKey, meta] of Object.entries(this._registry)) {
-      this._loadBundle(bundleKey, meta);
+  getAllKeys() {
+    return Object.keys(this._registry);
+  }
+
+  isAllReady(keys = this.getAllKeys()) {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!Object.hasOwn(this._registry, k)) continue;
+      if (!this.hasReadyBundle(k)) return false;
+    }
+    return true;
+  }
+
+  prefetchJsonForKeys(keys = this.getAllKeys()) {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    const urls = new Set();
+    for (let i = 0; i < keys.length; i++) {
+      const meta = this._registry[keys[i]];
+      if (meta?.src) urls.add(meta.src);
+    }
+    return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
+  }
+
+  async ensureLoaded(keys = this.getAllKeys(), opts = {}) {
+    const validKeys = keys.filter((k) => Object.hasOwn(this._registry, k));
+    if (validKeys.length === 0) return;
+
+    const onItemComplete = typeof opts.onItemComplete === 'function' ? opts.onItemComplete : null;
+    const shouldYield = opts.shouldYield !== false;
+    const shouldContinue = typeof opts.shouldContinue === 'function' ? opts.shouldContinue : null;
+
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') {
+      if (onItemComplete) {
+        for (let i = 0; i < validKeys.length; i++) {
+          onItemComplete(validKeys[i], true);
+        }
+      }
+      return;
+    }
+
+    // Kick off all required JSON downloads in parallel before baking sequentially
+    this.prefetchJsonForKeys(validKeys);
+
+    for (let i = 0; i < validKeys.length; i++) {
+      if (shouldContinue && !shouldContinue()) return;
+      const key = validKeys[i];
+      if (this.hasReadyBundle(key)) {
+        if (onItemComplete) onItemComplete(key, true);
+        continue;
+      }
+      await this._loadBundle(key, this._registry[key]);
+      if (onItemComplete) onItemComplete(key, false);
+      if (shouldYield && i < validKeys.length - 1) {
+        await yieldToMainThread();
+      }
     }
   }
 
-  async _loadBundle(bundleKey, meta) {
+  _preloadAll() {
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
+    this.ensureLoaded(this.getAllKeys(), { shouldYield: true });
+  }
+
+  _loadBundle(bundleKey, meta) {
+    const existing = this._entries.get(bundleKey);
+    if (existing?.status === 'ready' && existing.atlas) {
+      return Promise.resolve(true);
+    }
+    const inflight = this._pending.get(bundleKey);
+    if (inflight) return inflight;
+
+    const task = this._loadBundleInternal(bundleKey, meta).finally(() => {
+      this._pending.delete(bundleKey);
+    });
+    this._pending.set(bundleKey, task);
+    return task;
+  }
+
+  async _loadBundleInternal(bundleKey, meta) {
     const record = { status: 'loading', meta, atlas: null, enemyAtlas: null };
     this._entries.set(bundleKey, record);
 
@@ -1340,6 +1491,7 @@ export class CharacterBundleManager {
             return { base, tints: partBitmaps[idx].tints };
           })
         );
+        await yieldToMainThread();
         record.enemyAtlas = bakeCharacterAtlas(parsed, enemyPartBitmaps, {
           frameSize: meta.frameSize,
           framesPerAnim: meta.framesPerAnim,
@@ -1352,8 +1504,10 @@ export class CharacterBundleManager {
       }
 
       record.status = 'ready';
+      return true;
     } catch {
       record.status = 'error';
+      return false;
     }
   }
 
@@ -1548,11 +1702,14 @@ export class CharacterBundleManager {
  * plus optional rotating `rigSlot === 'turret'` canvases for defense towers.
  */
 export class BuildingBundleManager {
-  constructor(registry = BUILDING_BUNDLES) {
+  constructor(registry = BUILDING_BUNDLES, opts = {}) {
     this._registry = registry;
     this._entries = new Map();
+    this._pending = new Map();
     this._bundleJsonCache = new Map();
-    this._preloadAll();
+    if (opts.autoPreload !== false) {
+      this._preloadAll();
+    }
   }
 
   _fetchBundleJson(src) {
@@ -1567,14 +1724,84 @@ export class BuildingBundleManager {
     return p;
   }
 
-  _preloadAll() {
-    if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
-    for (const [bundleKey, meta] of Object.entries(this._registry)) {
-      this._loadBundle(bundleKey, meta);
+  getAllKeys() {
+    return Object.keys(this._registry);
+  }
+
+  isAllReady(keys = this.getAllKeys()) {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!Object.hasOwn(this._registry, k)) continue;
+      if (!this.hasReadyBundle(k)) return false;
+    }
+    return true;
+  }
+
+  prefetchJsonForKeys(keys = this.getAllKeys()) {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    const urls = new Set();
+    for (let i = 0; i < keys.length; i++) {
+      const meta = this._registry[keys[i]];
+      if (meta?.src) urls.add(meta.src);
+    }
+    return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
+  }
+
+  async ensureLoaded(keys = this.getAllKeys(), opts = {}) {
+    const validKeys = keys.filter((k) => Object.hasOwn(this._registry, k));
+    if (validKeys.length === 0) return;
+
+    const onItemComplete = typeof opts.onItemComplete === 'function' ? opts.onItemComplete : null;
+    const shouldYield = opts.shouldYield !== false;
+    const shouldContinue = typeof opts.shouldContinue === 'function' ? opts.shouldContinue : null;
+
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') {
+      if (onItemComplete) {
+        for (let i = 0; i < validKeys.length; i++) {
+          onItemComplete(validKeys[i], true);
+        }
+      }
+      return;
+    }
+
+    this.prefetchJsonForKeys(validKeys);
+
+    for (let i = 0; i < validKeys.length; i++) {
+      if (shouldContinue && !shouldContinue()) return;
+      const key = validKeys[i];
+      if (this.hasReadyBundle(key)) {
+        if (onItemComplete) onItemComplete(key, true);
+        continue;
+      }
+      await this._loadBundle(key, this._registry[key]);
+      if (onItemComplete) onItemComplete(key, false);
+      if (shouldYield && i < validKeys.length - 1) {
+        await yieldToMainThread();
+      }
     }
   }
 
-  async _loadBundle(bundleKey, meta) {
+  _preloadAll() {
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
+    this.ensureLoaded(this.getAllKeys(), { shouldYield: true });
+  }
+
+  _loadBundle(bundleKey, meta) {
+    const existing = this._entries.get(bundleKey);
+    if (existing?.status === 'ready' && existing.atlas) {
+      return Promise.resolve(true);
+    }
+    const inflight = this._pending.get(bundleKey);
+    if (inflight) return inflight;
+
+    const task = this._loadBundleInternal(bundleKey, meta).finally(() => {
+      this._pending.delete(bundleKey);
+    });
+    this._pending.set(bundleKey, task);
+    return task;
+  }
+
+  async _loadBundleInternal(bundleKey, meta) {
     const record = {
       status: 'loading',
       meta,
@@ -1675,6 +1902,7 @@ export class BuildingBundleManager {
             return { base, tints: baseBitmaps[idx].tints };
           })
         );
+        await yieldToMainThread();
         record.enemyAtlas = bakeCharacterAtlas(baseParsed, enemyBaseBitmaps, {
           frameSize,
           framesPerAnim,
@@ -1704,8 +1932,10 @@ export class BuildingBundleManager {
       }
 
       record.status = 'ready';
+      return true;
     } catch {
       record.status = 'error';
+      return false;
     }
   }
 
@@ -1883,8 +2113,11 @@ export class MapBundleManager {
     this._registry = opts.registry || MAP_BUNDLES;
     this._onMapReady = typeof opts.onMapReady === 'function' ? opts.onMapReady : null;
     this._entries = new Map();
+    this._pending = new Map();
     this._bundleJsonCache = new Map();
-    this._preloadAll();
+    if (opts.autoPreload !== false) {
+      this._preloadAll();
+    }
   }
 
   _fetchBundleJson(src) {
@@ -1899,11 +2132,66 @@ export class MapBundleManager {
     return p;
   }
 
+  getAllKeys() {
+    return Object.keys(this._registry);
+  }
+
+  isAllReady(keys = this.getAllKeys()) {
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!Object.hasOwn(this._registry, k)) continue;
+      if (!this.hasReadyMap(k)) return false;
+    }
+    return true;
+  }
+
+  prefetchJsonForKeys(keys = this.getAllKeys()) {
+    if (typeof fetch !== 'function') return Promise.resolve();
+    const urls = new Set();
+    for (let i = 0; i < keys.length; i++) {
+      const meta = this._registry[keys[i]];
+      if (meta?.src) urls.add(meta.src);
+    }
+    return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
+  }
+
+  async ensureLoaded(keys = this.getAllKeys(), opts = {}) {
+    const validKeys = keys.filter((k) => Object.hasOwn(this._registry, k));
+    if (validKeys.length === 0) return;
+
+    const onItemComplete = typeof opts.onItemComplete === 'function' ? opts.onItemComplete : null;
+    const shouldYield = opts.shouldYield !== false;
+    const shouldContinue = typeof opts.shouldContinue === 'function' ? opts.shouldContinue : null;
+
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') {
+      if (onItemComplete) {
+        for (let i = 0; i < validKeys.length; i++) {
+          onItemComplete(validKeys[i], true);
+        }
+      }
+      return;
+    }
+
+    this.prefetchJsonForKeys(validKeys);
+
+    for (let i = 0; i < validKeys.length; i++) {
+      if (shouldContinue && !shouldContinue()) return;
+      const mapId = validKeys[i];
+      if (this.hasReadyMap(mapId)) {
+        if (onItemComplete) onItemComplete(mapId, true);
+        continue;
+      }
+      await this._loadMap(mapId, this._registry[mapId]);
+      if (onItemComplete) onItemComplete(mapId, false);
+      if (shouldYield && i < validKeys.length - 1) {
+        await yieldToMainThread();
+      }
+    }
+  }
+
   _preloadAll() {
     if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
-    for (const [mapId, meta] of Object.entries(this._registry)) {
-      this._loadMap(mapId, meta);
-    }
+    this.ensureLoaded(this.getAllKeys(), { shouldYield: true });
   }
 
   buildMapSvg(mapEntry, opts = {}) {
@@ -1950,7 +2238,22 @@ export class MapBundleManager {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewBoxStr}" shape-rendering="geometricPrecision">${body}</svg>`;
   }
 
-  async _loadMap(mapId, meta) {
+  _loadMap(mapId, meta) {
+    const existing = this._entries.get(mapId);
+    if (existing?.status === 'ready' && existing.canvas) {
+      return Promise.resolve(true);
+    }
+    const inflight = this._pending.get(mapId);
+    if (inflight) return inflight;
+
+    const task = this._loadMapInternal(mapId, meta).finally(() => {
+      this._pending.delete(mapId);
+    });
+    this._pending.set(mapId, task);
+    return task;
+  }
+
+  async _loadMapInternal(mapId, meta) {
     const record = { status: 'loading', meta, canvas: null };
     this._entries.set(mapId, record);
 
@@ -1974,8 +2277,10 @@ export class MapBundleManager {
       if (this._onMapReady) {
         this._onMapReady(mapId);
       }
+      return true;
     } catch {
       record.status = 'error';
+      return false;
     }
   }
 

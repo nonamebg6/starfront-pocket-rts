@@ -540,7 +540,25 @@ export class HUDController {
       tutorialPointerRing: id('tutorial-pointer-ring'),
       tutorialPointerTag: id('tutorial-pointer-tag'),
       tutorialPointerLabel: id('tutorial-pointer-label'),
+
+      // Startup & Battle Loading Overlay
+      loadingOverlay: id('loading-overlay'),
+      loadingTitle: id('loading-title'),
+      loadingSubtitle: id('loading-subtitle'),
+      loadingMatchup: id('loading-matchup'),
+      loadingF0Ico: id('loading-f0-ico'),
+      loadingF0Name: id('loading-f0-name'),
+      loadingF1Ico: id('loading-f1-ico'),
+      loadingF1Name: id('loading-f1-name'),
+      loadingArenaBadge: id('loading-arena-badge'),
+      loadingStatus: id('loading-status'),
+      loadingPct: id('loading-pct'),
+      loadingBarTrack: id('loading-bar-track'),
+      loadingBarFill: id('loading-bar-fill'),
+      loadingTip: id('loading-tip'),
     };
+    this._loadingHideTimer = null;
+    this._loadingTipIdx = 0;
     hydrateStaticIcons(document);
     if (this._el.guideVersionBadge) {
       this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
@@ -585,6 +603,7 @@ export class HUDController {
         this.callbacks.onUiSound?.('click');
         this.lobbyConfig.playerFaction = btn.dataset.faction;
         this._syncLobbyUI();
+        this.callbacks.onLobbySelectionChange?.(this.lobbyConfig);
       });
     });
 
@@ -594,6 +613,7 @@ export class HUDController {
         this.callbacks.onUiSound?.('click');
         this.lobbyConfig.aiFaction = btn.dataset.aiFaction;
         this._syncLobbyUI();
+        this.callbacks.onLobbySelectionChange?.(this.lobbyConfig);
       });
     });
     el.aiDiffPills?.querySelectorAll('[data-diff]').forEach((btn) => {
@@ -617,6 +637,7 @@ export class HUDController {
         this.callbacks.onUiSound?.('click');
         this.lobbyConfig.mapId = btn.dataset.map;
         this._syncLobbyUI();
+        this.callbacks.onLobbySelectionChange?.(this.lobbyConfig);
       });
     });
 
@@ -1486,6 +1507,109 @@ export class HUDController {
     }
     pill.classList.remove('hidden');
     val.textContent = String(Math.max(1, Math.floor(count)));
+  }
+
+  showLoadingScreen({
+    mode = 'startup',
+    title = null,
+    subtitle = 'Preparing Command Deck',
+    status = 'Loading resources...',
+    progress = 0,
+    factions = null,
+    arenaName = null,
+  } = {}) {
+    const el = this._el;
+    if (!el.loadingOverlay) return;
+
+    if (this._loadingHideTimer != null) {
+      clearTimeout(this._loadingHideTimer);
+      this._loadingHideTimer = null;
+    }
+
+    el.loadingOverlay.classList.remove('hidden', 'is-hiding');
+    el.loadingOverlay.setAttribute('aria-busy', 'true');
+
+    if (el.loadingTitle) {
+      if (title) {
+        el.loadingTitle.textContent = title;
+      } else {
+        el.loadingTitle.innerHTML = 'STARFRONT <span class="accent-yellow">POCKET</span>';
+      }
+    }
+    if (el.loadingSubtitle) {
+      el.loadingSubtitle.textContent =
+        subtitle || (mode === 'battle' ? 'Deploying to Arena' : 'Preparing Command Deck');
+    }
+
+    const showMatchup = mode === 'battle' && Array.isArray(factions) && factions.length >= 2;
+    el.loadingMatchup?.classList.toggle('hidden', !showMatchup);
+    if (showMatchup) {
+      const f0 = getFaction(factions[0]);
+      const f1 = getFaction(factions[1]);
+      if (el.loadingF0Ico) {
+        el.loadingF0Ico.innerHTML = renderIcon(f0?.id || 'vanguard', 'ico-lg');
+      }
+      if (el.loadingF0Name) {
+        el.loadingF0Name.textContent = f0?.name || 'Terran Vanguard';
+      }
+      if (el.loadingF1Ico) {
+        el.loadingF1Ico.innerHTML = renderIcon(f1?.id || 'swarm', 'ico-lg');
+      }
+      if (el.loadingF1Name) {
+        el.loadingF1Name.textContent = f1?.name || 'Kryll Swarm';
+      }
+    }
+
+    const showArena = mode === 'battle' && Boolean(arenaName);
+    el.loadingArenaBadge?.classList.toggle('hidden', !showArena);
+    if (showArena && el.loadingArenaBadge) {
+      el.loadingArenaBadge.textContent = arenaName;
+    }
+
+    if (el.loadingTip) {
+      const LOADING_TIPS = [
+        'Tip: Capture the center Watchtower to spot enemy pushes early.',
+        'Tip: Build extra workers early so your Minerals & Gas never stall.',
+        'Tip: Tap Army -> 50% Split to flank or defend two lanes at once.',
+        'Tip: Use Commander Powers in the top bar to scout Fog of War or boost output.',
+        'Tip: Expand to the Gold mineral patch when your main base fills up.',
+      ];
+      const tip = LOADING_TIPS[this._loadingTipIdx % LOADING_TIPS.length];
+      this._loadingTipIdx += 1;
+      el.loadingTip.textContent = tip;
+    }
+
+    this.updateLoadingProgress(progress, status);
+  }
+
+  updateLoadingProgress(progress = 0, status = null) {
+    const el = this._el;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+    if (el.loadingPct) el.loadingPct.textContent = `${pct}%`;
+    if (el.loadingBarTrack) el.loadingBarTrack.setAttribute('aria-valuenow', String(pct));
+    if (el.loadingBarFill) el.loadingBarFill.style.width = `${Math.max(6, pct)}%`;
+    if (status && el.loadingStatus) el.loadingStatus.textContent = status;
+  }
+
+  hideLoadingScreen({ immediate = false } = {}) {
+    const el = this._el;
+    if (!el.loadingOverlay) return;
+    if (this._loadingHideTimer != null) {
+      clearTimeout(this._loadingHideTimer);
+      this._loadingHideTimer = null;
+    }
+    el.loadingOverlay.setAttribute('aria-busy', 'false');
+    if (immediate) {
+      el.loadingOverlay.classList.remove('is-hiding');
+      el.loadingOverlay.classList.add('hidden');
+      return;
+    }
+    el.loadingOverlay.classList.add('is-hiding');
+    this._loadingHideTimer = setTimeout(() => {
+      this._loadingHideTimer = null;
+      el.loadingOverlay?.classList.add('hidden');
+      el.loadingOverlay?.classList.remove('is-hiding');
+    }, 220);
   }
 
   showLobbyScreen() {

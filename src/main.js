@@ -98,6 +98,8 @@ class StarfrontApp {
     this._lastFrameMs = 0;
     this._lastLobbyConfig = null;
     this._tutAutoNextTimer = null;
+    this._matchLaunchSeq = 0;
+    this._appReady = false;
 
     this.hud = new HUDController({
       onUiSound: (kind) => {
@@ -121,6 +123,7 @@ class StarfrontApp {
         this.hud.setMuteUI(this.sound.isMuted());
       },
       onTestSettingsChange: (patch) => this.updateTestSettings(patch),
+      onLobbySelectionChange: () => this._syncIdleWarmupPriority(),
       onLaunchAi: (cfg) => this.startAiMatch(cfg),
       onMpCreateRoom: (cfg) => this.mpCreateRoom(cfg),
       onMpJoinRoom: (code, cfg) => this.mpJoinRoom(code, cfg),
@@ -422,6 +425,50 @@ class StarfrontApp {
     this.sound.setUiVolume((initialSettings.uiVolume ?? 100) / 100);
     this.sound.setMuted(Boolean(initialSettings.muted));
     this.hud.setMuteUI(this.sound.isMuted());
+    this._bootstrapApp();
+  }
+
+  _syncIdleWarmupPriority() {
+    const cfg = this.hud?.lobbyConfig;
+    if (!cfg) return;
+    const factions = [];
+    if (cfg.playerFaction && cfg.playerFaction !== 'random') {
+      factions.push(cfg.playerFaction);
+    }
+    if (cfg.aiFaction && cfg.aiFaction !== 'random') {
+      factions.push(cfg.aiFaction);
+    }
+    const mapId = cfg.mapId && cfg.mapId !== 'random' ? cfg.mapId : 'twin_bridges';
+    this.renderer.setIdlePriority({ factions, mapId });
+  }
+
+  async _bootstrapApp() {
+    const bootSeq = this._matchLaunchSeq;
+    this.hud.showLoadingScreen({
+      mode: 'startup',
+      subtitle: 'Preparing Command Deck',
+      status: 'Initializing Starfront...',
+      progress: 8,
+    });
+    try {
+      await this.renderer.prepareStartupAssets({
+        onProgress: (pct, label) => {
+          if (bootSeq === this._matchLaunchSeq && !this._appReady) {
+            this.hud.updateLoadingProgress(pct, label);
+          }
+        },
+      });
+    } catch {
+      // Non-fatal: continue into lobby with procedural fallbacks if needed
+    }
+    this._appReady = true;
+    this._syncIdleWarmupPriority();
+    if (bootSeq === this._matchLaunchSeq) {
+      this.hud.hideLoadingScreen();
+      if (this.hud.uiState.screen === 'lobby') {
+        this.renderer.startIdleWarmup();
+      }
+    }
   }
 
   _hasVisibleEnemyNear(wx, wy, radius) {
@@ -605,8 +652,10 @@ class StarfrontApp {
       });
     });
 
-    this.net.on('match_start', (msg) => {
+    this.net.on('match_start', async (msg) => {
+      const launchSeq = ++this._matchLaunchSeq;
       this._stopLoop();
+      this.renderer.pauseIdleWarmup();
       this.mode = 'mp';
       this.world = null;
       this.ai = null;
@@ -621,14 +670,54 @@ class StarfrontApp {
       const map = getMap(this.mpMapId) || getMap('twin_bridges');
       this.mpPathing = new Pathing(map);
 
+      const needsLoad = !this.renderer.isMatchReady({
+        factions: this.mpFactionIds,
+        mapId: this.mpMapId,
+        viewerTeam: this.viewerTeam,
+      });
+
+      if (needsLoad) {
+        this.hud.showLoadingScreen({
+          mode: 'battle',
+          subtitle: '1v1 Live Match',
+          status: 'Preparing Battlefield...',
+          progress: 6,
+          factions: [
+            this.mpFactionIds[this.viewerTeam],
+            this.mpFactionIds[1 - this.viewerTeam],
+          ],
+          arenaName: map?.name || this.mpMapId,
+        });
+      }
+
       this.hud.setAiMatchInfo(null);
       this.hud.setTestSettingsState(null);
       this.hud.setMpRoomState({ visible: false });
       this.hud.showGameScreen();
       this.renderer.resize();
       this.input.attach();
-      this.sound.playUi('match_start');
       this._startLoop();
+
+      if (needsLoad) {
+        await Promise.race([
+          this.renderer.prepareMatchAssets({
+            factions: this.mpFactionIds,
+            mapId: this.mpMapId,
+            viewerTeam: this.viewerTeam,
+            onProgress: (pct, label) => {
+              if (launchSeq === this._matchLaunchSeq) {
+                this.hud.updateLoadingProgress(pct, label);
+              }
+            },
+          }),
+          new Promise((r) => setTimeout(r, 12000)),
+        ]);
+        if (launchSeq !== this._matchLaunchSeq) return;
+        this.renderer.resize();
+        this.hud.hideLoadingScreen();
+      }
+
+      this.sound.playUi('match_start');
     });
 
     this.net.on('rematch_voted', (msg) => {
@@ -732,9 +821,12 @@ class StarfrontApp {
     }, delayMs);
   }
 
-  startAiMatch(cfg) {
+  async startAiMatch(cfg) {
+    const launchSeq = ++this._matchLaunchSeq;
     this._clearTutorialAutoAdvance();
     this._stopLoop();
+    this.renderer.pauseIdleWarmup();
+
     const isTesting = cfg.mode === 'test';
     const isTutorial = cfg.mode === 'tutorial';
     const tutPart = isTutorial
@@ -742,6 +834,45 @@ class StarfrontApp {
       : null;
     const playerFaction = isTutorial ? tutPart.faction : resolveFactionId(cfg.playerFaction);
     const aiFaction = isTutorial ? tutPart.enemyFaction : resolveFactionId(cfg.aiFaction);
+    const chosenMapId = isTutorial ? 'twin_bridges' : resolveMapId(cfg.mapId);
+    const matchFactions = [playerFaction, aiFaction];
+    const mapObj = getMap(chosenMapId);
+
+    const needsLoad = !this.renderer.isMatchReady({
+      factions: matchFactions,
+      mapId: chosenMapId,
+      viewerTeam: 0,
+      bothViews: isTesting,
+    });
+
+    if (needsLoad) {
+      this.hud.showLoadingScreen({
+        mode: 'battle',
+        subtitle: isTutorial
+          ? tutPart?.title || 'Starfront Academy'
+          : isTesting
+            ? 'Sandbox Testing'
+            : 'Deploying to Arena',
+        status: 'Preparing Battlefield...',
+        progress: 6,
+        factions: matchFactions,
+        arenaName: mapObj?.name || chosenMapId,
+      });
+
+      await this.renderer.prepareMatchAssets({
+        factions: matchFactions,
+        mapId: chosenMapId,
+        viewerTeam: 0,
+        bothViews: isTesting,
+        onProgress: (pct, label) => {
+          if (launchSeq === this._matchLaunchSeq) {
+            this.hud.updateLoadingProgress(pct, label);
+          }
+        },
+      });
+      if (launchSeq !== this._matchLaunchSeq) return;
+    }
+
     this._lastLobbyConfig = {
       ...cfg,
       playerFaction: isTutorial ? tutPart.faction : cfg.playerFaction,
@@ -752,7 +883,6 @@ class StarfrontApp {
     this.viewerTeam = 0;
     this.mpPathing = null;
 
-    const chosenMapId = isTutorial ? 'twin_bridges' : resolveMapId(cfg.mapId);
     this.world = new GameWorld({
       team0Faction: playerFaction,
       team1Faction: aiFaction,
@@ -810,12 +940,23 @@ class StarfrontApp {
       this.hud.updateTutorialBanner(this.tutorial.getState(this.hud.uiState));
       this.hud.showToast(`${tutPart.title} — Follow the gold beacon!`, 2500);
     } else if (isTesting) {
-      const mapLabel = cfg.mapId === 'random' ? ` (${getMap(chosenMapId)?.name || chosenMapId})` : '';
+      const mapLabel = cfg.mapId === 'random' ? ` (${mapObj?.name || chosenMapId})` : '';
       this.hud.showToast(`Testing Mode${mapLabel} — Enemy will not attack!`, 2600);
     } else if (cfg.mapId === 'random') {
-      this.hud.showToast(`Random Arena: ${getMap(chosenMapId)?.name || chosenMapId}!`, 2200);
+      this.hud.showToast(`Random Arena: ${mapObj?.name || chosenMapId}!`, 2200);
     }
     this.renderer.resize();
+
+    // Paint initial frame synchronously before dismissing the loading overlay so Frame 1 is crisp
+    const initialSnap = adaptSnapshotForRenderer(this.world.serializeForTeam(this.viewerTeam));
+    this.currentSnapshot = initialSnap;
+    this.hud.updateFromSnapshot(initialSnap);
+    this.renderer.render(initialSnap, this.hud.uiState);
+
+    if (needsLoad) {
+      this.hud.hideLoadingScreen();
+    }
+
     this.input.attach();
     this.sound.playUi('match_start');
     this._startLoop();
@@ -990,6 +1131,7 @@ class StarfrontApp {
   }
 
   returnToLobby() {
+    this._matchLaunchSeq += 1;
     this._clearTutorialAutoAdvance();
     this._stopLoop();
     this.input.detach();
@@ -1002,10 +1144,13 @@ class StarfrontApp {
     this.testSettings = null;
     this.mode = null;
     this.currentSnapshot = null;
+    this.hud.hideLoadingScreen({ immediate: true });
     this.hud.updateTutorialBanner(null);
     this.hud.setTestSettingsState(null);
     this.hud.setMpRoomState({ visible: false });
     this.hud.showLobbyScreen();
+    this._syncIdleWarmupPriority();
+    this.renderer.startIdleWarmup();
   }
 
   _startLoop() {

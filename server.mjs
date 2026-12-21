@@ -3,8 +3,13 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { upgradeWebSocket } from './src/net/WsProtocol.js';
 import { MultiplayerRooms } from './src/net/MultiplayerRooms.js';
+
+const gzipAsync = promisify(gzip);
+const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.webmanifest', '.svg']);
 
 const SECURITY_HEADERS = Object.freeze({
   'X-Content-Type-Options': 'nosniff',
@@ -84,6 +89,8 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
     : path.dirname(fileURLToPath(import.meta.url));
   const rooms = new MultiplayerRooms(roomLimits);
   const presenceMap = new Map(); // sid -> { exp, gen }
+  const staticCache = new Map(); // fileReal -> { etag, raw, gzipped }
+  const MAX_STATIC_CACHE_ENTRIES = 64;
   const PRESENCE_TTL_MS = 45000;
   const MAX_PRESENCE_ENTRIES = 2000;
   const SID_RE = /^[A-Za-z0-9_-]{8,40}$/;
@@ -188,14 +195,53 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
 
       const ext = path.extname(fileReal).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-      const body = await readFile(fileReal);
+      const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
 
-      res.writeHead(200, {
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, {
+          ETag: etag,
+          'Cache-Control': 'no-cache',
+          Vary: 'Accept-Encoding',
+          ...SECURITY_HEADERS,
+        });
+        res.end();
+        return;
+      }
+
+      let cached = staticCache.get(fileReal);
+      if (!cached || cached.etag !== etag) {
+        const raw = await readFile(fileReal);
+        let gzipped = null;
+        if (COMPRESSIBLE_EXTS.has(ext) && raw.length >= 1024) {
+          const compressed = await gzipAsync(raw, { level: 6 });
+          if (compressed.length < raw.length) {
+            gzipped = compressed;
+          }
+        }
+        cached = { etag, raw, gzipped };
+        if (staticCache.size >= MAX_STATIC_CACHE_ENTRIES) {
+          const oldestKey = staticCache.keys().next().value;
+          if (oldestKey !== undefined) staticCache.delete(oldestKey);
+        }
+        staticCache.set(fileReal, cached);
+      }
+
+      const acceptEncoding = String(req.headers['accept-encoding'] || '').toLowerCase();
+      const useGzip = Boolean(cached.gzipped) && /\bgzip\b/.test(acceptEncoding);
+      const body = useGzip ? cached.gzipped : cached.raw;
+      const headers = {
         'Content-Type': contentType,
         'Content-Length': body.length,
+        ETag: etag,
         'Cache-Control': 'no-cache',
+        Vary: 'Accept-Encoding',
         ...SECURITY_HEADERS,
-      });
+      };
+      if (useGzip) {
+        headers['Content-Encoding'] = 'gzip';
+      }
+
+      res.writeHead(200, headers);
       res.end(method === 'HEAD' ? undefined : body);
     } catch (err) {
       if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) {

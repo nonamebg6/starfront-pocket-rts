@@ -395,7 +395,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.8 · Build 31</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.9 · Build 32</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -546,6 +546,45 @@
           <button id="btn-rematch" class="chunky-btn btn-yellow" type="button"><span class="ico-slot" data-ico="rematch" data-ico-class="ico-sm"></span><span>REMATCH</span></button>
           <button id="btn-back-lobby" class="chunky-btn btn-cyan" type="button"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>LOBBY</span></button>
         </div>
+      </div>
+    </div>
+
+    <!-- ==================== STARTUP & BATTLE LOADING OVERLAY ==================== -->
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite" aria-busy="true" aria-label="Loading Starfront Pocket">
+      <div class="loading-card cartoon-panel">
+        <div class="loading-brand">
+          <img src="/assets/icon.svg" alt="Starfront Emblem" class="loading-emblem" />
+          <div class="loading-title-wrap">
+            <h2 id="loading-title" class="loading-title">STARFRONT <span class="accent-yellow">POCKET</span></h2>
+            <p id="loading-subtitle" class="loading-subtitle">Preparing Command Deck</p>
+          </div>
+        </div>
+
+        <div id="loading-matchup" class="loading-matchup hidden">
+          <div class="loading-side">
+            <span id="loading-f0-ico" class="loading-faction-ico"></span>
+            <span id="loading-f0-name" class="loading-faction-name">Terran Vanguard</span>
+          </div>
+          <span class="loading-vs-pill">VS</span>
+          <div class="loading-side">
+            <span id="loading-f1-ico" class="loading-faction-ico"></span>
+            <span id="loading-f1-name" class="loading-faction-name">Kryll Swarm</span>
+          </div>
+        </div>
+
+        <div id="loading-arena-badge" class="loading-arena-badge hidden">Twin Bridges</div>
+
+        <div class="loading-progress-wrap">
+          <div class="loading-progress-meta">
+            <span id="loading-status" class="loading-status">Initializing Starfront...</span>
+            <span id="loading-pct" class="loading-pct">0%</span>
+          </div>
+          <div id="loading-bar-track" class="loading-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="loading-bar-fill" class="loading-bar-fill" style="width: 6%"></div>
+          </div>
+        </div>
+
+        <p id="loading-tip" class="loading-tip">Tip: Capture the center Watchtower to spot enemy pushes early.</p>
       </div>
     </div>
 

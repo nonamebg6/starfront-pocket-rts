@@ -12,7 +12,12 @@ import { getMap } from '../data/maps.js';
 import {
   BuildingBundleManager,
   CharacterBundleManager,
+  CHARACTER_BUNDLES,
+  BUILDING_BUNDLES,
+  MAP_BUNDLES,
   MapBundleManager,
+  getFactionBuildingBundleKeys,
+  getFactionUnitBundleKeys,
 } from './CharacterBundleRenderer.js';
 
 const INK = '#14111f';
@@ -158,27 +163,313 @@ export class ArenaRenderer {
     this._beaconLastNow = 0;
     this._beaconScreenPos = null;
     this._lotusSprites = new Map();
-    this._initLotusSprites();
-    this._charBundles = new CharacterBundleManager();
-    this._buildingBundles = new BuildingBundleManager();
+    this._lotusSpritesLoaded = false;
+    this._charBundles = new CharacterBundleManager(CHARACTER_BUNDLES, { autoPreload: false });
+    this._buildingBundles = new BuildingBundleManager(BUILDING_BUNDLES, { autoPreload: false });
     this._mapBundles = new MapBundleManager({
+      autoPreload: false,
       onMapReady: (mapId) => {
         this._terrainCache.delete(`${mapId}_0`);
         this._terrainCache.delete(`${mapId}_1`);
       },
     });
+    this._idleWarmupActive = false;
+    this._idleWarmupTimer = null;
+    this._idleWarmupToken = 0;
+    this._idlePriorityFactions = ['vanguard', 'swarm', 'lotus'];
+    this._idlePriorityMapId = 'twin_bridges';
 
     this.resize();
   }
 
   _initLotusSprites() {
-    if (typeof Image === 'undefined') return;
+    if (typeof Image === 'undefined' || this._lotusSpritesLoaded) return;
+    this._lotusSpritesLoaded = true;
     for (const [key, meta] of Object.entries(LOTUS_UNIT_SPRITES)) {
+      if (this._lotusSprites.has(key)) continue;
       const img = new Image();
       img.decoding = 'async';
       img.src = meta.src;
       this._lotusSprites.set(key, { img, meta });
     }
+  }
+
+  _preloadImageUrl(src) {
+    return new Promise((resolve) => {
+      if (typeof Image === 'undefined' || !src) {
+        resolve();
+        return;
+      }
+      const img = new Image();
+      img.decoding = 'async';
+      const done = () => resolve();
+      img.onload = done;
+      img.onerror = done;
+      img.src = src;
+      if (img.complete) done();
+    });
+  }
+
+  _resolveMatchFactions(factions = []) {
+    const out = [];
+    const seen = new Set();
+    for (const f of Array.isArray(factions) ? factions : []) {
+      if (typeof f === 'string' && !seen.has(f) && (f === 'vanguard' || f === 'swarm' || f === 'lotus')) {
+        seen.add(f);
+        out.push(f);
+      }
+    }
+    return out;
+  }
+
+  _getMatchAssetPlan({ factions = [], mapId = 'twin_bridges', viewerTeam = 0, bothViews = false } = {}) {
+    const resolvedFactions = this._resolveMatchFactions(factions);
+    const unitKeys = [];
+    const buildingKeys = [];
+    for (const fac of resolvedFactions) {
+      unitKeys.push(...getFactionUnitBundleKeys(fac));
+      buildingKeys.push(...getFactionBuildingBundleKeys(fac));
+    }
+    const mapKeys = mapId && Object.hasOwn(MAP_BUNDLES, mapId) ? [mapId] : [];
+    const views = bothViews ? [0, 1] : [viewerTeam === 1 ? 1 : 0];
+    return { factions: resolvedFactions, unitKeys, buildingKeys, mapKeys, mapId, views };
+  }
+
+  isMatchReady({ factions = [], mapId = 'twin_bridges', viewerTeam = 0, bothViews = false } = {}) {
+    if (typeof Image === 'undefined') return true;
+    const plan = this._getMatchAssetPlan({ factions, mapId, viewerTeam, bothViews });
+    if (!this._mapBundles.isAllReady(plan.mapKeys)) return false;
+    if (!this._buildingBundles.isAllReady(plan.buildingKeys)) return false;
+    if (!this._charBundles.isAllReady(plan.unitKeys)) return false;
+    for (const vt of plan.views) {
+      if (!this._terrainCache.has(`${plan.mapId}_${vt}`)) return false;
+    }
+    return true;
+  }
+
+  async prepareStartupAssets({ onProgress } = {}) {
+    const report = (pct, label) => {
+      if (typeof onProgress === 'function') {
+        onProgress(clamp(Math.round(pct), 0, 100), label);
+      }
+    };
+
+    const shellImages = [
+      '/assets/icon.svg',
+      '/assets/bg-lobby.svg',
+      '/assets/bg-space-desktop.svg',
+    ];
+    const jsonTasks = [
+      { label: 'Loading Arena Maps...', run: () => this._mapBundles.prefetchJsonForKeys() },
+      { label: 'Loading Vanguard Data...', run: () => Promise.allSettled([
+        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('vanguard')),
+        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('vanguard')),
+      ]) },
+      { label: 'Loading Swarm Data...', run: () => Promise.allSettled([
+        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('swarm')),
+        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('swarm')),
+      ]) },
+      { label: 'Loading Lotus Data...', run: () => Promise.allSettled([
+        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('lotus')),
+        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('lotus')),
+      ]) },
+    ];
+
+    const totalSteps = shellImages.length + jsonTasks.length;
+    let completed = 0;
+    const bump = (label) => {
+      completed += 1;
+      report((completed / totalSteps) * 100, label);
+    };
+
+    report(8, 'Initializing Starfront...');
+
+    const imgPromises = shellImages.map((src) =>
+      this._preloadImageUrl(src).then(() => bump('Loading Interface...'))
+    );
+    const jsonPromises = jsonTasks.map((t) =>
+      Promise.resolve()
+        .then(() => t.run())
+        .catch(() => null)
+        .then(() => bump(t.label))
+    );
+
+    const fontsReady =
+      typeof document !== 'undefined' && document.fonts?.ready
+        ? Promise.race([
+            document.fonts.ready.catch(() => null),
+            new Promise((r) => setTimeout(r, 450)),
+          ])
+        : Promise.resolve();
+
+    await Promise.all([...imgPromises, ...jsonPromises, fontsReady]);
+    report(100, 'Ready for Command!');
+  }
+
+  async prepareMatchAssets({
+    factions = [],
+    mapId = 'twin_bridges',
+    viewerTeam = 0,
+    bothViews = false,
+    onProgress,
+  } = {}) {
+    this.pauseIdleWarmup();
+
+    const plan = this._getMatchAssetPlan({ factions, mapId, viewerTeam, bothViews });
+    const report = (pct, label) => {
+      if (typeof onProgress === 'function') {
+        onProgress(clamp(Math.round(pct), 0, 100), label);
+      }
+    };
+
+    if (plan.factions.includes('lotus')) {
+      this._initLotusSprites();
+    }
+
+    const totalUnits =
+      plan.mapKeys.length * 4 +
+      plan.buildingKeys.length +
+      plan.unitKeys.length +
+      plan.views.length * 2;
+    const safeTotal = Math.max(1, totalUnits);
+    let doneUnits = 0;
+
+    const advance = (weight, label) => {
+      doneUnits = Math.min(safeTotal, doneUnits + weight);
+      report((doneUnits / safeTotal) * 100, label);
+    };
+
+    // Kick off all needed JSON fetches in parallel upfront
+    this._mapBundles.prefetchJsonForKeys(plan.mapKeys);
+    this._buildingBundles.prefetchJsonForKeys(plan.buildingKeys);
+    this._charBundles.prefetchJsonForKeys(plan.unitKeys);
+
+    report(4, 'Preparing Battlefield...');
+
+    // 1. Vector arena map canvas
+    if (plan.mapKeys.length > 0) {
+      await this._mapBundles.ensureLoaded(plan.mapKeys, {
+        shouldYield: true,
+        onItemComplete: () => advance(4, 'Rendering Arena Terrain...'),
+      });
+    }
+
+    // 2. Faction structures
+    if (plan.buildingKeys.length > 0) {
+      await this._buildingBundles.ensureLoaded(plan.buildingKeys, {
+        shouldYield: true,
+        onItemComplete: () => advance(1, 'Constructing Base Sprites...'),
+      });
+    }
+
+    // 3. Faction units
+    if (plan.unitKeys.length > 0) {
+      await this._charBundles.ensureLoaded(plan.unitKeys, {
+        shouldYield: true,
+        onItemComplete: () => advance(1, 'Deploying Squads...'),
+      });
+    }
+
+    // 4. Pre-warm offscreen terrain cache(s) so battle Frame 1 has zero baking hitch
+    const mapObj = getMap(plan.mapId);
+    if (mapObj) {
+      for (const vt of plan.views) {
+        this._getTerrainCanvas(mapObj, vt);
+        advance(2, 'Locking Tactical Grid...');
+      }
+    }
+
+    report(100, 'Battle Ready!');
+  }
+
+  setIdlePriority({ factions = [], mapId = null } = {}) {
+    const orderedFactions = [];
+    const seen = new Set();
+    for (const f of [...factions, 'vanguard', 'swarm', 'lotus']) {
+      if (typeof f === 'string' && !seen.has(f) && (f === 'vanguard' || f === 'swarm' || f === 'lotus')) {
+        seen.add(f);
+        orderedFactions.push(f);
+      }
+    }
+    this._idlePriorityFactions = orderedFactions;
+    if (mapId && Object.hasOwn(MAP_BUNDLES, mapId)) {
+      this._idlePriorityMapId = mapId;
+    }
+  }
+
+  pauseIdleWarmup() {
+    this._idleWarmupActive = false;
+    this._idleWarmupToken += 1;
+    if (this._idleWarmupTimer != null) {
+      clearTimeout(this._idleWarmupTimer);
+      this._idleWarmupTimer = null;
+    }
+  }
+
+  startIdleWarmup() {
+    if (typeof fetch !== 'function' || typeof Image === 'undefined') return;
+    if (this._idleWarmupActive) return;
+    this._idleWarmupActive = true;
+    const token = ++this._idleWarmupToken;
+
+    const scheduleStep = (fn) => {
+      if (!this._idleWarmupActive || token !== this._idleWarmupToken) return;
+      this._idleWarmupTimer = setTimeout(() => {
+        this._idleWarmupTimer = null;
+        if (!this._idleWarmupActive || token !== this._idleWarmupToken) return;
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(() => fn(), { timeout: 120 });
+        } else {
+          fn();
+        }
+      }, 45);
+    };
+
+    const runNext = async () => {
+      if (!this._idleWarmupActive || token !== this._idleWarmupToken) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        scheduleStep(runNext);
+        return;
+      }
+
+      // Build ordered list of maps -> buildings -> units based on current lobby selection
+      const mapOrder = [
+        this._idlePriorityMapId,
+        ...Object.keys(MAP_BUNDLES).filter((id) => id !== this._idlePriorityMapId),
+      ].filter((id) => id && Object.hasOwn(MAP_BUNDLES, id));
+
+      for (const mapId of mapOrder) {
+        if (!this._mapBundles.hasReadyMap(mapId)) {
+          await this._mapBundles.ensureLoaded([mapId], { shouldYield: false });
+          scheduleStep(runNext);
+          return;
+        }
+      }
+
+      for (const fac of this._idlePriorityFactions) {
+        const bKeys = getFactionBuildingBundleKeys(fac);
+        for (const key of bKeys) {
+          if (!this._buildingBundles.hasReadyBundle(key)) {
+            await this._buildingBundles.ensureLoaded([key], { shouldYield: false });
+            scheduleStep(runNext);
+            return;
+          }
+        }
+        const uKeys = getFactionUnitBundleKeys(fac);
+        for (const key of uKeys) {
+          if (!this._charBundles.hasReadyBundle(key)) {
+            await this._charBundles.ensureLoaded([key], { shouldYield: false });
+            scheduleStep(runNext);
+            return;
+          }
+        }
+      }
+
+      // Everything is warmed up!
+      this._idleWarmupActive = false;
+    };
+
+    scheduleStep(runNext);
   }
 
   _getLotusUnitSpriteKey(u) {
@@ -483,7 +774,7 @@ export class ArenaRenderer {
 
     // 14. 3-State Cartoon Fog of War Layer
     if (viewSnapshot?.fogGrid && viewSnapshot?.fogEnabled !== false) {
-      this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam, now);
+      this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam);
     }
 
     // 15. Re-draw crisp selection rings / HP bars / squad badges / placement / targeting / lasso above fog
@@ -4305,36 +4596,38 @@ export class ArenaRenderer {
     };
   }
 
-  _drawFogOfWar(ctx, fogGrid, viewerTeam, now) {
+  _drawFogOfWar(ctx, fogGrid, viewerTeam) {
     const fctx = this._fogCtx;
     if (!fctx || !fogGrid || fogGrid.length < GRID_COLS * GRID_ROWS) return;
 
     const cell = 10; // fogCanvas is 270x480
     fctx.clearRect(0, 0, this._fogCanvas.width, this._fogCanvas.height);
 
-    for (let row = 0; row < GRID_ROWS; row++) {
-      const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
-      const py = dr * cell;
-      for (let col = 0; col < GRID_COLS; col++) {
-        const state = fogGrid[row * GRID_COLS + col];
-        if (state === FOG_STATE.VISIBLE) continue;
-
-        const px = col * cell;
-        if (state === FOG_STATE.UNEXPLORED) {
-          fctx.fillStyle = 'rgba(20, 17, 43, 0.92)';
-          fctx.fillRect(px, py, cell + 0.5, cell + 0.5);
-          if ((col + row) % 3 === 0) {
-            fctx.fillStyle = 'rgba(49, 46, 129, 0.35)';
-            fctx.beginPath();
-            fctx.arc(px + 5, py + 5 + Math.sin(now + col) * 0.6, 5.5, 0, Math.PI * 2);
-            fctx.fill();
+    // Draw each fog state in a single batched path using merged horizontal spans
+    // so there are no overlapping alpha seams or repeating tile patterns.
+    const drawStatePass = (targetState, fillStyle) => {
+      fctx.fillStyle = fillStyle;
+      fctx.beginPath();
+      for (let row = 0; row < GRID_ROWS; row++) {
+        const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+        const py = dr * cell;
+        const rowOffset = row * GRID_COLS;
+        let runStart = -1;
+        for (let col = 0; col <= GRID_COLS; col++) {
+          const matches = col < GRID_COLS && fogGrid[rowOffset + col] === targetState;
+          if (matches && runStart === -1) {
+            runStart = col;
+          } else if (!matches && runStart !== -1) {
+            fctx.rect(runStart * cell, py, (col - runStart) * cell, cell);
+            runStart = -1;
           }
-        } else if (state === FOG_STATE.EXPLORED) {
-          fctx.fillStyle = 'rgba(20, 17, 43, 0.46)';
-          fctx.fillRect(px, py, cell + 0.5, cell + 0.5);
         }
       }
-    }
+      fctx.fill();
+    };
+
+    drawStatePass(FOG_STATE.EXPLORED, 'rgba(20, 17, 43, 0.46)');
+    drawStatePass(FOG_STATE.UNEXPLORED, '#14112b');
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;

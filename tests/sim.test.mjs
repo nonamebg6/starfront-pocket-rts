@@ -42,6 +42,8 @@ import {
   evalEasing,
   extractCharacterFromBundle,
   facingRotationOffset,
+  getFactionBuildingBundleKeys,
+  getFactionUnitBundleKeys,
   parseCharacterBundle,
   recolorSvgFill,
   replaceSvgColor,
@@ -3127,4 +3129,86 @@ test('Startup lobby mode: first visit opens Tutorial, returning visit opens 1v1 
   assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 10 }), 'mp');
   assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 1 }), 'ai');
   assert.equal(resolveInitialLobbyMode({ isFirstVisit: false, onlineCount: 0 }), 'ai');
+});
+
+test('Asset preloading pipeline: faction bundle key maps cover all rosters and ArenaRenderer prepares startup & match assets with progress', async () => {
+  const allUnitKeys = new Set([
+    ...getFactionUnitBundleKeys('vanguard'),
+    ...getFactionUnitBundleKeys('swarm'),
+    ...getFactionUnitBundleKeys('lotus'),
+  ]);
+  const allBuildingKeys = new Set([
+    ...getFactionBuildingBundleKeys('vanguard'),
+    ...getFactionBuildingBundleKeys('swarm'),
+    ...getFactionBuildingBundleKeys('lotus'),
+  ]);
+
+  assert.equal(allUnitKeys.size, Object.keys(CHARACTER_BUNDLES).length, 'Faction unit bundle keys must cover every character bundle');
+  assert.equal(allBuildingKeys.size, Object.keys(BUILDING_BUNDLES).length, 'Faction building bundle keys must cover every building bundle');
+  assert.deepEqual(getFactionUnitBundleKeys('constructor'), [], 'Prototype keys must return empty unit key list');
+  assert.deepEqual(getFactionBuildingBundleKeys('__proto__'), [], 'Prototype keys must return empty building key list');
+
+  const fakeCtx = {
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    rotate() {},
+    beginPath() {},
+    closePath() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    arc() {},
+    ellipse() {},
+    fill() {},
+    stroke() {},
+    fillRect() {},
+    strokeRect() {},
+    rect() {},
+    clip() {},
+    clearRect() {},
+    setLineDash() {},
+    drawImage() {},
+    fillText() {},
+    createLinearGradient() {
+      return { addColorStop() {} };
+    },
+    createRadialGradient() {
+      return { addColorStop() {} };
+    },
+    imageSmoothingEnabled: true,
+    lineJoin: 'round',
+    lineCap: 'round',
+  };
+  const renderer = new ArenaRenderer({ getContext: () => fakeCtx });
+  renderer._createOffscreenCanvas = (w, h) => ({
+    width: w,
+    height: h,
+    getContext: () => fakeCtx,
+  });
+
+  const startupUpdates = [];
+  await renderer.prepareStartupAssets({
+    onProgress: (pct, label) => startupUpdates.push({ pct, label }),
+  });
+  assert.ok(startupUpdates.length >= 2, 'prepareStartupAssets must report progress');
+  assert.equal(startupUpdates[startupUpdates.length - 1].pct, 100);
+
+  const matchUpdates = [];
+  await renderer.prepareMatchAssets({
+    factions: ['vanguard', 'swarm'],
+    mapId: 'volcano_basin',
+    viewerTeam: 0,
+    bothViews: true,
+    onProgress: (pct, label) => matchUpdates.push({ pct, label }),
+  });
+  assert.ok(matchUpdates.length >= 2, 'prepareMatchAssets must report progress');
+  assert.equal(matchUpdates[matchUpdates.length - 1].pct, 100);
+  assert.ok(renderer._terrainCache.has('volcano_basin_0'), 'prepareMatchAssets must pre-warm Team 0 terrain cache');
+  assert.ok(renderer._terrainCache.has('volcano_basin_1'), 'prepareMatchAssets with bothViews must pre-warm Team 1 terrain cache');
+  assert.equal(
+    renderer.isMatchReady({ factions: ['vanguard', 'swarm'], mapId: 'volcano_basin', viewerTeam: 0, bothViews: true }),
+    true
+  );
 });

@@ -5,6 +5,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 import { createAppServer } from '../server.mjs';
 import {
@@ -646,4 +647,44 @@ test('HTTP static server serves all 7 active unit, building, and map JSON bundle
     assert.equal(parsed.bundleType, 'squad', `${url} bundleType`);
     assert.equal(parsed.unitCount, parsed.characters.length, `${url} unitCount`);
   }
+});
+
+test('HTTP static server supports gzip compression and ETag 304 conditional caching', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  t.after(async () => {
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const requestRaw = (reqPath, headers = {}) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method: 'GET', headers }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, buf: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  const target = '/assets/maps/arenas_bundle.json';
+  const rawRes = await requestRaw(target);
+  assert.equal(rawRes.status, 200);
+  assert.ok(rawRes.headers.etag, 'Expected ETag header');
+
+  const gzRes = await requestRaw(target, { 'Accept-Encoding': 'gzip, deflate' });
+  assert.equal(gzRes.status, 200);
+  assert.equal(gzRes.headers['content-encoding'], 'gzip');
+  assert.ok(gzRes.buf.length < rawRes.buf.length * 0.4, 'Gzipped JSON bundle should be dramatically smaller than raw');
+  assert.equal(gunzipSync(gzRes.buf).toString('utf8'), rawRes.buf.toString('utf8'));
+
+  const notModRes = await requestRaw(target, {
+    'Accept-Encoding': 'gzip',
+    'If-None-Match': rawRes.headers.etag,
+  });
+  assert.equal(notModRes.status, 304);
+  assert.equal(notModRes.buf.length, 0);
 });

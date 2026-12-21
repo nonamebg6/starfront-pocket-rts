@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v76';
+const CACHE_NAME = 'starfront-pocket-v78';
 
 const PRECACHE_URLS = [
   '/',
