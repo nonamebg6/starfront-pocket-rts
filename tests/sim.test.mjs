@@ -51,7 +51,7 @@ import {
   resolveUnitBundleKey,
   sampleKeyframeChannel,
 } from '../src/render/CharacterBundleRenderer.js';
-import { InputController } from '../src/input/InputController.js';
+import { InputController, findClosestVisibleEnemyNear } from '../src/input/InputController.js';
 import {
   BUILDING_SHORT_DESC,
   applyTroopCardSelection,
@@ -217,6 +217,16 @@ test('Free tile-grid placement (27x48), mineral-lane protection, and gold expans
   assert.equal(world.canPlaceBuilding(0, 'depot', -1, 35).ok, false);
   assert.equal(world.canPlaceBuilding(0, 'depot', 26, 35).ok, false);
   assert.equal(world.canPlaceBuilding(0, 'depot', 5, 47).ok, false);
+
+  // Last row placement (row 47 for Team 0, row 0 for Team 1) including corners outside HQ radius
+  const lastRowLeftT0 = world.canPlaceBuilding(0, 'depot', 0, GRID_ROWS - 2);
+  assert.equal(lastRowLeftT0.ok, true, lastRowLeftT0.reason);
+  const lastRowRightT0 = world.canPlaceBuilding(0, 'depot', GRID_COLS - 2, GRID_ROWS - 2);
+  assert.equal(lastRowRightT0.ok, true, lastRowRightT0.reason);
+  const lastRowLeftT1 = world.canPlaceBuilding(1, 'biopod', 0, 0);
+  assert.equal(lastRowLeftT1.ok, true, lastRowLeftT1.reason);
+  const lastRowRightT1 = world.canPlaceBuilding(1, 'biopod', GRID_COLS - 2, 0);
+  assert.equal(lastRowRightT1.ok, true, lastRowRightT1.reason);
 
   // Blocked rock tile at (9, 32, 2x2) in twin_bridges
   const rockCheck = world.canPlaceBuilding(0, 'depot', 9, 32);
@@ -2412,6 +2422,7 @@ test('Facing interpolation & Lotus sprite rotation: NetClient wraps ±PI and Are
   const fakeCtx = {
     save() {},
     restore() {},
+    setTransform() {},
     translate() {},
     scale() {},
     rotate(a) { rotations.push(a); },
@@ -2584,6 +2595,7 @@ test('Animated character bundles: parses Monk Lotus squad bundle (all 8 rigs), e
   const fakeCtx = {
     save() {},
     restore() {},
+    setTransform() {},
     translate() {},
     scale() {},
     rotate(a) { rotations.push(a); },
@@ -3151,6 +3163,7 @@ test('Asset preloading pipeline: faction bundle key maps cover all rosters and A
   const fakeCtx = {
     save() {},
     restore() {},
+    setTransform() {},
     translate() {},
     scale() {},
     rotate() {},
@@ -3211,4 +3224,106 @@ test('Asset preloading pipeline: faction bundle key maps cover all rosters and A
     renderer.isMatchReady({ factions: ['vanguard', 'swarm'], mapId: 'volcano_basin', viewerTeam: 0, bothViews: true }),
     true
   );
+
+  // Verify Clash Royale map continuation backdrop renders cleanly across all 3 maps on wide viewports
+  renderer.cssWidth = 900;
+  renderer.cssHeight = 960;
+  renderer.scale = 1;
+  renderer.offsetX = 180;
+  renderer.offsetY = 0;
+  for (const mapId of ['twin_bridges', 'volcano_basin', 'astro_deck']) {
+    const mapObj = getMap(mapId);
+    assert.doesNotThrow(
+      () => renderer._drawAmbientBackdrop(fakeCtx, mapObj, 1.5),
+      `_drawAmbientBackdrop must render without errors on ${mapId}`
+    );
+  }
+});
+
+test('Unit tap selection while army selected: clicking a friendly unit selects only that unit (and double-tap isolates type)', () => {
+  const gw = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  const m1 = gw._createUnitEntity(0, 'marine', 200, 620);
+  const m2 = gw._createUnitEntity(0, 'marine', 250, 620);
+  const tank = gw._createUnitEntity(0, 'tank', 310, 620);
+  gw.fog.update(gw);
+  const snap = gw.serializeForTeam(0);
+
+  let selectedIds = new Set([m1.id, m2.id, tank.id]);
+  let armyTapCalled = false;
+  let isolatedType = null;
+
+  const input = new InputController(
+    {},
+    { screenToWorld: (cx, cy) => ({ wx: cx, wy: cy }) },
+    {
+      getViewerTeam: () => 0,
+      getUiState: () => ({
+        activeTab: 'army',
+        hasSelectedArmy: selectedIds.size > 0,
+        selectedUnitIds: selectedIds,
+      }),
+      getSnapshot: () => snap,
+      onLassoSelect: (ids) => {
+        selectedIds = new Set(ids);
+      },
+      onSelectUnitTypeOnly: (typeId) => {
+        isolatedType = typeId;
+      },
+      onArmyMapTap: () => {
+        armyTapCalled = true;
+      },
+    }
+  );
+
+  // Single click on tank while m1, m2, tank are all selected -> selects ONLY tank, deselects m1 & m2
+  input._handlePointerDown({ pointerId: 1, pointerType: 'mouse', clientX: tank.x, clientY: tank.y });
+  input._handlePointerUp({ pointerId: 1, pointerType: 'mouse', clientX: tank.x, clientY: tank.y });
+  assert.equal(armyTapCalled, false, 'Clicking a friendly unit must select it instead of issuing a move command');
+  assert.deepEqual(Array.from(selectedIds), [tank.id], 'Only the clicked friendly unit should remain selected');
+
+  // Single click on m1 -> switches selection to ONLY m1
+  input._handlePointerDown({ pointerId: 2, pointerType: 'mouse', clientX: m1.x, clientY: m1.y });
+  input._handlePointerUp({ pointerId: 2, pointerType: 'mouse', clientX: m1.x, clientY: m1.y });
+  assert.deepEqual(Array.from(selectedIds), [m1.id], 'Clicking another friendly unit should replace selection with it');
+
+  // Immediate second click on m1 (double-tap) -> isolates all units of type 'marine'
+  input._handlePointerDown({ pointerId: 3, pointerType: 'mouse', clientX: m1.x, clientY: m1.y });
+  input._handlePointerUp({ pointerId: 3, pointerType: 'mouse', clientX: m1.x, clientY: m1.y });
+  assert.equal(isolatedType, 'marine', 'Quick double-tap on a friendly unit should isolate its unit type');
+});
+
+test('Smart Attack-Move targeting: picks closest visible enemy within range and respects air/ground capability', () => {
+  const entities = [
+    { id: 'ally_1', team: 0, kind: ENTITY_KINDS.UNIT, x: 260, y: 500, radius: 10, hp: 50 },
+    { id: 'enemy_far', team: 1, kind: ENTITY_KINDS.UNIT, x: 350, y: 500, radius: 10, hp: 60 },
+    { id: 'enemy_near', team: 1, kind: ENTITY_KINDS.UNIT, x: 295, y: 510, radius: 10, hp: 60 },
+    { id: 'enemy_air', team: 1, kind: ENTITY_KINDS.UNIT, isFlying: true, x: 280, y: 500, radius: 10, hp: 100 },
+    { id: 'enemy_out', team: 1, kind: ENTITY_KINDS.UNIT, x: 460, y: 500, radius: 10, hp: 60 },
+  ];
+
+  // Click at (275, 500) with radius 95:
+  // - Ground+Air army picks enemy_air (closest: 5px center dist)
+  const hitAny = findClosestVisibleEnemyNear(entities, 0, 275, 500, 95, {
+    canHitAir: true,
+    canHitGround: true,
+  });
+  assert.equal(hitAny?.id, 'enemy_air', 'Should pick closest enemy to the click point');
+
+  // - Ground-only army skips air and picks enemy_near (22px center dist vs enemy_far 75px)
+  const hitGroundOnly = findClosestVisibleEnemyNear(entities, 0, 275, 500, 95, {
+    canHitAir: false,
+    canHitGround: true,
+  });
+  assert.equal(hitGroundOnly?.id, 'enemy_near', 'Ground-only army should pick closest targetable ground enemy');
+
+  // - Click far from all enemies -> returns null (acts as Move to disengage)
+  const hitNone = findClosestVisibleEnemyNear(entities, 0, 50, 50, 95, {
+    canHitAir: true,
+    canHitGround: true,
+  });
+  assert.equal(hitNone, null, 'Clicks outside smart attack radius must return null so army moves cleanly');
 });

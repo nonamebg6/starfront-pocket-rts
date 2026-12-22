@@ -8,6 +8,58 @@ function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
 
+export function findClosestVisibleEnemyNear(
+  entities,
+  viewerTeam,
+  wx,
+  wy,
+  radius,
+  { canHitAir = true, canHitGround = true } = {}
+) {
+  if (!Array.isArray(entities) || entities.length === 0) return null;
+  const team = viewerTeam === 1 ? 1 : 0;
+  let bestTarget = null;
+  let bestEdgeDist = Infinity;
+  let bestCenterDist = Infinity;
+
+  for (const ent of entities) {
+    if (!ent || ent.team === team || ent.team < 0) continue;
+    if (ent.isDead || (ent.hp != null && ent.hp <= 0)) continue;
+    const isAir = Boolean(ent.isFlying);
+    if (isAir && !canHitAir) continue;
+    if (!isAir && !canHitGround) continue;
+
+    const isBuilding = ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null;
+    let edgeDist;
+    let centerDist;
+    if (isBuilding) {
+      const w = (ent.tileW || 2) * TILE_SIZE;
+      const h = (ent.tileH || 2) * TILE_SIZE;
+      const x0 = ent.tileX != null ? ent.tileX * TILE_SIZE : ent.x - w / 2;
+      const y0 = ent.tileY != null ? ent.tileY * TILE_SIZE : ent.y - h / 2;
+      const cx = Math.max(x0, Math.min(wx, x0 + w));
+      const cy = Math.max(y0, Math.min(wy, y0 + h));
+      edgeDist = Math.hypot(wx - cx, wy - cy);
+      centerDist = Math.hypot(wx - (x0 + w / 2), wy - (y0 + h / 2));
+    } else {
+      centerDist = Math.hypot(wx - ent.x, wy - ent.y);
+      edgeDist = Math.max(0, centerDist - (ent.radius || 10));
+    }
+
+    if (edgeDist > radius) continue;
+    if (
+      edgeDist < bestEdgeDist - 0.001 ||
+      (Math.abs(edgeDist - bestEdgeDist) <= 0.001 && centerDist < bestCenterDist)
+    ) {
+      bestEdgeDist = edgeDist;
+      bestCenterDist = centerDist;
+      bestTarget = ent;
+    }
+  }
+
+  return bestTarget;
+}
+
 export class InputController {
   constructor(canvas, renderer, callbacks = {}) {
     this.canvas = canvas;
@@ -49,6 +101,7 @@ export class InputController {
     window.removeEventListener('pointerup', this._onPointerUp);
     window.removeEventListener('pointercancel', this._onPointerCancel);
     window.removeEventListener('keydown', this._onKeyDown);
+    this._lastUnitTap = null;
     this._resetPointer();
   }
 
@@ -197,6 +250,7 @@ export class InputController {
     for (const ent of entities) {
       if (ent.team !== viewerTeam) continue;
       if (ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) continue;
+      if (ent.isMule) continue;
       const d = Math.hypot(wx - ent.x, wy - ent.y);
       if (d <= (ent.radius || 10) + 12 && d < bestDist) {
         bestDist = d;
@@ -238,6 +292,7 @@ export class InputController {
           resourceId: resolvedResId,
           kind: 'gas',
           hasFriendlyExtractor: Boolean(ent.isConstructed),
+          dist: Math.hypot(wx - (x0 + w / 2), wy - (y0 + h / 2)),
         };
       }
     }
@@ -272,7 +327,17 @@ export class InputController {
       resourceId: bestRes.id,
       kind: bestRes.kind,
       hasFriendlyExtractor,
+      dist: bestDist,
     };
+  }
+
+  _hasSelectedWorkers(uiState) {
+    const snapshot = this._getSnapshot();
+    const entities = this._extractEntities(snapshot);
+    const sel = uiState?.selectedUnitIds;
+    const selectedIds = sel instanceof Set ? sel : new Set(Array.isArray(sel) ? sel : []);
+    if (selectedIds.size === 0) return false;
+    return entities.some((ent) => selectedIds.has(ent.id) && Boolean(ent.isWorker));
   }
 
   _isWorkerGasExtractorTap(buildingId, uiState) {
@@ -453,6 +518,7 @@ export class InputController {
 
     // 4. Lasso drag selection
     if (this._isLassoing) {
+      this._lastUnitTap = null;
       const start = this._downWorld || pt;
       const rect = {
         x: Math.min(start.wx, pt.wx),
@@ -483,18 +549,42 @@ export class InputController {
       return;
     }
 
-    // 5. [ARMY] Tab Active with selected troops -> tap enemy/building/map!
+    // 5. [ARMY] Tab Active with selected troops -> tap enemy / friendly unit / building / map!
     if (uiState.activeTab === 'army' && this._hasSelectedArmy(uiState)) {
       const hitEnemyId = this._findEnemyAt(pt.wx, pt.wy);
+      const hitResource = this._findResourceAt(pt.wx, pt.wy);
       if (hitEnemyId == null) {
+        if (tappedFriendlyUnit) {
+          let preferResourceHarvest = false;
+          if (hitResource != null && this._hasSelectedWorkers(uiState) && tappedFriendlyUnit.isWorker) {
+            const unitDist = Math.hypot(pt.wx - tappedFriendlyUnit.x, pt.wy - tappedFriendlyUnit.y);
+            const resDist = hitResource.dist ?? Infinity;
+            if (resDist <= unitDist) {
+              preferResourceHarvest = true;
+            }
+          }
+          if (!preferResourceHarvest) {
+            this._lastUnitTap = {
+              id: tappedFriendlyUnit.id,
+              typeId: tappedFriendlyUnit.typeId,
+              x: pt.wx,
+              y: pt.wy,
+              time: nowMs,
+            };
+            this.callbacks.onLassoSelect?.([tappedFriendlyUnit.id], false);
+            this._resetPointer();
+            return;
+          }
+        }
         const friendlyBuildingId = this._findFriendlyBuildingAt(pt.wx, pt.wy);
         if (friendlyBuildingId != null && !this._isWorkerGasExtractorTap(friendlyBuildingId, uiState)) {
+          this._lastUnitTap = null;
           this.callbacks.onSelectBuilding?.(friendlyBuildingId);
           this._resetPointer();
           return;
         }
       }
-      const hitResource = this._findResourceAt(pt.wx, pt.wy);
+      this._lastUnitTap = null;
       this.callbacks.onArmyMapTap?.(pt.wx, pt.wy, hitEnemyId, hitResource);
       this._resetPointer();
       return;
@@ -503,6 +593,7 @@ export class InputController {
     // 6. [BASE & BUILD] Tab (or Army tab with no selection) -> select building or unit
     const buildingId = this._findFriendlyBuildingAt(pt.wx, pt.wy);
     if (buildingId != null) {
+      this._lastUnitTap = null;
       this.callbacks.onSelectBuilding?.(buildingId);
       this._resetPointer();
       return;
@@ -521,6 +612,7 @@ export class InputController {
       return;
     }
 
+    this._lastUnitTap = null;
     const hitEnemyId = this._findEnemyAt(pt.wx, pt.wy);
     this.callbacks.onMapEmptyTap?.(pt.wx, pt.wy, hitEnemyId);
     this._resetPointer();
@@ -557,6 +649,5 @@ export class InputController {
     this._activePointerId = null;
     this._downWorld = null;
     this._isLassoing = false;
-    this._lastUnitTap = null;
   }
 }

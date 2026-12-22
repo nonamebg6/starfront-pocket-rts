@@ -249,11 +249,19 @@ test('HTTP static server serves expected assets with proper Content-Types and bl
     ['/', 'text/html'],
     ['/index.html', 'text/html'],
     ['/styles/main.css', 'text/css'],
+    ['/styles/orbit-lobby.css', 'text/css'],
     ['/src/main.js', 'javascript'],
+    ['/src/ui/orbit-lobby.js', 'javascript'],
+    ['/src/ui/orbit-art.js', 'javascript'],
     ['/manifest.webmanifest', 'manifest+json'],
     ['/sw.js', 'javascript'],
     ['/assets/icon.svg', 'image/svg+xml'],
+    ['/assets/fonts/russo-one-400.woff2', 'font/woff2'],
+    ['/assets/fonts/exo-2-var.woff2', 'font/woff2'],
+    ['/assets/lobby/bg-space-orbit.jpg', 'image/jpeg'],
     ['/assets/characters/lotus/monk_lotus_squad_bundle.json', 'application/json'],
+    ['/old-resources/', 'text/html'],
+    ['/old-resources/index.html', 'text/html'],
   ];
 
   for (const [reqPath, expectedMime] of checks) {
@@ -282,6 +290,7 @@ test('HTTP static server serves expected assets with proper Content-Types and bl
   for (const badPath of [
     '/../package.json',
     '/src/../../package.json',
+    '/old-resources/../package.json',
     '/%2e%2e/package.json',
     '/server.mjs',
     '/package.json',

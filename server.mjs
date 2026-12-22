@@ -29,17 +29,22 @@ const MIME_TYPES = Object.freeze({
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
 });
 
 const ALLOWED_EXACT_PATHS = new Set([
   '/',
   '/index.html',
+  '/old-resources',
+  '/old-resources/',
   '/manifest.webmanifest',
   '/sw.js',
   '/balance.js',
 ]);
-const ALLOWED_PREFIXES = ['/styles/', '/src/', '/assets/'];
+const ALLOWED_PREFIXES = ['/styles/', '/src/', '/assets/', '/old-resources/'];
 
 function isAllowedStaticPath(pathname) {
   if (ALLOWED_EXACT_PATHS.has(pathname)) return true;
@@ -71,7 +76,12 @@ function resolveSafePath(rootDir, pathname) {
     return null;
   }
 
-  const relativePath = decoded === '/' ? 'index.html' : decoded.slice(1);
+  const relativePath =
+    decoded === '/'
+      ? 'index.html'
+      : decoded === '/old-resources' || decoded === '/old-resources/'
+        ? 'old-resources/index.html'
+        : decoded.slice(1);
   const resolvedRoot = path.resolve(rootDir);
   const resolvedFile = path.resolve(resolvedRoot, relativePath);
   const rel = path.relative(resolvedRoot, resolvedFile);

@@ -180,8 +180,8 @@ function makeBaseMap({
       1: Object.freeze({ tileX: 12, tileY: 5, tileW: 3, tileH: 3 }),
     }),
     buildZones: Object.freeze({
-      0: Object.freeze({ minRow: 28, maxRow: 46 }),
-      1: Object.freeze({ minRow: 1, maxRow: 19 }),
+      0: Object.freeze({ minRow: 28, maxRow: GRID_ROWS - 1 }),
+      1: Object.freeze({ minRow: 0, maxRow: 19 }),
       expansionRadiusTiles: 6,
     }),
     blockedTiles: makeSymmetricBlocked(blockedRects),

@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'Russo One';
+  src: url('/assets/fonts/russo-one-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Exo 2';
+  src: url('/assets/fonts/exo-2-var.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --ink: #14111f;
   --ink-soft: #28223d;
@@ -28,7 +44,8 @@
   --shadow-lg: 0 5px 0 var(--ink);
   --radius: 14px;
   --radius-sm: 10px;
-  --font-main: 'Segoe UI Variable', 'SF Pro Rounded', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif;
+  --font-main: 'Exo 2', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Russo One', 'Exo 2', system-ui, sans-serif;
 }
 
 *,
@@ -436,9 +453,10 @@ h6 {
 
 .brand-title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 20px;
   line-height: 1.08;
-  font-weight: 800;
+  font-weight: 400;
   color: var(--white);
   text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
   letter-spacing: 0.04em;
@@ -1118,8 +1136,9 @@ h6 {
   width: 100%;
   min-height: 56px;
   padding: 12px 18px;
+  font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: 0.05em;
   border-radius: 15px;
   background: linear-gradient(180deg, #fde047 0%, #facc15 100%);
@@ -2594,8 +2613,10 @@ h6 {
 
 .modal-title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 400;
+  letter-spacing: 0.03em;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3183,14 +3204,15 @@ h6 {
 /* Post-Match Scoreboard */
 .postmatch-banner {
   text-align: center;
+  font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 400;
   padding: 8px;
   border-radius: 12px;
   border: var(--border);
   box-shadow: var(--shadow);
   color: var(--ink);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3510,9 +3532,10 @@ h6 {
 
 .loading-title {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 21px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 400;
+  letter-spacing: 0.05em;
   line-height: 1.1;
   color: var(--ink);
 }

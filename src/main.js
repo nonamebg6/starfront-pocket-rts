@@ -1,6 +1,6 @@
 import { BALANCE } from '../balance.js';
 import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
-import { getBuildingDef, getFaction, resolveFactionId } from './data/factions.js';
+import { getBuildingDef, getFaction, getUnitDef, resolveFactionId } from './data/factions.js';
 import { getMap, resolveMapId } from './data/maps.js';
 import { GameWorld } from './sim/GameWorld.js';
 import { Pathing } from './sim/Pathing.js';
@@ -8,7 +8,7 @@ import { AICommander } from './ai/AICommander.js';
 import { SoundEngine } from './audio/SoundEngine.js';
 import { NetClient } from './net/NetClient.js';
 import { ArenaRenderer } from './render/ArenaRenderer.js';
-import { InputController } from './input/InputController.js';
+import { findClosestVisibleEnemyNear, InputController } from './input/InputController.js';
 import { HUDController, resolveInitialLobbyMode } from './ui/HUDController.js';
 import {
   getNextTutorialPartId,
@@ -326,17 +326,36 @@ class StarfrontApp {
             });
             this.sound.playUi('confirm');
             if (combatIds.length > 0) {
-              const combatOrder =
-                orderMode === ORDER_TYPES.MOVE
-                  ? ORDER_TYPES.MOVE
-                  : this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius)
+              if (orderMode === ORDER_TYPES.MOVE) {
+                this.dispatchCommand({
+                  type: 'command_units',
+                  unitIds: combatIds,
+                  order: { type: ORDER_TYPES.MOVE, x: wx, y: wy },
+                });
+              } else {
+                const closestTarget = this._findSmartAttackTargetNear(wx, wy, enemyCheckRadius, combatIds, entityById);
+                if (closestTarget) {
+                  this.dispatchCommand({
+                    type: 'command_units',
+                    unitIds: combatIds,
+                    order: {
+                      type: ORDER_TYPES.ATTACK_TARGET,
+                      targetId: closestTarget.id,
+                      x: closestTarget.x,
+                      y: closestTarget.y,
+                    },
+                  });
+                } else {
+                  const combatOrder = this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius)
                     ? ORDER_TYPES.ATTACK_MOVE
                     : ORDER_TYPES.MOVE;
-              this.dispatchCommand({
-                type: 'command_units',
-                unitIds: combatIds,
-                order: { type: combatOrder, x: wx, y: wy },
-              });
+                  this.dispatchCommand({
+                    type: 'command_units',
+                    unitIds: combatIds,
+                    order: { type: combatOrder, x: wx, y: wy },
+                  });
+                }
+              }
             }
             return;
           }
@@ -345,27 +364,51 @@ class StarfrontApp {
         const targetIds = hitResource != null && workerIds.length > 0 ? combatIds : unitIds;
         if (targetIds.length === 0) return;
 
-        // C. Explicit Move mode OR Smart Attack-Move far from visible enemies -> Move (disengages combat cleanly)
-        const shouldAttackMove =
-          orderMode !== ORDER_TYPES.MOVE && this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius);
-
-        if (shouldAttackMove) {
-          this.renderer.addTapMarker?.(wx, wy, 'attack');
-          this.dispatchCommand({
-            type: 'command_units',
-            unitIds: targetIds,
-            order: { type: ORDER_TYPES.ATTACK_MOVE, x: wx, y: wy },
-          });
-          this.sound.playUi('attack_move');
-        } else {
-          this.renderer.addTapMarker?.(wx, wy, 'move');
-          this.dispatchCommand({
-            type: 'command_units',
-            unitIds: targetIds,
-            order: { type: ORDER_TYPES.MOVE, x: wx, y: wy },
-          });
-          this.sound.playUi('move');
+        // C. Explicit Move mode OR Smart Attack-Move:
+        //    - Within enemyCheckRadius of visible enemies -> target the closest enemy to the click!
+        //    - Far from visible enemies (or Move mode) -> Move to disengage cleanly.
+        if (orderMode !== ORDER_TYPES.MOVE) {
+          const closestTarget = this._findSmartAttackTargetNear(
+            wx,
+            wy,
+            enemyCheckRadius,
+            targetIds,
+            entityById
+          );
+          if (closestTarget) {
+            this.renderer.addTapMarker?.(closestTarget.x, closestTarget.y, 'attack');
+            this.dispatchCommand({
+              type: 'command_units',
+              unitIds: targetIds,
+              order: {
+                type: ORDER_TYPES.ATTACK_TARGET,
+                targetId: closestTarget.id,
+                x: closestTarget.x,
+                y: closestTarget.y,
+              },
+            });
+            this.sound.playUi('attack_move');
+            return;
+          }
+          if (this._hasVisibleEnemyNear(wx, wy, enemyCheckRadius)) {
+            this.renderer.addTapMarker?.(wx, wy, 'attack');
+            this.dispatchCommand({
+              type: 'command_units',
+              unitIds: targetIds,
+              order: { type: ORDER_TYPES.ATTACK_MOVE, x: wx, y: wy },
+            });
+            this.sound.playUi('attack_move');
+            return;
+          }
         }
+
+        this.renderer.addTapMarker?.(wx, wy, 'move');
+        this.dispatchCommand({
+          type: 'command_units',
+          unitIds: targetIds,
+          order: { type: ORDER_TYPES.MOVE, x: wx, y: wy },
+        });
+        this.sound.playUi('move');
       },
       onSelectBuilding: (buildingId) => {
         this.sound.playUi('select');
@@ -472,27 +515,30 @@ class StarfrontApp {
   }
 
   _hasVisibleEnemyNear(wx, wy, radius) {
+    return Boolean(
+      findClosestVisibleEnemyNear(this.currentSnapshot?.entities, this.viewerTeam, wx, wy, radius)
+    );
+  }
+
+  _findSmartAttackTargetNear(wx, wy, radius, unitIds, entityById) {
     const snap = this.currentSnapshot;
-    if (!snap) return false;
-    const viewerTeam = this.viewerTeam === 1 ? 1 : 0;
-    for (const ent of snap.entities || []) {
-      if (ent.team === viewerTeam || ent.team < 0) continue;
-      if (ent.isDead || (ent.hp != null && ent.hp <= 0)) continue;
-      const isBuilding = ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null;
-      if (isBuilding) {
-        const w = (ent.tileW || 2) * TILE_SIZE;
-        const h = (ent.tileH || 2) * TILE_SIZE;
-        const x0 = ent.tileX != null ? ent.tileX * TILE_SIZE : ent.x - w / 2;
-        const y0 = ent.tileY != null ? ent.tileY * TILE_SIZE : ent.y - h / 2;
-        const cx = Math.max(x0, Math.min(wx, x0 + w));
-        const cy = Math.max(y0, Math.min(wy, y0 + h));
-        if (Math.hypot(wx - cx, wy - cy) <= radius) return true;
-      } else {
-        const d = Math.hypot(wx - ent.x, wy - ent.y) - (ent.radius || 10);
-        if (d <= radius) return true;
-      }
+    if (!snap) return null;
+    let canHitAir = false;
+    let canHitGround = false;
+    for (const id of unitIds || []) {
+      const ent = entityById?.get(id);
+      if (!ent) continue;
+      const uDef = getUnitDef(ent.factionId || snap.factionId, ent.typeId);
+      const atk = ent.isSieged && uDef?.siegeAttack ? uDef.siegeAttack : uDef?.attack;
+      if (!atk) continue;
+      if (atk.canTargetAir) canHitAir = true;
+      if (atk.canTargetGround) canHitGround = true;
     }
-    return false;
+    if (!canHitAir && !canHitGround) return null;
+    return findClosestVisibleEnemyNear(snap.entities, this.viewerTeam, wx, wy, radius, {
+      canHitAir,
+      canHitGround,
+    });
   }
 
   _bindGlobalListeners() {

@@ -1,9 +1,25 @@
-const CACHE_NAME = 'starfront-pocket-v78';
+const CACHE_NAME = 'starfront-pocket-v83';
 
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/styles/main.css',
+  '/styles/orbit-lobby.css',
+  '/assets/fonts/russo-one-400.woff2',
+  '/assets/fonts/exo-2-var.woff2',
+  '/assets/lobby/bg-space-orbit.jpg',
+  '/assets/lobby/ship-vanguard.png',
+  '/assets/lobby/ship-swarm.png',
+  '/assets/lobby/ship-lotus.png',
+  '/assets/lobby/ship-random.png',
+  '/assets/lobby/planet-twin_bridges.png',
+  '/assets/lobby/planet-volcano_basin.png',
+  '/assets/lobby/planet-astro_deck.png',
+  '/assets/lobby/planet-random.png',
+  '/assets/lobby/planet-tut-3.png',
+  '/assets/lobby/planet-tut-4.png',
+  '/assets/lobby/planet-tut-5.png',
+  '/assets/lobby/planet-tut-6.png',
   '/manifest.webmanifest',
   '/assets/icon.svg',
   '/assets/bg-space-desktop.svg',
@@ -40,7 +56,9 @@ const PRECACHE_URLS = [
   '/src/input/InputController.js',
   '/src/ui/HUDController.js',
   '/src/ui/Icons.js',
-  '/src/ui/TutorialController.js'
+  '/src/ui/TutorialController.js',
+  '/src/ui/orbit-art.js',
+  '/src/ui/orbit-lobby.js'
 ];
 
 self.addEventListener('install', (event) => {

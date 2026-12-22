@@ -442,7 +442,6 @@ export class HUDController {
       hudClock: id('hud-clock'),
       hudClockPhase: id('hud-clock')?.querySelector('.clock-phase') || null,
       hudClockTime: id('hud-clock')?.querySelector('.clock-time') || null,
-      btnHudMute: id('btn-hud-mute'),
       btnHudPause: id('btn-hud-pause'),
       hudInfoPopover: id('hud-info-popover'),
       hudInfoTitle: id('hud-info-title'),
@@ -490,7 +489,6 @@ export class HUDController {
       armyRow2: id('army-row-2'),
       btnArmyDeselect: id('btn-army-deselect'),
       armyDeselectCnt: id('army-deselect-cnt'),
-      btnBindSquad: id('btn-bind-squad'),
       unitAbilitiesGroup: id('unit-abilities-group'),
 
       // Guide / Pause modal
@@ -593,9 +591,6 @@ export class HUDController {
       this.lobbyConfig.mode = 'test';
       this._syncLobbyUI();
     });
-
-    // Sound button
-    el.btnHudMute?.addEventListener('click', () => this.callbacks.onToggleMute?.());
 
     // Faction cards
     el.playerFactionCards?.querySelectorAll('[data-faction]').forEach((btn) => {
@@ -776,11 +771,12 @@ export class HUDController {
     el.tabBase?.addEventListener('click', () => this.openConstructMenu());
     el.tabArmy?.addEventListener('click', () => this.setActiveTab('army'));
 
-    // Build Category Filter Bar
+    // Build Category Filter Bar (tapping an active category filter a second time clears it back to All)
     el.buildFilterBar?.querySelectorAll('[data-build-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
-        this.uiState.buildFilter = btn.dataset.buildFilter || 'all';
+        const clicked = btn.dataset.buildFilter || 'all';
+        this.uiState.buildFilter = clicked === this.uiState.buildFilter ? 'all' : clicked;
         this._syncBuildFilterButtons();
         this._constructLayoutSig = '';
         this._lastBaseSig = '';
@@ -914,7 +910,9 @@ export class HUDController {
         this.callbacks.onUiSound?.('click');
         this._userDeselectedArmy = false;
         const prevSubset = this.uiState.subsetMode;
-        const nextSubset = btn.dataset.subset;
+        const clickedSubset = btn.dataset.subset;
+        // Tapping an already-active subset chip toggles back to full ('all') selection
+        const nextSubset = clickedSubset === prevSubset ? 'all' : clickedSubset;
         if (nextSubset === 'all') {
           const hadLassoOrSquad =
             Boolean(this.uiState.lassoUnitIds) ||
@@ -968,26 +966,57 @@ export class HUDController {
       });
     });
 
-    el.btnBindSquad?.addEventListener('click', () => {
-      this._syncArmySelectionState();
-      const ids = Array.from(this.uiState.selectedUnitIds);
-      if (ids.length === 0) {
-        this.showToast('Select troop cards first!');
-        this.callbacks.onUiSound?.('error');
-        return;
-      }
-      const targetSquad = this.uiState.bindNextSquad || 'A';
-      this.callbacks.onSendCommand?.({
-        type: 'assign_squad',
-        unitIds: ids,
-        squadName: targetSquad,
+    el.armyRow1?.querySelectorAll('[data-assign-squad]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetSquad = btn.dataset.assignSquad;
+        if (targetSquad !== 'A' && targetSquad !== 'B') return;
+        this._syncArmySelectionState();
+        const ids = Array.from(this.uiState.selectedUnitIds);
+        if (ids.length === 0) {
+          this.showToast('Select troops first!');
+          this.callbacks.onUiSound?.('error');
+          return;
+        }
+        const snap = this._latestSnapshot;
+        const vt = snap?.viewerTeam === 1 ? 1 : 0;
+        const friendlyUnits = snap ? this._getFriendlyUnits(snap, vt) : [];
+        const unitById = new Map(friendlyUnits.map((u) => [u.id, u]));
+        const selectedUnits = ids.map((id) => unitById.get(id)).filter(Boolean);
+        const allInTargetSquad =
+          selectedUnits.length > 0 && selectedUnits.every((u) => u.squad === targetSquad);
+
+        if (allInTargetSquad) {
+          this.callbacks.onSendCommand?.({
+            type: 'assign_squad',
+            unitIds: ids,
+            squadName: null,
+          });
+          if (
+            (targetSquad === 'A' && this.uiState.subsetMode === 'squadA') ||
+            (targetSquad === 'B' && this.uiState.subsetMode === 'squadB')
+          ) {
+            this.uiState.subsetMode = 'all';
+            this.uiState.lassoUnitIds = new Set(ids);
+            this.uiState.allArmyMode = false;
+          }
+          this.callbacks.onUiSound?.('cancel');
+          this.showToast(`Removed ${ids.length} from Squad ${targetSquad}`);
+        } else {
+          this.callbacks.onSendCommand?.({
+            type: 'assign_squad',
+            unitIds: ids,
+            squadName: targetSquad,
+          });
+          this.callbacks.onUiSound?.('confirm');
+          this.showToast(`Assigned ${ids.length} → Squad ${targetSquad}`);
+        }
+        this._lastArmyCardsSig = '';
+        this._syncArmySelectionState();
+        this._syncArmyRow1Buttons();
+        if (this._latestSnapshot) {
+          this._updateArmyPanel(this._latestSnapshot);
+        }
       });
-      this.callbacks.onUiSound?.('confirm');
-      this.showToast(`Bound ${ids.length} units → Squad ${targetSquad}!`);
-      this.uiState.bindNextSquad = targetSquad === 'A' ? 'B' : 'A';
-      if (el.btnBindSquad) {
-        el.btnBindSquad.textContent = `Set → ${this.uiState.bindNextSquad}`;
-      }
     });
 
     // Guide Modal
@@ -1482,9 +1511,8 @@ export class HUDController {
     if (tag.style.top !== nextTop) tag.style.top = nextTop;
   }
 
-  setMuteUI(muted) {
-    const iconHtml = renderIcon(muted ? 'sound_off' : 'sound_on');
-    if (this._el.btnHudMute) this._el.btnHudMute.innerHTML = iconHtml;
+  setMuteUI(_muted) {
+    // Mute button removed from top HUD; audio controls remain in Settings.
   }
 
   hasUserChosenLobbyMode() {
@@ -1642,8 +1670,11 @@ export class HUDController {
     this._armyCardRefs.clear();
     this._armyAllTargetTypes = [];
     this._unitAbilityBtnRefs.clear();
-    this._abilityLayoutSig = '';
+    this._abilityLayoutSig = null;
     this._lastAbilitySig = '';
+    if (this._el.unitAbilitiesGroup) this._el.unitAbilitiesGroup.innerHTML = '';
+    if (this._el.armyRow2) this._el.armyRow2.innerHTML = '';
+    if (this._el.baseContent) this._el.baseContent.innerHTML = '';
     this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
@@ -2638,7 +2669,9 @@ export class HUDController {
             costEl.dataset.costKey = costKey;
             costEl.innerHTML = renderCostHtml(effMin, effGas);
           }
-          costEl.style.color = canAfford ? '#0369a1' : '#dc2626';
+          costEl.style.color = '';
+          costEl.classList.toggle('cost-unaffordable', !canAfford);
+          card.classList.toggle('is-unaffordable', !canAfford);
         }
       }
     }
@@ -2957,7 +2990,10 @@ export class HUDController {
             costEl.dataset.costKey = costKey;
             costEl.innerHTML = renderCostHtml(effMin, effGas);
           }
-          costEl.style.color = canAfford && hasSupply ? '#0369a1' : '#dc2626';
+          const ok = canAfford && hasSupply;
+          costEl.style.color = '';
+          costEl.classList.toggle('cost-unaffordable', !ok);
+          card.classList.toggle('is-unaffordable', !ok);
         }
       }
 
@@ -2982,7 +3018,10 @@ export class HUDController {
           badgeEl.textContent = isDone ? 'DONE' : inProgress ? 'QUEUE' : 'TECH';
         }
         if (costEl) {
-          costEl.style.color = isDone ? '#15803d' : canAfford ? '#0369a1' : '#dc2626';
+          costEl.style.color = '';
+          costEl.classList.toggle('cost-done', isDone);
+          costEl.classList.toggle('cost-unaffordable', !isDone && !canAfford);
+          card.classList.toggle('is-unaffordable', !isDone && !canAfford);
           costEl.innerHTML = isDone
             ? `${renderIcon('check', 'ico-sm')}<span>Active</span>`
             : renderCostHtml(effMin, effGas);
@@ -3024,6 +3063,16 @@ export class HUDController {
       if (!orderedTypes.includes(t)) orderedTypes.push(t);
     }
 
+    const squadAUnits = units.filter((u) => u.squad === 'A');
+    const squadBUnits = units.filter((u) => u.squad === 'B');
+    if (this.uiState.subsetMode === 'squadA' && squadAUnits.length === 0) {
+      this.uiState.subsetMode = 'all';
+      this._syncArmySelectionState();
+    } else if (this.uiState.subsetMode === 'squadB' && squadBUnits.length === 0) {
+      this.uiState.subsetMode = 'all';
+      this._syncArmySelectionState();
+    }
+
     const allTargetTypes = getAllArmyTargetTypes(units, faction);
     this._armyAllTargetTypes = allTargetTypes;
     const allTargetSet = new Set(allTargetTypes);
@@ -3035,9 +3084,20 @@ export class HUDController {
       this.uiState.selectedUnitTypes.size === allTargetTypes.length &&
       allTargetTypes.every((t) => this.uiState.selectedUnitTypes.has(t));
 
+    const squadHpBucket = (list) => {
+      if (!list.length) return 0;
+      const cur = list.reduce((s, u) => s + u.hp + (u.shield || 0), 0);
+      const max = list.reduce((s, u) => s + (u.maxHp || 1) + (u.maxShield || 0), 0);
+      return Math.round((cur / Math.max(1, max)) * 20);
+    };
+
     const cardsSig = [
       units.length,
       allTargetUnits.length,
+      squadAUnits.length,
+      squadHpBucket(squadAUnits),
+      squadBUnits.length,
+      squadHpBucket(squadBUnits),
       this.uiState.subsetMode,
       this.uiState.allArmyMode ? 1 : 0,
       this.uiState.selectedUnitIds.size,
@@ -3056,7 +3116,8 @@ export class HUDController {
     this._lastArmyCardsSig = cardsSig;
 
     const row2 = this._el.armyRow2;
-    const armyLayoutSig = `${factionId}|${orderedTypes.join(',')}`;
+    const squadLayoutKey = `${squadAUnits.length > 0 ? 'A' : ''}${squadBUnits.length > 0 ? 'B' : ''}`;
+    const armyLayoutSig = `${factionId}|${squadLayoutKey}|${orderedTypes.join(',')}`;
 
     if (armyLayoutSig !== this._armyLayoutSig || row2.children.length === 0) {
       this._armyLayoutSig = armyLayoutSig;
@@ -3119,6 +3180,56 @@ export class HUDController {
         hpEl: allCard.querySelector('.tc-hp-fill'),
       });
       row2.appendChild(allCard);
+
+      // Conditional Squad A / Squad B cards (rendered only when at least 1 living unit is assigned)
+      for (const sqTag of ['A', 'B']) {
+        const sqList = sqTag === 'A' ? squadAUnits : squadBUnits;
+        if (sqList.length === 0) continue;
+        const sqMode = sqTag === 'A' ? 'squadA' : 'squadB';
+        const sqKey = `__squad${sqTag}__`;
+        const sqCard = document.createElement('button');
+        sqCard.type = 'button';
+        sqCard.className = `troop-card squad-card squad-${sqTag.toLowerCase()}`;
+        sqCard.dataset.troopType = sqKey;
+        sqCard.innerHTML = `
+          <div class="tc-head">
+            <span class="tc-ico squad-letter-ico">${sqTag}</span>
+            <span class="tc-cnt">×0</span>
+          </div>
+          <div class="tc-name">SQUAD ${sqTag}</div>
+          <div class="tc-hp-bar"><div class="tc-hp-fill"></div></div>
+        `;
+        sqCard.addEventListener('click', () => {
+          this.callbacks.onUiSound?.('select');
+          if (this.uiState.subsetMode === sqMode) {
+            this.uiState.subsetMode = 'all';
+            this.uiState.allArmyMode = false;
+            this.uiState.lassoUnitIds = null;
+            this.uiState.selectedUnitTypes.clear();
+            this._userDeselectedArmy = true;
+          } else {
+            this.uiState.subsetMode = sqMode;
+            this.uiState.allArmyMode = false;
+            this.uiState.lassoUnitIds = null;
+            this.uiState.selectedUnitTypes.clear();
+            this._userDeselectedArmy = false;
+          }
+          this._syncArmySelectionState();
+          this._syncArmyRow1Buttons();
+          this._lastArmyCardsSig = '';
+          this._lastAbilitySig = '';
+          if (this._latestSnapshot) {
+            this._updateArmyPanel(this._latestSnapshot);
+          }
+          this._updateOverlayBars();
+        });
+        this._armyCardRefs.set(sqKey, {
+          card: sqCard,
+          cntEl: sqCard.querySelector('.tc-cnt'),
+          hpEl: sqCard.querySelector('.tc-hp-fill'),
+        });
+        row2.appendChild(sqCard);
+      }
 
       // Individual troop-type cards
       for (const typeId of orderedTypes) {
@@ -3185,7 +3296,7 @@ export class HUDController {
       row2.scrollLeft = prevArmyScroll;
     }
 
-    // Update ALL ARMY + individual cards in-place
+    // Update ALL ARMY + conditional Squad A/B + individual cards in-place
     const allRef = this._armyCardRefs.get('__all__');
     if (allRef) {
       const totalHp = allTargetUnits.reduce((s, u) => s + u.hp + (u.shield || 0), 0);
@@ -3196,11 +3307,30 @@ export class HUDController {
       if (allRef.hpEl) allRef.hpEl.style.width = `${allHpPct}%`;
     }
 
+    for (const [sqTag, sqList, sqMode] of [
+      ['A', squadAUnits, 'squadA'],
+      ['B', squadBUnits, 'squadB'],
+    ]) {
+      const sqRef = this._armyCardRefs.get(`__squad${sqTag}__`);
+      if (!sqRef) continue;
+      const curHp = sqList.reduce((s, u) => s + u.hp + (u.shield || 0), 0);
+      const maxHp = sqList.reduce((s, u) => s + (u.maxHp || 1) + (u.maxShield || 0), 0);
+      const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+      const hpColor = hpPct > 55 ? '#22c55e' : hpPct > 28 ? '#facc15' : '#ef4444';
+      sqRef.card.classList.toggle('selected', this.uiState.subsetMode === sqMode);
+      if (sqRef.cntEl) sqRef.cntEl.textContent = `×${sqList.length}`;
+      if (sqRef.hpEl) {
+        sqRef.hpEl.style.width = `${hpPct}%`;
+        sqRef.hpEl.style.background = hpColor;
+      }
+    }
+
+    const isSquadSubset = this.uiState.subsetMode === 'squadA' || this.uiState.subsetMode === 'squadB';
     for (const typeId of orderedTypes) {
       const ref = this._armyCardRefs.get(typeId);
       const g = groups.get(typeId);
       if (!ref || !g) continue;
-      const isSel = this.uiState.selectedUnitTypes.has(typeId);
+      const isSel = !isSquadSubset && this.uiState.selectedUnitTypes.has(typeId);
       const hpPct = Math.round(
         ((g.hpSum + g.shieldSum) / Math.max(1, g.maxHpSum + g.maxShieldSum)) * 100
       );
@@ -3251,6 +3381,18 @@ export class HUDController {
     row1.querySelectorAll('[data-order]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.order === this.uiState.orderMode);
     });
+
+    // Highlight Sq A / Sq B assign toggle when all selected units belong to that squad
+    const snap = this._latestSnapshot;
+    const vt = snap?.viewerTeam === 1 ? 1 : 0;
+    const friendlyUnits = snap ? this._getFriendlyUnits(snap, vt) : [];
+    const selIds = this.uiState.selectedUnitIds;
+    const selUnits = selIds && selIds.size > 0 ? friendlyUnits.filter((u) => selIds.has(u.id)) : [];
+    row1.querySelectorAll('[data-assign-squad]').forEach((btn) => {
+      const tag = btn.dataset.assignSquad;
+      const isAssigned = selUnits.length > 0 && selUnits.every((u) => u.squad === tag);
+      btn.classList.toggle('active', isAssigned);
+    });
   }
 
   _updateContextualUnitAbilityButton(units, factionId) {
@@ -3273,13 +3415,14 @@ export class HUDController {
           .join('|')
       : 'none';
 
-    if (abSig === this._lastAbilitySig) return;
+    if (abSig === this._lastAbilitySig && !(entries.length === 0 && container.childElementCount > 0)) return;
     this._lastAbilitySig = abSig;
 
-    if (layoutSig !== this._abilityLayoutSig) {
+    if (layoutSig !== this._abilityLayoutSig || (entries.length === 0 && container.childElementCount > 0)) {
       this._abilityLayoutSig = layoutSig;
       this._unitAbilityBtnRefs.clear();
       container.innerHTML = '';
+      container.dataset.count = String(entries.length);
 
       for (const entry of entries) {
         const ab = entry.ability;
@@ -3323,7 +3466,7 @@ export class HUDController {
           : `${entry.minCd}s`;
       btn.classList.toggle('targeting', isTargeting);
       btn.disabled = entry.readyUnits.length === 0;
-      const html = `${renderIcon(ab.icon, 'ico-sm')}<span>${escapeHtml(labelText)}</span>`;
+      const html = `${renderIcon(ab.icon, 'ico-md')}<span>${escapeHtml(labelText)}</span>`;
       if (btn.innerHTML !== html) {
         btn.innerHTML = html;
       }
@@ -3811,8 +3954,11 @@ export class HUDController {
     this._armyCardRefs.clear();
     this._armyAllTargetTypes = [];
     this._unitAbilityBtnRefs.clear();
-    this._abilityLayoutSig = '';
+    this._abilityLayoutSig = null;
     this._lastAbilitySig = '';
+    if (this._el.unitAbilitiesGroup) this._el.unitAbilitiesGroup.innerHTML = '';
+    if (this._el.armyRow2) this._el.armyRow2.innerHTML = '';
+    if (this._el.baseContent) this._el.baseContent.innerHTML = '';
     this._lastTroopCardTap = null;
     this._syncArmyRow1Buttons();
   }

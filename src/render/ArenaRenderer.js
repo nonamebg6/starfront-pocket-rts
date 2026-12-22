@@ -23,7 +23,7 @@ import {
 const INK = '#14111f';
 const SHADOW_COLOR = 'rgba(20, 17, 31, 0.34)';
 const FONT_FAMILY =
-  "'Segoe UI Variable', 'SF Pro Display', 'Inter', 'Segoe UI', 'Roboto', system-ui, -apple-system, sans-serif";
+  "'Exo 2', 'Russo One', system-ui, -apple-system, sans-serif";
 
 const LOTUS_UNIT_SPRITES = Object.freeze({
   initiate: Object.freeze({
@@ -139,6 +139,18 @@ function drawStarPolygonPath(ctx, cx, cy, outerR, innerR, points, rot = 0) {
   ctx.closePath();
 }
 
+function drawPolygonPath(ctx, cx, cy, radius, sides, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (i * Math.PI * 2) / sides;
+    const px = cx + Math.cos(a) * radius;
+    const py = cy + Math.sin(a) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 export class ArenaRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -151,6 +163,7 @@ export class ArenaRenderer {
     this.offsetY = 0;
 
     this._terrainCache = new Map();
+    this._backdropCache = new Map();
     this._fogCanvas = this._createOffscreenCanvas(270, 480);
     this._fogCtx = this._fogCanvas.getContext('2d');
     this._localTapMarkers = [];
@@ -526,9 +539,19 @@ export class ArenaRenderer {
       this.canvas.height = targetH;
     }
 
-    this.scale = Math.min(cssW / WORLD_WIDTH, cssH / WORLD_HEIGHT);
-    this.offsetX = (cssW - WORLD_WIDTH * this.scale) / 2;
-    this.offsetY = (cssH - WORLD_HEIGHT * this.scale) / 2;
+    const nextScale = Math.min(cssW / WORLD_WIDTH, cssH / WORLD_HEIGHT);
+    const nextOffsetX = (cssW - WORLD_WIDTH * nextScale) / 2;
+    const nextOffsetY = (cssH - WORLD_HEIGHT * nextScale) / 2;
+    if (
+      Math.abs(nextScale - this.scale) > 0.0001 ||
+      Math.abs(nextOffsetX - this.offsetX) > 0.5 ||
+      Math.abs(nextOffsetY - this.offsetY) > 0.5
+    ) {
+      this._backdropCache?.clear();
+    }
+    this.scale = nextScale;
+    this.offsetX = nextOffsetX;
+    this.offsetY = nextOffsetY;
   }
 
   getLayout() {
@@ -799,11 +822,27 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // Crisp hue-matched frame border around 540x960 arena
+    // Crisp hue-matched arena rim (broken at y=460..500 so river/lava/void continues seamlessly)
     ctx.strokeStyle =
-      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#1e1b4b' : '#334155';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+      map.id === 'volcano_basin' ? '#451a03' : map.id === 'astro_deck' ? '#1e1b4b' : '#14532d';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    // Top & bottom edges
+    ctx.moveTo(0, 0);
+    ctx.lineTo(WORLD_WIDTH, 0);
+    ctx.moveTo(0, WORLD_HEIGHT);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    // Left edge (skip central chasm y=460..500)
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 460);
+    ctx.moveTo(0, 500);
+    ctx.lineTo(0, WORLD_HEIGHT);
+    // Right edge (skip central chasm y=460..500)
+    ctx.moveTo(WORLD_WIDTH, 0);
+    ctx.lineTo(WORLD_WIDTH, 460);
+    ctx.moveTo(WORLD_WIDTH, 500);
+    ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+    ctx.stroke();
 
     ctx.restore();
   }
@@ -825,117 +864,937 @@ export class ArenaRenderer {
   }
 
   _drawAmbientBackdrop(ctx, map, now) {
-    const t = map.theme;
     const cw = this.cssWidth;
     const ch = this.cssHeight;
+    const scale = this.scale || 1;
+    const dpr = this.dpr || 1;
+    const key = `${map.id}_${Math.round(cw * dpr)}x${Math.round(ch * dpr)}_${Math.round(this.offsetX)}_${Math.round(this.offsetY)}`;
 
-    // Stepped 2D cel-shaded base sky/chasm fill
-    ctx.fillStyle = t.chasmColor;
-    ctx.fillRect(0, 0, cw, ch);
-
-    // Subtle stepped outer comic horizon bands (pure flat 2D, zero blur)
-    ctx.save();
-    ctx.globalAlpha = 0.24;
-    ctx.fillStyle = t.groundEdge;
-    ctx.fillRect(0, 0, cw, ch * 0.22);
-    ctx.fillRect(0, ch * 0.78, cw, ch * 0.22);
-    ctx.restore();
-
-    // Theme-matched animated 2D cartoon motifs in outer ambient margins
-    ctx.save();
-    if (map.id === 'twin_bridges') {
-      // Drifting 2D cel-shaded cartoon clouds
-      for (let i = 0; i < 6; i++) {
-        const y = ((i * 0.17 + 0.08) % 0.92) * ch;
-        const speed = 10 + (i % 3) * 5;
-        const x = ((i * 197 + now * speed) % (cw + 140)) - 70;
-        const r = 13 + (i % 3) * 4;
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#0c4a6e';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(x - r * 0.8, y + 3, r * 0.65, 0, Math.PI * 2);
-        ctx.arc(x, y - 2, r * 0.88, 0, Math.PI * 2);
-        ctx.arc(x + r * 0.85, y + 3, r * 0.68, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#bae6fd';
-        ctx.fillRect(x - r * 1.1, y + 4, r * 2.2, r * 0.38);
-        ctx.beginPath();
-        ctx.moveTo(x - r * 1.35, y + r * 0.65);
-        ctx.lineTo(x + r * 1.4, y + r * 0.65);
-        ctx.stroke();
-      }
-    } else if (map.id === 'volcano_basin') {
-      // Rising 2D cartoon magma bubbles & ember diamonds
-      for (let i = 0; i < 10; i++) {
-        const x = ((i * 137 + 41) % Math.max(1, Math.floor(cw)));
-        const speed = 16 + (i % 4) * 6;
-        const y = ch - ((i * 93 + now * speed) % (ch + 60)) + 30;
-        const r = 5 + (i % 3) * 3;
-        ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#fb923c';
-        ctx.strokeStyle = '#7c2d12';
-        ctx.lineWidth = 1.4;
-        if (i % 2 === 0) {
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fef9c3';
-          ctx.beginPath();
-          ctx.arc(x - r * 0.3, y - r * 0.3, Math.max(1.5, r * 0.28), 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.moveTo(x, y - r);
-          ctx.lineTo(x + r * 0.75, y);
-          ctx.lineTo(x, y + r);
-          ctx.lineTo(x - r * 0.75, y);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+    let cached = this._backdropCache.get(key);
+    if (!cached) {
+      const c = this._createOffscreenCanvas(
+        Math.max(1, Math.round(cw * dpr)),
+        Math.max(1, Math.round(ch * dpr))
+      );
+      const bctx = c.getContext('2d');
+      if (bctx) {
+        bctx.save();
+        bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        bctx.lineJoin = 'round';
+        bctx.lineCap = 'round';
+        bctx.translate(this.offsetX, this.offsetY);
+        bctx.scale(scale, scale);
+        this._paintMapContinuation(bctx, map);
+        bctx.restore();
+        if (this._backdropCache.size >= 6) {
+          const oldest = this._backdropCache.keys().next().value;
+          if (oldest !== undefined) this._backdropCache.delete(oldest);
         }
-      }
-    } else {
-      // Astro-Deck: twinkling 4-point 2D cartoon stars & cosmic dots
-      for (let i = 0; i < 14; i++) {
-        const x = ((i * 151 + 29) % Math.max(1, Math.floor(cw)));
-        const y = ((i * 89 + 23) % Math.max(1, Math.floor(ch)));
-        const pulse = 0.65 + 0.35 * Math.sin(now * 2.4 + i * 1.3);
-        const s = (5 + (i % 3) * 2.5) * pulse;
-        ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#22d3ee' : '#f472b6';
-        ctx.beginPath();
-        ctx.moveTo(x, y - s);
-        ctx.lineTo(x + s * 0.28, y - s * 0.28);
-        ctx.lineTo(x + s, y);
-        ctx.lineTo(x + s * 0.28, y + s * 0.28);
-        ctx.lineTo(x, y + s);
-        ctx.lineTo(x - s * 0.28, y + s * 0.28);
-        ctx.lineTo(x - s, y);
-        ctx.lineTo(x - s * 0.28, y - s * 0.28);
-        ctx.closePath();
-        ctx.fill();
+        this._backdropCache.set(key, c);
+        cached = c;
       }
     }
+
+    if (cached && cached.width > 0 && cached.height > 0) {
+      ctx.drawImage(cached, 0, 0, cw, ch);
+    } else {
+      ctx.save();
+      ctx.translate(this.offsetX, this.offsetY);
+      ctx.scale(scale, scale);
+      this._paintMapContinuation(ctx, map);
+      ctx.restore();
+    }
+
+    // Lightweight live animation in the outer river / lava / space chasm & flank beacons
+    ctx.save();
+    ctx.translate(this.offsetX, this.offsetY);
+    ctx.scale(scale, scale);
+    this._paintMapContinuationAnimated(ctx, map, now);
     ctx.restore();
+  }
 
-    // Soft hue-matched drop shadow + thin border framing the 540x960 battlefield panel
-    ctx.fillStyle = 'rgba(20, 17, 31, 0.42)';
-    ctx.fillRect(
-      this.offsetX + 5 * this.scale,
-      this.offsetY + 5 * this.scale,
-      WORLD_WIDTH * this.scale,
-      WORLD_HEIGHT * this.scale
-    );
+  _getContinuationBounds() {
+    const scale = this.scale || 1;
+    const minX = Math.floor(-this.offsetX / scale) - 24;
+    const maxX = Math.ceil((this.cssWidth - this.offsetX) / scale) + 24;
+    const minY = Math.floor(-this.offsetY / scale) - 24;
+    const maxY = Math.ceil((this.cssHeight - this.offsetY) / scale) + 24;
+    return { minX, maxX, minY, maxY };
+  }
 
-    ctx.strokeStyle =
-      map.id === 'volcano_basin' ? '#7c2d12' : map.id === 'astro_deck' ? '#1e1b4b' : '#334155';
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(
-      this.offsetX - 1,
-      this.offsetY - 1,
-      WORLD_WIDTH * this.scale + 2,
-      WORLD_HEIGHT * this.scale + 2
-    );
+  _paintMapContinuation(bctx, map) {
+    const { minX, maxX, minY, maxY } = this._getContinuationBounds();
+    const fullW = maxX - minX;
+    const fullH = maxY - minY;
+    const chasmY = 460;
+    const chasmH = 40;
+
+    const isVolcano = map.id === 'volcano_basin';
+    const isAstro = map.id === 'astro_deck';
+
+    // 1. Seamless outer biome ground plane (slightly deeper than playable court so court stays crisp)
+    const groundBase = isVolcano ? '#3a1d15' : isAstro ? '#3a64b0' : '#28844b';
+    const groundAlt = isVolcano ? '#2d150f' : isAstro ? '#31579e' : '#217341';
+    const groundHi = isVolcano ? 'rgba(251, 146, 60, 0.08)' : isAstro ? 'rgba(191, 219, 254, 0.14)' : 'rgba(134, 239, 172, 0.12)';
+    const groundSeam = isVolcano ? 'rgba(15, 6, 4, 0.35)' : isAstro ? 'rgba(30, 27, 75, 0.22)' : 'rgba(15, 58, 32, 0.14)';
+
+    bctx.fillStyle = groundBase;
+    bctx.fillRect(minX, minY, fullW, fullH);
+
+    // Soft outer biome tiling/plating (larger 40px rhythm outside the 20px playable grid)
+    const tileStep = isAstro ? 40 : 40;
+    const startCol = Math.floor(minX / tileStep);
+    const endCol = Math.ceil(maxX / tileStep);
+    const startRow = Math.floor(minY / tileStep);
+    const endRow = Math.ceil(maxY / tileStep);
+
+    bctx.fillStyle = groundAlt;
+    for (let r = startRow; r <= endRow; r++) {
+      const py = r * tileStep;
+      if (py + tileStep <= chasmY || py >= chasmY + chasmH) {
+        for (let c = startCol; c <= endCol; c++) {
+          const px = c * tileStep;
+          // Skip interior of playable court
+          if (px >= 0 && px + tileStep <= WORLD_WIDTH && py >= 0 && py + tileStep <= WORLD_HEIGHT) continue;
+          if (((c + r) & 1) === 0) {
+            bctx.fillRect(px, py, tileStep, tileStep);
+          }
+        }
+      }
+    }
+
+    // Dappled organic ground variation in outer margins
+    for (let r = startRow; r <= endRow; r++) {
+      const py = r * tileStep;
+      if (py + tileStep > chasmY && py < chasmY + chasmH) continue;
+      for (let c = startCol; c <= endCol; c++) {
+        const px = c * tileStep;
+        if (px >= -2 && px + tileStep <= WORLD_WIDTH + 2 && py >= -2 && py + tileStep <= WORLD_HEIGHT + 2) continue;
+        const h = hash2d(c + 31, r + 17);
+        if (h > 0.78) {
+          bctx.fillStyle = groundHi;
+          bctx.fillRect(px + 2, py + 2, tileStep - 4, tileStep - 4);
+        }
+      }
+    }
+
+    // Subtle outer deck seams / meadow turf joints
+    bctx.strokeStyle = groundSeam;
+    bctx.lineWidth = isAstro ? 1.1 : 0.9;
+    bctx.beginPath();
+    for (let c = startCol; c <= endCol; c++) {
+      const x = c * tileStep;
+      if (x > 0 && x < WORLD_WIDTH) continue;
+      bctx.moveTo(x, minY);
+      bctx.lineTo(x, chasmY);
+      bctx.moveTo(x, chasmY + chasmH);
+      bctx.lineTo(x, maxY);
+    }
+    for (let r = startRow; r <= endRow; r++) {
+      const y = r * tileStep;
+      if (y > chasmY && y < chasmY + chasmH) continue;
+      bctx.moveTo(minX, y);
+      bctx.lineTo(0, y);
+      bctx.moveTo(WORLD_WIDTH, y);
+      bctx.lineTo(maxX, y);
+    }
+    bctx.stroke();
+
+    // 2. Seamless horizontal continuation of the central chasm (y=460..500) to both viewport edges
+    const chasmSpans = [
+      [minX, 0 - minX + 2],
+      [WORLD_WIDTH - 2, maxX - WORLD_WIDTH + 2],
+    ];
+    for (const [cx, cwSpan] of chasmSpans) {
+      if (cwSpan <= 0) continue;
+      if (map.id === 'twin_bridges') {
+        // Sky-river bank, stone cliff drop wall, layered blue water & sunlit current ribbon
+        bctx.fillStyle = '#15803d';
+        bctx.fillRect(cx, chasmY, cwSpan, chasmH);
+        bctx.fillStyle = '#574c41';
+        bctx.fillRect(cx, chasmY + 2, cwSpan, 10);
+        bctx.fillStyle = 'rgba(30, 58, 95, 0.65)';
+        bctx.fillRect(cx, chasmY + 9, cwSpan, 4);
+        bctx.fillStyle = '#0369a1';
+        bctx.fillRect(cx, chasmY + 11, cwSpan, chasmH - 14);
+        bctx.fillStyle = '#0284c7';
+        bctx.fillRect(cx, chasmY + 15, cwSpan, chasmH - 20);
+        bctx.fillStyle = 'rgba(56, 189, 248, 0.82)';
+        bctx.fillRect(cx, chasmY + 20, cwSpan, 9);
+        bctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+        bctx.fillRect(cx, chasmY + 22.5, cwSpan, 3.5);
+        // Cliff vertical rock joints
+        bctx.strokeStyle = 'rgba(41, 34, 29, 0.55)';
+        bctx.lineWidth = 1.0;
+        bctx.beginPath();
+        for (let jx = Math.floor(cx / 18) * 18; jx < cx + cwSpan; jx += 18) {
+          bctx.moveTo(jx, chasmY + 2.5);
+          bctx.lineTo(jx, chasmY + 11);
+        }
+        bctx.stroke();
+        // Top overhang shadow
+        const topSh = bctx.createLinearGradient(0, chasmY, 0, chasmY + 14);
+        topSh.addColorStop(0, 'rgba(10, 8, 22, 0.56)');
+        topSh.addColorStop(0.55, 'rgba(10, 8, 22, 0.22)');
+        topSh.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        bctx.fillStyle = topSh;
+        bctx.fillRect(cx, chasmY + 1, cwSpan, 14);
+        // Grass bank edge highlights
+        bctx.strokeStyle = '#14532d';
+        bctx.lineWidth = 1.7;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + 0.5);
+        bctx.moveTo(cx, chasmY + chasmH - 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + chasmH - 0.5);
+        bctx.stroke();
+        bctx.strokeStyle = 'rgba(134, 239, 172, 0.82)';
+        bctx.lineWidth = 1.4;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 2);
+        bctx.lineTo(cx + cwSpan, chasmY + 2);
+        bctx.stroke();
+        bctx.strokeStyle = 'rgba(74, 222, 128, 0.72)';
+        bctx.lineWidth = 1.2;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + chasmH - 2);
+        bctx.lineTo(cx + cwSpan, chasmY + chasmH - 2);
+        bctx.stroke();
+      } else if (isVolcano) {
+        // Charred lava canyon trench, glowing molten river & floating basalt crust slabs
+        bctx.fillStyle = '#29150c';
+        bctx.fillRect(cx, chasmY, cwSpan, chasmH);
+        bctx.fillStyle = '#3b2218';
+        bctx.fillRect(cx, chasmY + 2, cwSpan, 9);
+        bctx.fillStyle = '#b91c1c';
+        bctx.fillRect(cx, chasmY + 10, cwSpan, chasmH - 13);
+        bctx.fillStyle = '#ea580c';
+        bctx.fillRect(cx, chasmY + 14, cwSpan, chasmH - 19);
+        bctx.fillStyle = 'rgba(250, 204, 21, 0.88)';
+        bctx.fillRect(cx, chasmY + 19, cwSpan, 9);
+        bctx.fillStyle = 'rgba(254, 249, 195, 0.78)';
+        bctx.fillRect(cx, chasmY + 21.5, cwSpan, 3.5);
+        // Floating dark basalt crust chunks in outer lava
+        bctx.fillStyle = '#29150c';
+        bctx.strokeStyle = '#7c2d12';
+        bctx.lineWidth = 0.9;
+        for (let sx = Math.floor(cx / 56) * 56 + 18; sx < cx + cwSpan - 16; sx += 56) {
+          bctx.beginPath();
+          bctx.moveTo(sx, chasmY + 19);
+          bctx.lineTo(sx + 14, chasmY + 17);
+          bctx.lineTo(sx + 19, chasmY + 24);
+          bctx.lineTo(sx + 4, chasmY + 26);
+          bctx.closePath();
+          bctx.fill();
+          bctx.stroke();
+        }
+        // Top overhang shadow
+        const topSh = bctx.createLinearGradient(0, chasmY, 0, chasmY + 14);
+        topSh.addColorStop(0, 'rgba(10, 8, 22, 0.56)');
+        topSh.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        bctx.fillStyle = topSh;
+        bctx.fillRect(cx, chasmY + 1, cwSpan, 14);
+        bctx.strokeStyle = '#451a03';
+        bctx.lineWidth = 1.7;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + 0.5);
+        bctx.moveTo(cx, chasmY + chasmH - 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + chasmH - 0.5);
+        bctx.stroke();
+        bctx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
+        bctx.lineWidth = 1.1;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 10);
+        bctx.lineTo(cx + cwSpan, chasmY + 10);
+        bctx.stroke();
+      } else {
+        // Astro-Deck: cosmic space void trench, purple nebula, steel trusses & cyan safety rim LEDs
+        bctx.fillStyle = '#172554';
+        bctx.fillRect(cx, chasmY, cwSpan, chasmH);
+        bctx.fillStyle = '#1e293b';
+        bctx.fillRect(cx, chasmY + 1.5, cwSpan, 8);
+        bctx.fillStyle = '#140b2e';
+        bctx.fillRect(cx, chasmY + 9, cwSpan, chasmH - 12);
+        bctx.fillStyle = 'rgba(76, 29, 149, 0.58)';
+        bctx.fillRect(cx, chasmY + 14, cwSpan, 15);
+        bctx.fillStyle = 'rgba(168, 85, 247, 0.48)';
+        bctx.fillRect(cx, chasmY + 18, cwSpan, 7);
+        // Under-deck steel truss girders
+        bctx.strokeStyle = 'rgba(49, 46, 129, 0.72)';
+        bctx.lineWidth = 1.8;
+        bctx.beginPath();
+        for (let tx = Math.floor(cx / 24) * 24 + 12; tx < cx + cwSpan; tx += 24) {
+          bctx.moveTo(tx, chasmY + 9);
+          bctx.lineTo(tx + 8, chasmY + chasmH - 3);
+        }
+        bctx.stroke();
+        // Top overhang shadow
+        const topSh = bctx.createLinearGradient(0, chasmY, 0, chasmY + 14);
+        topSh.addColorStop(0, 'rgba(10, 8, 22, 0.56)');
+        topSh.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        bctx.fillStyle = topSh;
+        bctx.fillRect(cx, chasmY + 1, cwSpan, 14);
+        bctx.strokeStyle = '#1e1b4b';
+        bctx.lineWidth = 1.7;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + 0.5);
+        bctx.moveTo(cx, chasmY + chasmH - 0.5);
+        bctx.lineTo(cx + cwSpan, chasmY + chasmH - 0.5);
+        bctx.stroke();
+        bctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
+        bctx.lineWidth = 1.2;
+        bctx.beginPath();
+        bctx.moveTo(cx, chasmY + 2);
+        bctx.lineTo(cx + cwSpan, chasmY + 2);
+        bctx.moveTo(cx, chasmY + chasmH - 2);
+        bctx.lineTo(cx + cwSpan, chasmY + chasmH - 2);
+        bctx.stroke();
+      }
+    }
+
+    // 3. Biome-rich outer flank scenery (drawn before curbs so nothing crosses onto the arena rim)
+    this._paintOuterBiomeScenery(bctx, map, minX, maxX, minY, maxY, chasmY, chasmH);
+
+    // 4. Soft atmospheric recess veil on outer margins only (keeps playable 540x960 arena as the clear focus)
+    const veilColor = isVolcano
+      ? 'rgba(34, 15, 11, 0.36)'
+      : isAstro
+        ? 'rgba(18, 28, 62, 0.34)'
+        : 'rgba(14, 52, 28, 0.24)';
+    bctx.fillStyle = veilColor;
+    if (minX < 0) bctx.fillRect(minX, minY, -minX, fullH);
+    if (maxX > WORLD_WIDTH) bctx.fillRect(WORLD_WIDTH, minY, maxX - WORLD_WIDTH, fullH);
+    if (minY < 0) bctx.fillRect(0, minY, WORLD_WIDTH, -minY);
+    if (maxY > WORLD_HEIGHT) bctx.fillRect(0, WORLD_HEIGHT, WORLD_WIDTH, maxY - WORLD_HEIGHT);
+
+    // Gentle outward edge gradient fading contrast softly away from the arena border
+    if (minX < -12) {
+      const lg = bctx.createLinearGradient(0, 0, Math.max(minX, -150), 0);
+      lg.addColorStop(0, 'rgba(12, 10, 22, 0.04)');
+      lg.addColorStop(1, 'rgba(12, 10, 22, 0.24)');
+      bctx.fillStyle = lg;
+      bctx.fillRect(minX, minY, -minX, fullH);
+    }
+    if (maxX > WORLD_WIDTH + 12) {
+      const rg = bctx.createLinearGradient(WORLD_WIDTH, 0, Math.min(maxX, WORLD_WIDTH + 150), 0);
+      rg.addColorStop(0, 'rgba(12, 10, 22, 0.04)');
+      rg.addColorStop(1, 'rgba(12, 10, 22, 0.24)');
+      bctx.fillStyle = rg;
+      bctx.fillRect(WORLD_WIDTH, minY, maxX - WORLD_WIDTH, fullH);
+    }
+
+    // 5. Clash Royale-style physical arena border walls / curbs flanking the playable court (split at chasm)
+    this._paintArenaBorderCurbs(bctx, map, chasmY, chasmH);
+  }
+
+  _paintArenaBorderCurbs(bctx, map, chasmY, chasmH) {
+    const isVolcano = map.id === 'volcano_basin';
+    const isAstro = map.id === 'astro_deck';
+    const curbW = 10;
+    const segments = [
+      [0, chasmY],
+      [chasmY + chasmH, WORLD_HEIGHT],
+    ];
+
+    const curbMain = isVolcano ? '#3f4756' : isAstro ? '#233b75' : '#9eb0a5';
+    const curbHi = isVolcano ? '#64748b' : isAstro ? '#60a5fa' : '#cbd5e1';
+    const curbShade = isVolcano ? '#1e2430' : isAstro ? '#132044' : '#5b6e64';
+    const curbInk = isVolcano ? '#33160a' : isAstro ? '#1a1f4a' : '#254233';
+
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? -curbW : WORLD_WIDTH;
+      for (const [y0, y1] of segments) {
+        const h = y1 - y0;
+        // Soft outer cast shadow onto outer terrain
+        bctx.fillStyle = 'rgba(12, 10, 24, 0.24)';
+        bctx.fillRect(side < 0 ? x - 4 : x + curbW, y0 + 2, 4, h);
+
+        // Main stone/steel curb block
+        bctx.fillStyle = curbMain;
+        bctx.strokeStyle = curbInk;
+        bctx.lineWidth = 1.5;
+        bctx.fillRect(x, y0, curbW, h);
+        bctx.strokeRect(x, y0, curbW, h);
+
+        // Inner highlight strip along playable edge
+        bctx.fillStyle = curbHi;
+        bctx.globalAlpha = isAstro ? 0.34 : 0.48;
+        bctx.fillRect(side < 0 ? x + curbW - 2.6 : x + 0.8, y0 + 1, 1.8, h - 2);
+        bctx.globalAlpha = 1;
+
+        // Outer shaded bevel
+        bctx.fillStyle = curbShade;
+        bctx.globalAlpha = 0.55;
+        bctx.fillRect(side < 0 ? x + 0.8 : x + curbW - 2.6, y0 + 1, 1.8, h - 2);
+        bctx.globalAlpha = 1;
+
+        // Masonry / armor plate joints every 40px
+        bctx.strokeStyle = curbInk;
+        bctx.globalAlpha = 0.45;
+        bctx.lineWidth = 1.0;
+        bctx.beginPath();
+        for (let jy = y0 + 40; jy < y1; jy += 40) {
+          bctx.moveTo(x + 1, jy);
+          bctx.lineTo(x + curbW - 1, jy);
+        }
+        bctx.stroke();
+        bctx.globalAlpha = 1;
+
+        // Astro-Deck: muted cyan rail nodes; Volcano: dull bronze rivets
+        if (isAstro) {
+          bctx.fillStyle = 'rgba(56, 189, 248, 0.52)';
+          for (let py = y0 + 20; py < y1 - 10; py += 60) {
+            bctx.fillRect(x + 3.5, py - 5, 3, 10);
+          }
+        } else if (isVolcano) {
+          bctx.fillStyle = 'rgba(202, 138, 4, 0.65)';
+          for (let py = y0 + 20; py < y1 - 10; py += 60) {
+            bctx.beginPath();
+            bctx.arc(x + curbW * 0.5, py, 1.8, 0, Math.PI * 2);
+            bctx.fill();
+          }
+        }
+      }
+
+      // Riverbank / chasm-mouth anchor pillars framing where the chasm exits the arena
+      const pillarX = side < 0 ? -curbW - 2 : WORLD_WIDTH - 1;
+      for (const py of [chasmY - 12, chasmY + chasmH]) {
+        bctx.fillStyle = 'rgba(12, 10, 24, 0.26)';
+        bctx.fillRect(pillarX + 2, py + 2, curbW + 3, 12);
+        bctx.fillStyle = isVolcano ? '#333b4a' : isAstro ? '#1e2c52' : '#7b8f83';
+        bctx.strokeStyle = curbInk;
+        bctx.lineWidth = 1.4;
+        drawRoundedRectPath(bctx, pillarX, py, curbW + 3, 12, 3);
+        bctx.fill();
+        bctx.stroke();
+        bctx.fillStyle = isVolcano ? 'rgba(217, 119, 6, 0.72)' : isAstro ? 'rgba(56, 189, 248, 0.65)' : 'rgba(226, 232, 240, 0.72)';
+        bctx.beginPath();
+        bctx.arc(pillarX + (curbW + 3) * 0.5, py + 6, 2.2, 0, Math.PI * 2);
+        bctx.fill();
+      }
+    }
+  }
+
+  _paintOuterBiomeScenery(bctx, map, minX, maxX, minY, maxY, chasmY, chasmH) {
+    const isVolcano = map.id === 'volcano_basin';
+    const isAstro = map.id === 'astro_deck';
+    const leftEdge = Math.max(-240, minX);
+    const rightEdge = Math.min(WORLD_WIDTH + 240, maxX);
+
+    // Helper: draw symmetric pair (top & bottom around y=480) on both left & right flanks
+    const drawFlankSym = (dxFromWall, yTop, drawFn) => {
+      const xs = [-dxFromWall, WORLD_WIDTH + dxFromWall];
+      const ys = [yTop, WORLD_HEIGHT - yTop];
+      for (const x of xs) {
+        if (x < leftEdge - 36 || x > rightEdge + 36) continue;
+        for (const y of ys) {
+          if (y < minY - 36 || y > maxY + 36) continue;
+          if (y > chasmY - 18 && y < chasmY + chasmH + 18) continue;
+          drawFn(x, y, x < 0 ? -1 : 1, y < 480 ? -1 : 1);
+        }
+      }
+    };
+
+    if (map.id === 'twin_bridges') {
+      // Dense, low-contrast darker-green forest canopy filling the outer backdrop (recedes behind the playable arena)
+      const drawForestTree = (x, y, r, variant) => {
+        // Soft forest cast shadow
+        bctx.fillStyle = 'rgba(10, 40, 22, 0.28)';
+        bctx.beginPath();
+        bctx.ellipse(x + 3.5, y + 5, r * 0.96, r * 0.84, 0, 0, Math.PI * 2);
+        bctx.fill();
+
+        if (variant === 0) {
+          // Muted dark conifer crown
+          bctx.fillStyle = '#155931';
+          bctx.strokeStyle = 'rgba(10, 44, 24, 0.62)';
+          bctx.lineWidth = 1.3;
+          drawStarPolygonPath(bctx, x, y, r * 1.04, r * 0.72, 7, -Math.PI / 2);
+          bctx.fill();
+          bctx.stroke();
+
+          bctx.fillStyle = '#1c6d3d';
+          drawStarPolygonPath(bctx, x - r * 0.08, y - r * 0.1, r * 0.74, r * 0.5, 7, -Math.PI / 2 + 0.22);
+          bctx.fill();
+
+          bctx.fillStyle = '#26844b';
+          bctx.beginPath();
+          bctx.arc(x - r * 0.16, y - r * 0.2, r * 0.32, 0, Math.PI * 2);
+          bctx.fill();
+        } else {
+          // Soft rounded forest oak crown
+          bctx.fillStyle = variant === 1 ? '#186336' : '#1b6e3c';
+          bctx.strokeStyle = 'rgba(10, 44, 24, 0.62)';
+          bctx.lineWidth = 1.3;
+          bctx.beginPath();
+          bctx.arc(x, y, r, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.stroke();
+
+          bctx.fillStyle = variant === 1 ? '#207a44' : '#25854b';
+          bctx.beginPath();
+          bctx.arc(x - r * 0.2, y - r * 0.18, r * 0.64, 0, Math.PI * 2);
+          bctx.arc(x + r * 0.24, y - r * 0.06, r * 0.46, 0, Math.PI * 2);
+          bctx.fill();
+
+          bctx.fillStyle = '#2f9658';
+          bctx.beginPath();
+          bctx.arc(x - r * 0.26, y - r * 0.28, r * 0.34, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      };
+
+      // Dense, darker-green Clash Royale forest canopy filling the entire outer backdrop (strictly outside arena curb & river)
+      const maxOutX = Math.max(Math.abs(minX), maxX - WORLD_WIDTH) + 40;
+      const stepX = 28;
+      const stepY = 30;
+      const colCount = Math.max(2, Math.ceil(maxOutX / stepX) + 1);
+      const rowMinY = Math.floor(minY / stepY) - 1;
+      const rowMaxY = Math.ceil(maxY / stepY) + 1;
+      const curbClear = 12;
+
+      const treeNodes = [];
+      for (const side of [-1, 1]) {
+        for (let row = rowMinY; row <= rowMaxY; row++) {
+          const baseY = row * stepY + 14;
+          for (let ci = 0; ci < colCount; ci++) {
+            const stagger = (row & 1) ? 13 : 0;
+            const r = ci === 0 ? (17 + hash2d(ci + 5, row + 9) * 5) : (19 + hash2d(ci + 5, row + 9) * 8);
+            const minDx = curbClear + r * 1.06;
+            const rawDx = 34 + ci * stepX + stagger;
+            const jx = (hash2d(ci * 13 + (side > 0 ? 7 : 0), row * 17) - 0.5) * 10;
+            const jy = (hash2d(ci * 29, row * 23 + (side > 0 ? 11 : 0)) - 0.5) * 10;
+            const dx = Math.max(minDx, rawDx + jx);
+            const x = side < 0 ? -dx : WORLD_WIDTH + dx;
+            const y = baseY + jy;
+            if (x < minX - 32 || x > maxX + 32 || y < minY - 32 || y > maxY + 32) continue;
+            // Never overlap the central sky-river (y=460..500)
+            if (y + r * 1.05 > chasmY - 3 && y - r * 1.05 < chasmY + chasmH + 3) continue;
+            const variant = Math.floor(hash2d(ci * 3 + 1, row * 7 + 2) * 3) % 3;
+            treeNodes.push({ x, y, r, variant });
+          }
+        }
+      }
+
+      // Also populate top/bottom outer strips if viewport is taller than 9:16 (strictly outside map border)
+      for (const bandY of [minY, WORLD_HEIGHT]) {
+        const yStart = bandY === minY ? Math.floor(minY / stepY) : Math.floor(WORLD_HEIGHT / stepY);
+        const yEnd = bandY === minY ? -1 : Math.ceil(maxY / stepY) + 1;
+        for (let row = yStart; row <= yEnd; row++) {
+          const baseY = row * stepY + 14;
+          for (let cx = 14; cx < WORLD_WIDTH - 10; cx += stepX) {
+            const jx = (hash2d(cx, row * 19) - 0.5) * 10;
+            const jy = (hash2d(cx * 3, row * 11) - 0.5) * 8;
+            const r = 18 + hash2d(cx + 2, row + 4) * 7;
+            const y = baseY + jy;
+            if (y + r * 1.06 > -2 && y - r * 1.06 < WORLD_HEIGHT + 2) continue;
+            const variant = Math.floor(hash2d(cx + 7, row + 3) * 3) % 3;
+            treeNodes.push({ x: cx + jx, y, r, variant });
+          }
+        }
+      }
+
+      // Low mossy curb-hugging shrubs tucked cleanly in the narrow strip right behind the stone wall
+      for (const side of [-1, 1]) {
+        const bx = side < 0 ? -18 : WORLD_WIDTH + 18;
+        if (bx < minX - 12 || bx > maxX + 12) continue;
+        for (let by = 18; by < WORLD_HEIGHT - 12; by += 24) {
+          if (by > chasmY - 12 && by < chasmY + chasmH + 12) continue;
+          const sr = 6.2 + hash2d(side + 3, by) * 2.2;
+          bctx.fillStyle = '#0f5c2e';
+          bctx.strokeStyle = '#0a3d1f';
+          bctx.lineWidth = 1.1;
+          bctx.beginPath();
+          bctx.arc(bx, by, sr, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = '#1ca34d';
+          bctx.beginPath();
+          bctx.arc(bx - sr * 0.22, by - sr * 0.22, sr * 0.52, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+
+      // Sort north-to-south so overlapping treetops layer naturally with 3D depth
+      treeNodes.sort((a, b) => a.y - b.y);
+      for (const t of treeNodes) {
+        drawForestTree(t.x, t.y, t.r, t.variant);
+      }
+
+      // Riverbank mossy rocks peeking cleanly along the outer river mouth
+      const rocks = [
+        [24, 446, 8], [52, 445, 9], [86, 445, 10],
+      ];
+      for (const [dx, yt, r] of rocks) {
+        drawFlankSym(dx, yt, (x, y) => {
+          bctx.fillStyle = 'rgba(12, 48, 26, 0.36)';
+          bctx.beginPath();
+          bctx.ellipse(x + 2, y + 3, r, r * 0.72, 0, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.fillStyle = '#64748b';
+          bctx.strokeStyle = '#1e293b';
+          bctx.lineWidth = 1.3;
+          bctx.beginPath();
+          bctx.ellipse(x, y, r, r * 0.76, 0, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = '#cbd5e1';
+          bctx.beginPath();
+          bctx.ellipse(x - r * 0.22, y - r * 0.2, r * 0.5, r * 0.34, -0.2, 0, Math.PI * 2);
+          bctx.fill();
+        });
+      }
+    } else if (isVolcano) {
+      // Dramatic Volcanic Caldera: glowing molten lava moats carving around rugged obsidian cliffs!
+      const drawWindingLavaChannel = (side, baseOffset, width, amp, phase) => {
+        const pts = [];
+        for (let y = minY - 20; y <= maxY + 20; y += 22) {
+          const wave = Math.sin(y * 0.014 + phase) * amp + Math.cos(y * 0.031 - phase) * (amp * 0.35);
+          const dx = baseOffset + wave;
+          pts.push([side < 0 ? -dx : WORLD_WIDTH + dx, y]);
+        }
+        const strokeRiver = (col, lw, alpha = 1) => {
+          bctx.save();
+          bctx.globalAlpha = alpha;
+          bctx.strokeStyle = col;
+          bctx.lineWidth = lw;
+          bctx.lineCap = 'round';
+          bctx.lineJoin = 'round';
+          bctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            if (i === 0) bctx.moveTo(pts[i][0], pts[i][1]);
+            else bctx.lineTo(pts[i][0], pts[i][1]);
+          }
+          bctx.stroke();
+          bctx.restore();
+        };
+        // Muted charred bank rim -> deep ember crimson -> soft volcanic orange (no blinding yellow-white core)
+        strokeRiver('#24100b', width + 8, 0.85);
+        strokeRiver('#6b1f16', width + 2, 0.9);
+        strokeRiver('#9c2f1b', width - 2, 0.92);
+        strokeRiver('#c44d1e', width * 0.56, 0.85);
+        strokeRiver('#de792a', width * 0.26, 0.68);
+      };
+
+      for (const side of [-1, 1]) {
+        const outerLimit = side < 0 ? Math.abs(minX) : maxX - WORLD_WIDTH;
+        if (outerLimit < 18) continue;
+        // Primary glowing molten river running vertically parallel to the cliff shelf & merging into central chasm
+        drawWindingLavaChannel(side, 68, 36, 11, side < 0 ? 0.4 : 2.1);
+        if (outerLimit > 115) {
+          drawWindingLavaChannel(side, 152, 46, 15, side < 0 ? 2.6 : 0.9);
+        }
+
+        // Subtle warm magma fissures cracking across the dark cliff ledge toward the arena wall
+        const fissureYs = [82, 214, 340, 422, 538, 620, 746, 878];
+        for (let i = 0; i < fissureYs.length; i++) {
+          const fy = fissureYs[i];
+          const xStart = side < 0 ? -15 : WORLD_WIDTH + 15;
+          const xMid = side < 0 ? -36 : WORLD_WIDTH + 36;
+          const xEnd = side < 0 ? -64 : WORLD_WIDTH + 64;
+          const my = fy + (i % 2 === 0 ? -11 : 11);
+          bctx.strokeStyle = 'rgba(26, 12, 8, 0.78)';
+          bctx.lineWidth = 4.0;
+          bctx.beginPath();
+          bctx.moveTo(xStart, fy);
+          bctx.lineTo(xMid, my);
+          bctx.lineTo(xEnd, fy + (i % 2 === 0 ? 4 : -4));
+          bctx.stroke();
+
+          bctx.strokeStyle = 'rgba(184, 72, 28, 0.75)';
+          bctx.lineWidth = 1.6;
+          bctx.stroke();
+        }
+      }
+
+      // Floating cooled basalt crust islands inside the outer lava streams
+      const islands = [
+        [68, 128, 12], [64, 296, 13], [70, 412, 11], [148, 186, 16], [154, 358, 15],
+      ];
+      for (const [dx, yt, r] of islands) {
+        drawFlankSym(dx, yt, (x, y) => {
+          bctx.fillStyle = '#29150c';
+          bctx.strokeStyle = '#7c2d12';
+          bctx.lineWidth = 1.4;
+          drawPolygonPath(bctx, x, y, r, 6, 0.35);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = '#451a03';
+          drawPolygonPath(bctx, x - 1, y - 1, r * 0.65, 6, 0.35);
+          bctx.fill();
+        });
+      }
+
+      // Towering 3D jagged obsidian basalt spires framing the rocky cliff bank (strictly outside arena curb!)
+      const spires = [
+        [34, 48, 17], [36, 148, 18], [35, 258, 17], [36, 398, 18],
+        [108, 92, 22], [112, 228, 24], [108, 366, 21],
+      ];
+      for (const [dx, yt, r] of spires) {
+        drawFlankSym(dx, yt, (x, y) => {
+          // Grounded volcanic shadow
+          bctx.fillStyle = 'rgba(12, 5, 4, 0.5)';
+          bctx.beginPath();
+          bctx.ellipse(x + 4, y + 5, r * 1.02, r * 0.82, 0, 0, Math.PI * 2);
+          bctx.fill();
+          // Outer obsidian cliff body
+          bctx.fillStyle = '#1e293b';
+          bctx.strokeStyle = '#090d16';
+          bctx.lineWidth = 1.7;
+          drawPolygonPath(bctx, x, y, r, 6, Math.PI / 6);
+          bctx.fill();
+          bctx.stroke();
+          // Warm subtle lava under-glow reflected on lower facets
+          bctx.strokeStyle = 'rgba(184, 76, 30, 0.35)';
+          bctx.lineWidth = 1.0;
+          bctx.stroke();
+          // Mid dark basalt tier
+          bctx.fillStyle = '#363b47';
+          drawPolygonPath(bctx, x - 1, y - 2, r * 0.72, 6, Math.PI / 6);
+          bctx.fill();
+          // Subtle top ridge plane
+          bctx.fillStyle = '#4e5563';
+          bctx.beginPath();
+          bctx.moveTo(x - r * 0.44, y - r * 0.24);
+          bctx.lineTo(x, y - r * 0.62);
+          bctx.lineTo(x + r * 0.34, y - r * 0.24);
+          bctx.lineTo(x - r * 0.08, y + r * 0.06);
+          bctx.closePath();
+          bctx.fill();
+          // Soft molten ember vein splitting the basalt crown
+          bctx.strokeStyle = 'rgba(217, 94, 34, 0.72)';
+          bctx.lineWidth = 1.5;
+          bctx.beginPath();
+          bctx.moveTo(x - r * 0.36, y + r * 0.14);
+          bctx.lineTo(x, y - r * 0.06);
+          bctx.lineTo(x + r * 0.38, y + r * 0.16);
+          bctx.stroke();
+        });
+      }
+
+      // Iron forge brazier plinths mounted cleanly on the cliff shelf
+      for (const yt of [102, 206, 314, 424]) {
+        drawFlankSym(24, yt, (x, y) => {
+          bctx.fillStyle = 'rgba(12, 5, 4, 0.46)';
+          bctx.beginPath();
+          bctx.arc(x + 2, y + 3, 9.5, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.fillStyle = '#334155';
+          bctx.strokeStyle = '#0f172a';
+          bctx.lineWidth = 1.5;
+          bctx.beginPath();
+          bctx.arc(x, y, 8.8, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = '#7c2d12';
+          bctx.beginPath();
+          bctx.arc(x, y, 5.4, 0, Math.PI * 2);
+          bctx.fill();
+        });
+      }
+    } else if (isAstro) {
+      // Parallel cyan fiber-optic power conduits flanking the orbital hull
+      for (const side of [-1, 1]) {
+        const cx = side < 0 ? -26 : WORLD_WIDTH + 26;
+        if (cx < leftEdge - 10 || cx > rightEdge + 10) continue;
+        bctx.strokeStyle = '#172554';
+        bctx.lineWidth = 5.5;
+        bctx.beginPath();
+        bctx.moveTo(cx, minY);
+        bctx.lineTo(cx, chasmY - 4);
+        bctx.moveTo(cx, chasmY + chasmH + 4);
+        bctx.lineTo(cx, maxY);
+        bctx.stroke();
+
+        bctx.strokeStyle = 'rgba(56, 189, 248, 0.32)';
+        bctx.lineWidth = 1.5;
+        bctx.beginPath();
+        bctx.moveTo(cx, minY);
+        bctx.lineTo(cx, chasmY - 4);
+        bctx.moveTo(cx, chasmY + chasmH + 4);
+        bctx.lineTo(cx, maxY);
+        bctx.stroke();
+      }
+
+      // Recessed orbital thruster / exhaust vents on outer hull plates
+      const vents = [
+        [58, 92], [58, 232], [58, 372], [116, 162], [116, 312],
+      ];
+      for (const [dx, yt] of vents) {
+        drawFlankSym(dx, yt, (x, y) => {
+          bctx.fillStyle = '#1e293b';
+          bctx.strokeStyle = '#0f172a';
+          bctx.lineWidth = 1.4;
+          drawRoundedRectPath(bctx, x - 14, y - 14, 28, 28, 4);
+          bctx.fill();
+          bctx.stroke();
+          bctx.strokeStyle = '#64748b';
+          bctx.lineWidth = 1.8;
+          bctx.beginPath();
+          for (let ly = y - 8; ly <= y + 8; ly += 5.3) {
+            bctx.moveTo(x - 10, ly);
+            bctx.lineTo(x + 10, ly);
+          }
+          bctx.stroke();
+        });
+      }
+
+      // Armored octagonal amethyst relay pylons along the outer orbital deck
+      const pylons = [
+        [62, 162, 16], [62, 304, 16], [62, 424, 15], [118, 68, 17], [118, 404, 16],
+      ];
+      for (const [dx, yt, r] of pylons) {
+        drawFlankSym(dx, yt, (x, y) => {
+          bctx.fillStyle = 'rgba(15, 23, 66, 0.42)';
+          bctx.beginPath();
+          bctx.arc(x + 3, y + 4, r, 0, Math.PI * 2);
+          bctx.fill();
+          bctx.fillStyle = '#1e293b';
+          bctx.strokeStyle = '#1e1b4b';
+          bctx.lineWidth = 1.6;
+          drawPolygonPath(bctx, x, y, r, 8, Math.PI / 8);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = '#312e81';
+          drawPolygonPath(bctx, x, y, r * 0.74, 8, Math.PI / 8);
+          bctx.fill();
+          // Soft muted amethyst diamond core
+          bctx.fillStyle = '#7e4bb8';
+          bctx.strokeStyle = '#4c1d95';
+          bctx.lineWidth = 1.0;
+          bctx.beginPath();
+          bctx.moveTo(x, y - r * 0.48);
+          bctx.lineTo(x + r * 0.36, y);
+          bctx.lineTo(x, y + r * 0.48);
+          bctx.lineTo(x - r * 0.36, y);
+          bctx.closePath();
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = 'rgba(216, 180, 254, 0.55)';
+          bctx.beginPath();
+          bctx.arc(x - 1.5, y - 2, 1.8, 0, Math.PI * 2);
+          bctx.fill();
+        });
+      }
+    }
+  }
+
+  _paintMapContinuationAnimated(ctx, map, now) {
+    const { minX, maxX } = this._getContinuationBounds();
+    const chasmY = 460;
+    const chasmH = 40;
+    const spans = [
+      [minX, Math.max(0, 0 - minX)],
+      [WORLD_WIDTH, Math.max(0, maxX - WORLD_WIDTH)],
+    ];
+
+    for (const [sx0, sw] of spans) {
+      if (sw <= 1) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx0, chasmY + 6, sw, chasmH - 8);
+      ctx.clip();
+
+      if (map.id === 'twin_bridges') {
+        const count = Math.max(2, Math.floor(sw / 26));
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineCap = 'round';
+        for (let i = 0; i < count; i++) {
+          const speed = 12 + (i % 2) * 5;
+          const x = sx0 + (((i * 29 + now * speed) % (sw + 18)) - 9);
+          const y = chasmY + 16 + (i % 3) * 6 + Math.sin(now * 2.2 + i) * 1.4;
+          const len = 8 + (i % 3) * 4;
+          ctx.globalAlpha = 0.42 + 0.18 * Math.sin(now * 3 + i);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + len, y);
+          ctx.stroke();
+        }
+      } else if (map.id === 'volcano_basin') {
+        const count = Math.max(2, Math.floor(sw / 24));
+        for (let i = 0; i < count; i++) {
+          const x = sx0 + (((i * 27 + now * 8) % (sw + 14)) - 7);
+          const y = chasmY + 17 + (i % 3) * 5.5;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
+          ctx.globalAlpha = 0.48 + 0.25 * Math.sin(now * 2.6 + i * 1.4);
+          ctx.beginPath();
+          ctx.ellipse(x, y, 6 + (i % 2) * 3, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const count = Math.max(2, Math.floor(sw / 20));
+        for (let i = 0; i < count; i++) {
+          const x = sx0 + ((i + 0.5) / count) * sw + Math.sin(now * 0.9 + i) * 1.8;
+          const y = chasmY + 15 + ((i * 7) % 16);
+          const pulse = 0.45 + 0.55 * Math.abs(Math.sin(now * 2.1 + i * 1.7));
+          const s = (1.6 + (i % 3) * 0.8) * pulse;
+          ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#22d3ee' : '#f472b6';
+          ctx.globalAlpha = 0.45 + 0.45 * pulse;
+          ctx.beginPath();
+          ctx.arc(x, y, s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Subtle, low-contrast animated accents on flank props so they never distract from combat
+    if (map.id === 'volcano_basin') {
+      for (const side of [-1, 1]) {
+        const bx = side < 0 ? -24 : WORLD_WIDTH + 24;
+        if (bx < minX - 12 || bx > maxX + 12) continue;
+        // Soft warm forge brazier embers mounted along the dark cliff edge
+        for (const by of [102, 206, 314, 424, WORLD_HEIGHT - 424, WORLD_HEIGHT - 314, WORLD_HEIGHT - 206, WORLD_HEIGHT - 102]) {
+          const flick = 0.88 + 0.12 * Math.sin(now * 6.5 + by * 0.1 + side);
+          ctx.fillStyle = 'rgba(217, 94, 34, 0.22)';
+          ctx.beginPath();
+          ctx.arc(bx, by, 9.2 * flick, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(234, 88, 12, 0.72)';
+          ctx.beginPath();
+          ctx.arc(bx, by, 4.6 * flick, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+          ctx.beginPath();
+          ctx.arc(bx, by - 0.6, 2.2 * flick, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Gentle drifting magma ripples in the outer vertical lava river (dx ~ 68)
+        const lxBase = side < 0 ? -68 : WORLD_WIDTH + 68;
+        if (lxBase >= minX - 18 && lxBase <= maxX + 18) {
+          const phase = side < 0 ? 0.4 : 2.1;
+          for (let i = 0; i < 8; i++) {
+            const ly = ((i * 124 + now * 11) % WORLD_HEIGHT);
+            if (ly > chasmY - 6 && ly < chasmY + chasmH + 6) continue;
+            const wave = Math.sin(ly * 0.014 + phase) * 11 + Math.cos(ly * 0.031 - phase) * 3.85;
+            const lx = side < 0 ? -(68 + wave) : WORLD_WIDTH + (68 + wave);
+            const pulse = 0.55 + 0.45 * Math.sin(now * 2.4 + i * 1.9);
+            ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#ea580c';
+            ctx.globalAlpha = 0.24 + 0.18 * pulse;
+            ctx.beginPath();
+            ctx.ellipse(lx, ly, 2.4 + pulse * 1.8, 5 + pulse * 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+    } else if (map.id === 'astro_deck') {
+      // Subtle low-contrast energy pulses traveling along the outer cyan fiber-optic conduits
+      for (const side of [-1, 1]) {
+        const cx = side < 0 ? -26 : WORLD_WIDTH + 26;
+        if (cx < minX - 10 || cx > maxX + 10) continue;
+        const pTop = (now * 56) % 440;
+        const pBot = WORLD_HEIGHT - ((now * 56) % 440);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.globalAlpha = 0.34;
+        ctx.fillRect(cx - 1.5, pTop, 3, 12);
+        ctx.fillRect(cx - 1.5, pBot - 12, 3, 12);
+        ctx.globalAlpha = 1;
+      }
+    }
   }
 
   _drawTerrainTileGridAndDepth(tctx, map, viewerTeam) {

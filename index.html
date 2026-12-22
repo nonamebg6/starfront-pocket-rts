@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#38bdf8" />
+  <meta name="theme-color" content="#14111f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Starfront Pocket — Cartoon Mobile RTS</title>
@@ -11,17 +11,19 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
   <link rel="apple-touch-icon" href="/assets/icon.svg" />
   <link rel="stylesheet" href="/styles/main.css" />
+  <link rel="stylesheet" href="/styles/orbit-lobby.css" />
 </head>
 <body>
   <div id="app-shell" class="app-shell">
-    <!-- ==================== PRE-MATCH LOBBY SCREEN ==================== -->
-    <section id="lobby-screen" class="screen lobby-screen" aria-label="Match Lobby">
-      <header class="lobby-header">
-        <div class="brand-row">
-          <img src="/assets/icon.svg" alt="Starfront Emblem" class="brand-logo" />
+    <!-- ==================== ORBITAL PRE-MATCH LOBBY SCREEN ==================== -->
+    <section id="lobby-screen" class="screen lobby-screen orbit-lobby" data-orbit-mode="ai" data-player-faction="vanguard" data-active-map="twin_bridges" aria-label="Match Lobby">
+      <!-- Top Header Bar (compact single-line lockup + online count + gear button) -->
+      <header class="lobby-header orbit-header">
+        <div class="brand-row orbit-brand-row">
+          <img src="/assets/icon.svg" alt="Starfront Emblem" class="brand-logo orbit-brand-logo" />
           <div class="brand-titles">
-            <h1 class="brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
-            <p class="brand-sub">5-Min Action RTS · Vanguard · Swarm · Lotus</p>
+            <h1 class="brand-title orbit-brand-title">STARFRONT <span class="accent-yellow">POCKET</span></h1>
+            <p class="brand-sub orbit-brand-sub">5-Min Action RTS</p>
           </div>
           <div class="header-right-actions">
             <div id="lobby-online-pill" class="online-pill" title="Active Players Online" aria-live="polite">
@@ -29,176 +31,232 @@
               <span id="lobby-online-count">1</span>
               <span class="online-label">Online</span>
             </div>
-            <button id="btn-open-guide" class="btn-header-settings" type="button" title="Field Guide &amp; Settings" aria-label="Field Guide and Settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-md"></span></button>
+            <button id="btn-open-guide" class="btn-header-settings" type="button" title="Field Guide &amp; Settings" aria-label="Field Guide and Settings">
+              <span class="ico-slot" data-ico="settings" data-ico-class="ico-md"></span>
+            </button>
           </div>
         </div>
       </header>
 
-      <div class="lobby-scroll">
-        <!-- Faction Selection -->
-        <div class="cartoon-panel">
-          <div id="player-faction-label" class="panel-label">YOUR FACTION</div>
-          <div id="player-faction-cards" class="card-grid three-col">
-            <button class="select-card faction-card active" type="button" data-faction="vanguard">
-              <div class="faction-emblem"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-xl"></span></div>
-              <div class="card-badge badge-cyan faction-name-badge">Terran Vanguard</div>
+      <!-- Center Stage: Solar System Orbital Standoff (used across all 4 modes, including Tutorial Chapters) -->
+      <div id="orbit-stage-wrap" class="orbit-stage-wrap">
+        <div id="orbit-solar-stage" class="orbit-solar-stage">
+          <!-- Diagonal Dashed Orbital Track SVG -->
+          <svg class="orbit-track-svg" viewBox="0 0 400 440" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M -24 398 Q 194 228 424 34" fill="none" stroke="rgba(226, 232, 240, 0.34)" stroke-width="3" stroke-dasharray="9 11" stroke-linecap="round" />
+            <path d="M -14 416 Q 208 244 434 56" fill="none" stroke="rgba(125, 211, 252, 0.16)" stroke-width="1.5" stroke-dasharray="4 10" stroke-linecap="round" />
+          </svg>
+
+          <!-- TOP-LEFT: YOUR FACTION WARSHIP + INTEGRATED STEPPER PILL -->
+          <div id="player-ship-dock" class="ship-dock ship-dock-player" aria-label="Your Faction Warship">
+            <div id="player-ship-viewport" class="ship-viewport" title="Swipe or use arrows to switch your faction">
+              <div class="ship-float-layer">
+                <div id="player-ship-slot" class="ship-sprite-slot"></div>
+              </div>
+            </div>
+            <div class="ship-stepper">
+              <button id="btn-player-ship-prev" class="stepper-btn" type="button" aria-label="Previous Player Faction">
+                <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+              </button>
+              <div class="stepper-center">
+                <span class="ship-role-tag tag-you">YOU</span>
+                <span id="player-ship-name" class="ship-faction-name">VANGUARD</span>
+              </div>
+              <button id="btn-player-ship-next" class="stepper-btn" type="button" aria-label="Next Player Faction">
+                <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- CENTER: SWIPEABLE DIAGONAL PLANET ORBIT -->
+          <div id="planet-orbit-zone" class="planet-orbit-zone" aria-label="Arena Planet Selector — Swipe along orbit to switch maps">
+            <!-- Bottom-Left Peeking Previous Planet -->
+            <button id="btn-planet-peek-prev" class="planet-peek planet-peek-prev" type="button" aria-label="Previous Arena Planet">
+              <span id="planet-peek-prev-art" class="planet-peek-art"></span>
             </button>
-            <button class="select-card faction-card" type="button" data-faction="swarm">
-              <div class="faction-emblem"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-xl"></span></div>
-              <div class="card-badge badge-purple faction-name-badge">Kryll Swarm</div>
-            </button>
-            <button class="select-card faction-card" type="button" data-faction="lotus">
-              <div class="faction-emblem"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-xl"></span></div>
-              <div class="card-badge badge-magenta faction-name-badge">Lotus Covenant</div>
-            </button>
-            <button class="select-card faction-card faction-card-random" type="button" data-faction="random">
-              <div class="card-badge badge-yellow">SHUFFLE</div>
-              <div class="card-title"><span class="ico-slot" data-ico="shuffle"></span><span>Random Faction</span></div>
+
+            <!-- Active Center Planet + Integrated Nameplate Stepper (matches ships, no flavor text) -->
+            <div class="planet-center-wrap">
+              <div id="planet-active-art" class="planet-active-art">
+                <div class="planet-float-layer">
+                  <div id="planet-active-slot" class="planet-sprite-slot"></div>
+                </div>
+              </div>
+              <div class="ship-stepper planet-stepper">
+                <button id="btn-planet-prev" class="stepper-btn" type="button" aria-label="Previous Map">
+                  <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+                </button>
+                <div class="stepper-center">
+                  <span id="planet-active-name" class="ship-faction-name planet-name-main">TWIN BRIDGES</span>
+                  <span id="planet-tut-done-badge" class="planet-tut-done hidden" aria-label="Chapter completed">✓</span>
+                </div>
+                <button id="btn-planet-next" class="stepper-btn" type="button" aria-label="Next Map">
+                  <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
+                </button>
+              </div>
+              <div id="orbit-map-dots" class="orbit-map-dots" aria-hidden="true"></div>
+            </div>
+
+            <!-- Top-Right Peeking Next Planet -->
+            <button id="btn-planet-peek-next" class="planet-peek planet-peek-next" type="button" aria-label="Next Arena Planet">
+              <span id="planet-peek-next-art" class="planet-peek-art"></span>
             </button>
           </div>
 
-          <!-- Bot Opponent Settings -->
-          <div id="tutorial-panel-label" class="panel-label hidden">STARFRONT ACADEMY</div>
-          <div id="ai-options-wrap" class="ai-options-wrap">
-            <div id="ai-opponent-row" class="sub-row">
-              <span class="sub-label">OPPONENT</span>
-              <div class="mini-pills" id="ai-faction-pills">
-                <button class="pill-btn active" type="button" data-ai-faction="random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-sm"></span><span>Random</span></button>
-                <button class="pill-btn" type="button" data-ai-faction="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard</span></button>
-                <button class="pill-btn" type="button" data-ai-faction="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm</span></button>
-                <button class="pill-btn" type="button" data-ai-faction="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus</span></button>
+          <!-- BOTTOM-RIGHT: OPPONENT FACTION STARSHIP + INTEGRATED STEPPER PILL -->
+          <div id="opponent-ship-dock" class="ship-dock ship-dock-enemy" aria-label="Opponent Faction Starship">
+            <div id="enemy-ship-viewport" class="ship-viewport ship-viewport-mirrored" title="Swipe or use arrows to switch opponent faction">
+              <div class="ship-float-layer ship-float-delayed">
+                <div id="enemy-ship-slot" class="ship-sprite-slot"></div>
               </div>
             </div>
-            <div id="ai-diff-row" class="sub-row">
-              <span class="sub-label">BOT LEVEL</span>
-              <div class="mini-pills" id="ai-diff-pills">
-                <button class="pill-btn" type="button" data-diff="recruit">Recruit</button>
-                <button class="pill-btn active" type="button" data-diff="veteran">Veteran</button>
-                <button class="pill-btn" type="button" data-diff="commander">Commander</button>
-                <button class="pill-btn" type="button" data-diff="grandmaster">GM</button>
+            <div id="enemy-ship-stepper" class="ship-stepper ship-stepper-enemy">
+              <button id="btn-enemy-ship-prev" class="stepper-btn" type="button" aria-label="Previous Opponent Faction">
+                <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+              </button>
+              <div class="stepper-center">
+                <span id="enemy-role-tag" class="ship-role-tag tag-enemy">BOT</span>
+                <span id="enemy-ship-name" class="ship-faction-name">RANDOM</span>
               </div>
+              <button id="btn-enemy-ship-next" class="stepper-btn" type="button" aria-label="Next Opponent Faction">
+                <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
+              </button>
             </div>
-            <div id="ai-style-row" class="sub-row">
-              <span class="sub-label">BOT STYLE</span>
-              <div class="mini-pills" id="ai-style-pills">
-                <button class="pill-btn active" type="button" data-ai-style="random">Random</button>
-                <button class="pill-btn" type="button" data-ai-style="aggressive">Rusher</button>
-                <button class="pill-btn" type="button" data-ai-style="balanced">Tactician</button>
-                <button class="pill-btn" type="button" data-ai-style="macro">Expand</button>
-                <button class="pill-btn" type="button" data-ai-style="tech">Tech</button>
-                <button class="pill-btn" type="button" data-ai-style="turtle">Fortress</button>
-              </div>
-            </div>
-            <div id="test-mode-note" class="test-mode-note hidden">
-              <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span> Sandbox Testing: Use Game Settings in-match to switch between Player &amp; Enemy or toggle a Bot vs Static opponent — no match timer limit.
-            </div>
-            <div id="tutorial-mode-note" class="tutorial-mode-note hidden">
-              <div class="tut-mode-intro">
-                <span class="ico-slot" data-ico="mode_tutorial" data-ico-class="ico-sm"></span>
-                <span><strong>Starfront Academy (6 Parts):</strong> Choose a chapter below to practice at your own pace.</span>
-              </div>
-              <div id="tutorial-part-list" class="tut-part-grid">
-                <button class="tut-part-card active" type="button" data-tut-part="part1_building">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 1</span>
-                    <span id="tut-done-part1_building" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>SCVs, Resources &amp; Building</span></div>
-                </button>
-                <button class="tut-part-card" type="button" data-tut-part="part2_army">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 2</span>
-                    <span id="tut-done-part2_army" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="cat_science" data-ico-class="ico-sm"></span><span>Army &amp; Upgrades</span></div>
-                </button>
-                <button class="tut-part-card" type="button" data-tut-part="part3_battling">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 3</span>
-                    <span id="tut-done-part3_battling" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>Battling &amp; Winning</span></div>
-                </button>
-                <button class="tut-part-card" type="button" data-tut-part="part4_factions">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 4</span>
-                    <span id="tut-done-part4_factions" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Kryll Swarm Faction</span></div>
-                </button>
-                <button class="tut-part-card" type="button" data-tut-part="part5_lotus">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 5</span>
-                    <span id="tut-done-part5_lotus" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Covenant Faction</span></div>
-                </button>
-                <button class="tut-part-card" type="button" data-tut-part="part6_skirmish">
-                  <div class="tut-part-top">
-                    <span class="tut-part-num">PART 6</span>
-                    <span id="tut-done-part6_skirmish" class="tut-part-done hidden"><span class="ico-slot" data-ico="check" data-ico-class="ico-sm"></span></span>
-                  </div>
-                  <div class="tut-part-name"><span class="ico-slot" data-ico="trophy" data-ico-class="ico-sm"></span><span>First Real Battle</span></div>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Multiplayer Room Controls (1v1 Live) -->
-        <div id="mp-panel" class="cartoon-panel mp-panel hidden">
-          <div class="panel-label">1V1 MULTIPLAYER</div>
-          <div class="mp-actions-row">
-            <button id="btn-mp-create" class="chunky-btn btn-yellow" type="button">Create Room</button>
-          </div>
-
-          <div class="mp-join-row">
-            <input id="input-room-code" class="room-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="4-letter Room Code" />
-            <button id="btn-mp-join" class="chunky-btn btn-yellow" type="button">Join Room</button>
-          </div>
-
-          <div id="mp-room-box" class="mp-room-box hidden">
-            <div class="room-code-wrap">
-              <span class="room-code-label">ROOM CODE</span>
-              <span id="mp-room-code" class="room-code-value">----</span>
-              <button id="btn-mp-copy" class="chunky-btn btn-white btn-xs" type="button">Copy</button>
-            </div>
-            <div id="mp-status-text" class="mp-status-text">Waiting for opponent...</div>
-            <button id="btn-mp-cancel" class="chunky-btn btn-coral btn-xs" type="button">Leave Room</button>
-          </div>
-
-          <div id="mp-error-text" class="mp-error-text hidden"></div>
-        </div>
-
-        <!-- Arena Map Selection (vs Bots, Testing & 1v1 Live) -->
-        <div id="arena-panel" class="cartoon-panel">
-          <div class="panel-label">ARENA BATTLEFIELD</div>
-          <div id="arena-cards" class="card-grid four-col">
-            <button class="select-card arena-card active" type="button" data-map="random">
-              <div class="arena-swatch swatch-random"><span class="ico-slot" data-ico="shuffle" data-ico-class="ico-xs"></span></div>
-              <div class="card-title-sm">Random</div>
-            </button>
-            <button class="select-card arena-card" type="button" data-map="twin_bridges">
-              <div class="arena-swatch swatch-bridges"></div>
-              <div class="card-title-sm">Twin Bridges</div>
-            </button>
-            <button class="select-card arena-card" type="button" data-map="volcano_basin">
-              <div class="arena-swatch swatch-volcano"></div>
-              <div class="card-title-sm">Crater Basalt</div>
-            </button>
-            <button class="select-card arena-card" type="button" data-map="astro_deck">
-              <div class="arena-swatch swatch-astro"></div>
-              <div class="card-title-sm">Astro-Deck</div>
-            </button>
           </div>
         </div>
       </div>
 
-      <!-- Lobby Footer CTAs & Mode Selection -->
-      <footer class="lobby-footer">
-        <div class="cartoon-panel mode-panel">
-          <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-lg"></span><span>LAUNCH BATTLE!</span></button>
-          <div class="segmented-switch mode-switch-bar" role="tablist" aria-label="Battle Mode">
+      <!-- Hidden Live HUDController State Proxies -->
+      <div class="orbit-sr-proxies" aria-hidden="true">
+        <div id="arena-panel"></div>
+        <div id="player-faction-label"></div>
+        <div id="tutorial-panel-label"></div>
+        <div id="ai-opponent-row"></div>
+        <div id="tutorial-part-list">
+          <button type="button" class="active" data-tut-part="part1_building"><span id="tut-done-part1_building" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part2_army"><span id="tut-done-part2_army" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part3_battling"><span id="tut-done-part3_battling" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part4_factions"><span id="tut-done-part4_factions" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part5_lotus"><span id="tut-done-part5_lotus" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part6_skirmish"><span id="tut-done-part6_skirmish" class="tut-part-done hidden"></span></button>
+        </div>
+        <div id="player-faction-cards">
+          <button type="button" class="active" data-faction="vanguard"></button>
+          <button type="button" data-faction="swarm"></button>
+          <button type="button" data-faction="lotus"></button>
+          <button type="button" data-faction="random"></button>
+        </div>
+        <div id="ai-faction-pills">
+          <button type="button" class="active" data-ai-faction="random"></button>
+          <button type="button" data-ai-faction="vanguard"></button>
+          <button type="button" data-ai-faction="swarm"></button>
+          <button type="button" data-ai-faction="lotus"></button>
+        </div>
+        <div id="arena-cards">
+          <button type="button" data-map="random"></button>
+          <button type="button" class="active" data-map="twin_bridges"></button>
+          <button type="button" data-map="volcano_basin"></button>
+          <button type="button" data-map="astro_deck"></button>
+        </div>
+        <div id="ai-diff-pills">
+          <button type="button" data-diff="recruit"></button>
+          <button type="button" class="active" data-diff="veteran"></button>
+          <button type="button" data-diff="commander"></button>
+          <button type="button" data-diff="grandmaster"></button>
+        </div>
+        <div id="ai-style-pills">
+          <button type="button" class="active" data-ai-style="random"></button>
+          <button type="button" data-ai-style="aggressive"></button>
+          <button type="button" data-ai-style="balanced"></button>
+          <button type="button" data-ai-style="macro"></button>
+          <button type="button" data-ai-style="tech"></button>
+          <button type="button" data-ai-style="turtle"></button>
+        </div>
+        <button id="btn-mp-join" type="button"></button>
+        <button id="btn-mp-copy" type="button"></button>
+        <span id="mp-status-text"></span>
+      </div>
+
+      <!-- UNIFIED BOTTOM COMMAND CONSOLE (Mode Controls + Launch CTA + Mode Tabs in One Box) -->
+      <footer class="lobby-footer orbit-footer">
+        <div id="mp-error-text" class="mp-error-text orbit-mp-error hidden" role="alert"></div>
+
+        <div class="orbit-command-console">
+          <!-- Mode-Specific Controls Slot (1 compact row across all 4 modes) -->
+          <div id="orbit-mode-controls" class="orbit-console-top">
+            <!-- vs Bots (Level & Style Rollers) & Testing (Sandbox Note) -->
+            <div id="ai-options-wrap" class="orbit-bot-slot">
+              <div class="orbit-rollers-grid">
+                <div id="ai-diff-row" class="orbit-roller-field">
+                  <span class="orbit-roller-label">LEVEL</span>
+                  <div id="diff-roller" class="ship-stepper orbit-roller-pill" title="Swipe or tap arrows to change Bot Level">
+                    <button id="btn-diff-prev" class="stepper-btn" type="button" aria-label="Previous Bot Level">
+                      <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+                    </button>
+                    <span id="diff-roller-val" class="orbit-roller-val">VETERAN</span>
+                    <button id="btn-diff-next" class="stepper-btn" type="button" aria-label="Next Bot Level">
+                      <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="ai-style-row" class="orbit-roller-field">
+                  <span class="orbit-roller-label">STYLE</span>
+                  <div id="style-roller" class="ship-stepper orbit-roller-pill" title="Swipe or tap arrows to change Bot Style">
+                    <button id="btn-style-prev" class="stepper-btn" type="button" aria-label="Previous Bot Style">
+                      <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
+                    </button>
+                    <span id="style-roller-val" class="orbit-roller-val">RANDOM</span>
+                    <button id="btn-style-next" class="stepper-btn" type="button" aria-label="Next Bot Style">
+                      <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="test-mode-note" class="orbit-test-note hidden">
+                <span class="ico-slot" data-ico="mode_test" data-ico-class="ico-sm"></span>
+                <span>Sandbox Testing: Switch sides or toggle Bot vs Static in-match — no timer limit.</span>
+              </div>
+            </div>
+
+            <!-- 1v1 Live (1 single row: Create Room on left + Room code input on right; swaps to active room bar) -->
+            <div id="mp-panel" class="orbit-mp-slot hidden">
+              <div id="orbit-mp-input-row" class="orbit-mp-single-row">
+                <button id="btn-mp-create" class="chunky-btn btn-cyan orbit-mp-btn" type="button">Create Room</button>
+                <input id="input-room-code" class="room-input orbit-room-input" type="text" maxlength="4" placeholder="Room code" autocomplete="off" autocapitalize="characters" enterkeyhint="go" aria-label="Room code" />
+              </div>
+
+              <div id="mp-room-box" class="orbit-mp-active-row hidden">
+                <div class="orbit-room-code-readout">
+                  <span class="orbit-room-code-label">ROOM CODE:</span>
+                  <button id="orbit-btn-copy-code" class="chunky-btn btn-yellow orbit-mp-btn orbit-room-code-btn" type="button" title="Tap to copy room code" aria-label="Copy room code">
+                    <span id="mp-room-code" class="orbit-room-code-val">----</span>
+                    <span id="orbit-room-copied" class="orbit-room-copied hidden">COPIED!</span>
+                  </button>
+                </div>
+                <button id="btn-mp-cancel" class="chunky-btn btn-coral orbit-mp-btn orbit-room-leave-btn" type="button">Leave</button>
+              </div>
+            </div>
+
+            <!-- Tutorial Chapter Brief (1 compact row inside unified console) -->
+            <div id="tutorial-mode-note" class="orbit-tut-slot hidden">
+              <span id="orbit-academy-progress" class="orbit-tut-progress">0 / 6</span>
+              <span id="orbit-tut-brief" class="orbit-tut-brief">SCVs, Blue/Gold Crystals, Gas &amp; Barracks</span>
+            </div>
+          </div>
+
+          <!-- Divider between controls and launch CTA -->
+          <div class="orbit-console-divider" aria-hidden="true"></div>
+
+          <!-- Launch CTA (Exact Live Yellow Button) -->
+          <button id="btn-launch-battle" class="chunky-btn btn-yellow btn-launch" type="button">
+            <span class="ico-slot" data-ico="play" data-ico-class="ico-lg"></span>
+            <span>LAUNCH BATTLE!</span>
+          </button>
+
+          <!-- 4 Mode Tabs -->
+          <div class="segmented-switch mode-switch-bar orbit-mode-bar" role="tablist" aria-label="Battle Mode">
             <button id="btn-mode-ai" class="seg-btn active" type="button" data-mode="ai"><span class="ico-slot" data-ico="mode_ai"></span><span>vs Bots</span></button>
             <button id="btn-mode-mp" class="seg-btn" type="button" data-mode="mp"><span class="ico-slot" data-ico="mode_mp"></span><span>1v1 Live</span></button>
             <button id="btn-mode-tutorial" class="seg-btn" type="button" data-mode="tutorial"><span class="ico-slot" data-ico="mode_tutorial"></span><span>Tutorial</span></button>
@@ -208,9 +266,8 @@
       </footer>
     </section>
 
-    <!-- ==================== IN-MATCH BATTLE SCREEN ==================== -->
+    <!-- ==================== IN-MATCH BATTLE SCREEN (LIVE) ==================== -->
     <section id="game-screen" class="screen game-screen hidden" aria-label="Battle Arena">
-      <!-- Top Status Bar (~56px) -->
       <header id="top-hud" class="top-hud">
         <div class="hud-resources">
           <button class="res-pill" type="button" data-hud-info="minerals" title="Minerals (Crystals)">
@@ -244,12 +301,10 @@
 
         <div class="hud-right">
           <button id="hud-clock" class="hud-clock" type="button" data-hud-info="clock" title="Match Clock"><span class="clock-phase"></span><span class="clock-time">3:30</span></button>
-          <button id="btn-hud-mute" class="hud-mini-btn" type="button" aria-label="Mute Sound" title="Sound"><span class="ico-slot" data-ico="sound_on"></span></button>
           <button id="btn-hud-pause" class="hud-mini-btn" type="button" aria-label="Pause and Guide" title="Pause / Guide"><span class="ico-slot" data-ico="pause"></span></button>
         </div>
       </header>
 
-      <!-- Top HUD Icon Info Popover (shown when tapping any top resource / power / clock icon) -->
       <div id="hud-info-popover" class="hud-info-popover hidden" role="dialog" aria-live="polite">
         <div class="hud-info-head">
           <span id="hud-info-title" class="hud-info-title">Minerals</span>
@@ -258,11 +313,9 @@
         <div id="hud-info-body" class="hud-info-body"></div>
       </div>
 
-      <!-- Center Battlefield Canvas (flex: 1, 100% map visible — never resized by overlays) -->
       <main id="arena-wrap" class="arena-wrap">
         <canvas id="battle-canvas" class="battle-canvas"></canvas>
 
-        <!-- Floating Interactive Tutorial Panel (overlaid strategically on top or bottom of map) -->
         <div id="tutorial-banner" class="tutorial-banner pos-top hidden" role="status" aria-live="polite">
           <div class="tut-top">
             <span id="tutorial-step-badge" class="tut-badge">STEP 1/8</span>
@@ -279,19 +332,16 @@
           <div id="tutorial-text" class="tut-text">Tap or drag a Capacity building onto open grass near your base.</div>
         </div>
 
-        <!-- Tutorial Map Callout (matches floating UI pointer bob speed & smoothness) -->
         <div id="tutorial-map-tag" class="tut-map-tag above hidden" aria-hidden="true">
           <span class="tut-map-pill"><span id="tutorial-map-label"></span></span>
           <span class="tut-map-arrow"></span>
         </div>
 
-        <!-- Floating Context Prompt (Ability Targeting / Rally Cancel only) -->
         <div id="arena-prompt-chip" class="arena-prompt-chip hidden">
           <span id="arena-prompt-text"></span>
           <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
         </div>
 
-        <!-- Retractable Testing Mode Game Settings Dock (auto-uncovers on hover, 1-click open) -->
         <div id="test-settings-dock" class="test-settings-dock is-contracted hidden">
           <button id="btn-test-settings" class="test-settings-btn" type="button" aria-label="Testing Game Settings" title="Game Settings">
             <span class="test-settings-handle-arrow" data-ico="chevron_left" data-ico-class="ico-xs"></span>
@@ -303,29 +353,24 @@
           </button>
         </div>
 
-        <!-- Center-of-Map Phase Reminder Banner (Overtime / Tiebreaker) -->
         <div id="arena-phase-banner" class="arena-phase-banner hidden" aria-live="polite">
           <div id="arena-phase-title" class="arena-phase-title"></div>
           <div id="arena-phase-sub" class="arena-phase-sub"></div>
         </div>
 
-        <!-- Center-of-Map Final 15-Second Tiebreaker Countdown -->
         <div id="arena-countdown" class="arena-countdown hidden" aria-live="polite">
           <span class="arena-countdown-label">TIEBREAKER IN</span>
           <span id="arena-countdown-num" class="arena-countdown-num">15</span>
         </div>
       </main>
 
-      <!-- Bottom Command Deck (~175px) -->
       <footer id="command-deck" class="command-deck">
         <div class="deck-tabs">
           <button id="tab-base" class="deck-tab active" type="button" data-tab="base"><span class="ico-slot" data-ico="tab_base" data-ico-class="ico-sm"></span><span>BASE &amp; BUILD</span></button>
           <button id="tab-army" class="deck-tab" type="button" data-tab="army"><span class="ico-slot" data-ico="tab_army" data-ico-class="ico-sm"></span><span>ARMY (<span id="army-tab-count">0</span>)</span></button>
         </div>
 
-        <!-- BASE & BUILD TAB -->
         <div id="panel-base" class="deck-panel">
-          <!-- Build Category Filter Bar (shown in Construct mode when not placing) -->
           <div id="build-filter-bar" class="build-filter-bar" role="tablist" aria-label="Build Category Filter">
             <button class="filter-pill active" type="button" data-build-filter="all">All</button>
             <button class="filter-pill" type="button" data-build-filter="base"><span class="ico-slot" data-ico="cat_base" data-ico-class="ico-sm"></span><span>Base</span></button>
@@ -334,7 +379,6 @@
             <button class="filter-pill" type="button" data-build-filter="defense"><span class="ico-slot" data-ico="cat_defense" data-ico-class="ico-sm"></span><span>Defense</span></button>
           </div>
 
-          <!-- Placement Controls Bar (docked in bottom UI menu, never over map) -->
           <div id="placement-confirm-bar" class="deck-placement-bar hidden">
             <span id="placement-status-label" class="placement-label">Tap/Drag Map to Place</span>
             <div class="placement-actions">
@@ -342,10 +386,8 @@
             </div>
           </div>
 
-          <!-- Construct Grid OR Selected Building Inspector -->
           <div id="base-content" class="base-content"></div>
 
-          <!-- Chunky Cancel Button over Menu Background (shown while dragging a building) -->
           <div id="deck-drag-cancel-wrap" class="deck-drag-cancel-wrap hidden">
             <button id="deck-drag-cancel" class="chunky-btn btn-coral deck-drag-cancel-btn" type="button" aria-label="Cancel Building Placement">
               <span class="ico-slot" data-ico="close" data-ico-class="ico-lg"></span>
@@ -357,27 +399,24 @@
           </div>
         </div>
 
-        <!-- ARMY TAB -->
         <div id="panel-army" class="deck-panel hidden">
-          <!-- Row 1: Subset, Squads, Orders & Contextual Micro Ability -->
           <div id="army-row-1" class="army-row-1">
-            <div class="army-subset-group">
-              <button class="mini-chip active" type="button" data-subset="all">All</button>
-              <button class="mini-chip" type="button" data-subset="scout">1 Scout</button>
-              <button class="mini-chip" type="button" data-subset="half">50% Split</button>
-              <button class="mini-chip" type="button" data-subset="squadA">Sq A</button>
-              <button class="mini-chip" type="button" data-subset="squadB">Sq B</button>
-              <button id="btn-bind-squad" class="mini-chip chip-bind" type="button" title="Assign selected troops to Squad A or B">Set A/B</button>
+            <div class="army-controls-col">
+              <div class="army-subset-group">
+                <button class="mini-chip" type="button" data-subset="scout">1 Scout</button>
+                <button class="mini-chip" type="button" data-subset="half">50% Split</button>
+                <button id="btn-assign-squad-a" class="mini-chip chip-squad-assign" type="button" data-assign-squad="A" title="Assign or unassign selected troops to Squad A">Sq A</button>
+                <button id="btn-assign-squad-b" class="mini-chip chip-squad-assign" type="button" data-assign-squad="B" title="Assign or unassign selected troops to Squad B">Sq B</button>
+              </div>
+              <div class="army-order-group">
+                <button class="mini-chip chip-order active" type="button" data-order="attack_move">A-Move</button>
+                <button class="mini-chip chip-order" type="button" data-order="move">Move</button>
+                <button class="mini-chip chip-order" type="button" data-order="hold">Hold</button>
+              </div>
             </div>
-            <div class="army-order-group">
-              <button class="mini-chip chip-order active" type="button" data-order="attack_move">A-Move</button>
-              <button class="mini-chip chip-order" type="button" data-order="move">Move</button>
-              <button class="mini-chip chip-order" type="button" data-order="hold">Hold</button>
-              <div id="unit-abilities-group" class="unit-abilities-group"></div>
-            </div>
+            <div id="unit-abilities-group" class="unit-abilities-group"></div>
           </div>
 
-          <!-- Row 2: Pinned Big Deselect Button + Scrollable Troop-Type Cards -->
           <div class="army-deck-bottom">
             <button id="btn-army-deselect" class="army-deselect-btn" type="button" title="Deselect all units">
               <span class="deselect-ico" data-ico="close" data-ico-class="ico-md"></span>
@@ -390,12 +429,12 @@
       </footer>
     </section>
 
-    <!-- ==================== TECH TREE & PAUSE / GUIDE MODAL ==================== -->
-    <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Tech Tree and Guide">
+    <!-- ==================== SETTINGS & TECH MODAL ==================== -->
+    <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings and Tech Tree">
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
-          <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="guide"></span><span>COMMANDER FIELD GUIDE</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.9 · Build 32</span>
+          <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="settings"></span><span>SETTINGS &amp; TECH</span></h2>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.10 · Build 33</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -405,11 +444,10 @@
         </div>
 
         <div class="guide-tabs">
-          <button class="guide-tab" type="button" data-gtab="settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-sm"></span><span>Settings</span></button>
-          <button class="guide-tab active" type="button" data-gtab="howto">How to Play</button>
-          <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-sm"></span><span>Vanguard Tech</span></button>
-          <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-sm"></span><span>Swarm Tech</span></button>
-          <button class="guide-tab" type="button" data-gtab="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-sm"></span><span>Lotus Tech</span></button>
+          <button class="guide-tab active" type="button" data-gtab="settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-md"></span><span>Settings</span></button>
+          <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-md"></span><span>Vanguard</span></button>
+          <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-md"></span><span>Swarm</span></button>
+          <button class="guide-tab" type="button" data-gtab="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-md"></span><span>Lotus</span></button>
         </div>
 
         <div id="guide-body" class="guide-body"></div>
@@ -539,7 +577,6 @@
         </div>
 
         <div id="postmatch-stats" class="postmatch-stats"></div>
-
         <div id="postmatch-mp-note" class="postmatch-mp-note hidden"></div>
 
         <div class="postmatch-actions">
@@ -599,5 +636,6 @@
   </div>
 
   <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/ui/orbit-lobby.js"></script>
 </body>
 </html>
