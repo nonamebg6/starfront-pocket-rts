@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v83';
+const CACHE_NAME = 'starfront-pocket-v95';
 
 const PRECACHE_URLS = [
   '/',
@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   '/assets/lobby/ship-swarm.png',
   '/assets/lobby/ship-lotus.png',
   '/assets/lobby/ship-random.png',
+  '/assets/lobby/ship-1v1.png',
   '/assets/lobby/planet-twin_bridges.png',
   '/assets/lobby/planet-volcano_basin.png',
   '/assets/lobby/planet-astro_deck.png',

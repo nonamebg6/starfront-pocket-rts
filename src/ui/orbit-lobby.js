@@ -54,6 +54,7 @@ function preloadAndDecodeSprites() {
     ...Object.values(FACTION_META).map((m) => m.src),
     ...Object.values(MAP_META).map((m) => m.src),
     ...Object.values(TUTORIAL_META).map((m) => m.src),
+    '/assets/lobby/ship-1v1.png',
   ]);
   for (const src of urls) {
     const img = new Image();

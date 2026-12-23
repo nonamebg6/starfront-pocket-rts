@@ -47,19 +47,19 @@
             <path d="M -14 416 Q 208 244 434 56" fill="none" stroke="rgba(125, 211, 252, 0.16)" stroke-width="1.5" stroke-dasharray="4 10" stroke-linecap="round" />
           </svg>
 
-          <!-- TOP-LEFT: YOUR FACTION WARSHIP + INTEGRATED STEPPER PILL -->
+          <!-- TOP-LEFT: YOUR FACTION WARSHIP + UNIFORM STEPPER PILL -->
           <div id="player-ship-dock" class="ship-dock ship-dock-player" aria-label="Your Faction Warship">
+            <span class="ship-role-tag tag-you ship-role-floating">YOU</span>
             <div id="player-ship-viewport" class="ship-viewport" title="Swipe or use arrows to switch your faction">
               <div class="ship-float-layer">
                 <div id="player-ship-slot" class="ship-sprite-slot"></div>
               </div>
             </div>
-            <div class="ship-stepper">
+            <div class="ship-stepper ship-stepper-uniform">
               <button id="btn-player-ship-prev" class="stepper-btn" type="button" aria-label="Previous Player Faction">
                 <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
               </button>
               <div class="stepper-center">
-                <span class="ship-role-tag tag-you">YOU</span>
                 <span id="player-ship-name" class="ship-faction-name">VANGUARD</span>
               </div>
               <button id="btn-player-ship-next" class="stepper-btn" type="button" aria-label="Next Player Faction">
@@ -103,19 +103,19 @@
             </button>
           </div>
 
-          <!-- BOTTOM-RIGHT: OPPONENT FACTION STARSHIP + INTEGRATED STEPPER PILL -->
+          <!-- BOTTOM-RIGHT: OPPONENT FACTION STARSHIP + UNIFORM STEPPER PILL -->
           <div id="opponent-ship-dock" class="ship-dock ship-dock-enemy" aria-label="Opponent Faction Starship">
+            <span id="enemy-role-tag" class="ship-role-tag tag-enemy ship-role-floating">BOT</span>
             <div id="enemy-ship-viewport" class="ship-viewport ship-viewport-mirrored" title="Swipe or use arrows to switch opponent faction">
               <div class="ship-float-layer ship-float-delayed">
                 <div id="enemy-ship-slot" class="ship-sprite-slot"></div>
               </div>
             </div>
-            <div id="enemy-ship-stepper" class="ship-stepper ship-stepper-enemy">
+            <div id="enemy-ship-stepper" class="ship-stepper ship-stepper-uniform ship-stepper-enemy">
               <button id="btn-enemy-ship-prev" class="stepper-btn" type="button" aria-label="Previous Opponent Faction">
                 <span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span>
               </button>
               <div class="stepper-center">
-                <span id="enemy-role-tag" class="ship-role-tag tag-enemy">BOT</span>
                 <span id="enemy-ship-name" class="ship-faction-name">RANDOM</span>
               </div>
               <button id="btn-enemy-ship-next" class="stepper-btn" type="button" aria-label="Next Opponent Faction">
@@ -434,7 +434,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="settings"></span><span>SETTINGS &amp; TECH</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.10 · Build 33</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.11 · Build 34</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 

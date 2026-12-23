@@ -541,11 +541,57 @@ class StarfrontApp {
     });
   }
 
+  _syncViewportSize() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const activeTag = document.activeElement?.tagName;
+    const keyboardLikelyOpen = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+    if (!keyboardLikelyOpen) {
+      const vh = Math.round(window.visualViewport?.height || window.innerHeight || 0);
+      if (vh >= 240) {
+        document.documentElement.style.setProperty('--app-height', `${vh}px`);
+      }
+    }
+    this.renderer?.resize();
+  }
+
   _bindGlobalListeners() {
     const unlockOnce = () => this.sound.unlock();
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
-    window.addEventListener('resize', () => this.renderer.resize());
+
+    let resizeRaf = null;
+    const scheduleViewportSync = () => {
+      if (resizeRaf !== null) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null;
+        this._syncViewportSize();
+      });
+    };
+
+    window.addEventListener('resize', scheduleViewportSync);
+    window.addEventListener('orientationchange', () => {
+      scheduleViewportSync();
+      window.setTimeout(scheduleViewportSync, 140);
+    });
+    window.visualViewport?.addEventListener('resize', scheduleViewportSync);
+    document.addEventListener('fullscreenchange', () => {
+      scheduleViewportSync();
+      window.setTimeout(scheduleViewportSync, 140);
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      scheduleViewportSync();
+      window.setTimeout(scheduleViewportSync, 140);
+    });
+
+    const arenaWrap = document.getElementById('arena-wrap');
+    if (arenaWrap && typeof ResizeObserver !== 'undefined') {
+      this._arenaResizeObserver = new ResizeObserver(() => {
+        this.renderer?.resize();
+      });
+      this._arenaResizeObserver.observe(arenaWrap);
+    }
+
+    this._syncViewportSize();
   }
 
   _createPresenceSid() {

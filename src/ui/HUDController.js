@@ -1038,6 +1038,11 @@ export class HUDController {
       });
     });
 
+    // Keep Settings Fullscreen toggle synced when user exits fullscreen via Back gesture / Escape
+    const syncFs = () => this._syncFullscreenToggleDom();
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+
     // Testing Game Settings Dock & Modal (hover uncovers/covers, single click opens)
     el.testSettingsDock?.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'touch') {
@@ -1304,6 +1309,67 @@ export class HUDController {
     syncSlider('#set-master-vol', '#set-master-val', s.masterVolume, s.muted);
     syncSlider('#set-sfx-vol', '#set-sfx-val', s.sfxVolume, s.muted);
     syncSlider('#set-ui-vol', '#set-ui-val', s.uiVolume, s.muted);
+    this._syncFullscreenToggleDom();
+  }
+
+  _isFullscreenSupported() {
+    if (typeof document === 'undefined') return false;
+    const root = document.documentElement;
+    if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled === false) {
+      return false;
+    }
+    return Boolean(
+      document.fullscreenEnabled ||
+        document.webkitFullscreenEnabled ||
+        root?.requestFullscreen ||
+        root?.webkitRequestFullscreen
+    );
+  }
+
+  _isFullscreenActive() {
+    if (typeof document === 'undefined') return false;
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  async _toggleFullscreen() {
+    if (!this._isFullscreenSupported()) return;
+    try {
+      if (this._isFullscreenActive()) {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          await document.webkitExitFullscreen();
+        }
+      } else {
+        const root = document.documentElement;
+        if (root?.requestFullscreen) {
+          try {
+            await root.requestFullscreen({ navigationUI: 'hide' });
+          } catch {
+            await root.requestFullscreen();
+          }
+        } else if (root?.webkitRequestFullscreen) {
+          await root.webkitRequestFullscreen();
+        }
+      }
+    } catch {
+      // Browser blocked or does not permit fullscreen in this context
+    } finally {
+      this._syncFullscreenToggleDom();
+    }
+  }
+
+  _syncFullscreenToggleDom() {
+    const body = this._el.guideBody;
+    if (!body || this._guideTab !== 'settings') return;
+    const btn = body.querySelector('#set-fullscreen-toggle');
+    if (!btn) return;
+    const supported = this._isFullscreenSupported();
+    const active = supported && this._isFullscreenActive();
+    btn.disabled = !supported;
+    btn.classList.toggle('is-on', active);
+    btn.textContent = !supported ? 'N/A' : active ? 'ON' : 'OFF';
+    btn.setAttribute('aria-pressed', String(active));
   }
 
   markTutorialPartDone(partId) {
@@ -2921,12 +2987,27 @@ export class HUDController {
 
     // Update Inspector DOM in-place so rapid taps never get dropped
     const refs = this._inspectorRefs;
-    const statusLabel = building.isConstructed
-      ? building.maxShield > 0
-        ? `${Math.ceil(building.hp)}/${building.maxHp} HP · ${Math.ceil(building.shield || 0)}/${building.maxShield} SHD`
-        : `${Math.ceil(building.hp)}/${building.maxHp} HP`
-      : `Building ${Math.round((building.buildProgress || 0) * 100)}%`;
-    refs.hpEl.textContent = statusLabel;
+    const hpCur = Math.ceil(building.hp);
+    const shdCur = Math.ceil(building.shield || 0);
+    if (building.isConstructed) {
+      const hpHtml =
+        building.maxShield > 0
+          ? `<span class="insp-hp-val">${hpCur}/${building.maxHp}</span><span class="insp-shd-val">${shdCur}/${building.maxShield}</span>`
+          : `<span class="insp-hp-val">${hpCur}/${building.maxHp} HP</span>`;
+      if (refs.hpEl.innerHTML !== hpHtml) {
+        refs.hpEl.innerHTML = hpHtml;
+      }
+      refs.hpEl.title =
+        building.maxShield > 0
+          ? `HP ${hpCur}/${building.maxHp} · Shield ${shdCur}/${building.maxShield}`
+          : `HP ${hpCur}/${building.maxHp}`;
+    } else {
+      const buildLabel = `${Math.round((building.buildProgress || 0) * 100)}%`;
+      if (refs.hpEl.textContent !== buildLabel) {
+        refs.hpEl.textContent = buildLabel;
+      }
+      refs.hpEl.title = `Constructing ${buildLabel}`;
+    }
 
     if (refs.rallyBtn) {
       const isLotusWarp = building.factionId === 'lotus' && !building.isMainBase;
@@ -3606,8 +3687,24 @@ export class HUDController {
     if (this._guideTab === 'settings') {
       const s = this._settings;
       const soundOn = !s.muted;
+      const fsSupported = this._isFullscreenSupported();
+      const fsActive = fsSupported && this._isFullscreenActive();
+      const fsSub = fsSupported
+        ? 'Hide browser bars so the battlefield fills the whole screen'
+        : 'Not supported in this browser — add to Home Screen for fullscreen';
       body.innerHTML = `
         <div class="settings-panel">
+          <div class="settings-card">
+            <div class="settings-card-title">${renderIcon('fullscreen', 'ico-sm')}<span>Display</span></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Fullscreen Mode</div>
+                <div class="settings-sub">${fsSub}</div>
+              </div>
+              <button id="set-fullscreen-toggle" class="settings-toggle ${fsActive ? 'is-on' : ''}" type="button" aria-pressed="${fsActive}" ${fsSupported ? '' : 'disabled'}>${!fsSupported ? 'N/A' : fsActive ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+
           <div class="settings-card">
             <div class="settings-card-title"><span id="set-audio-ico">${renderIcon(soundOn ? 'sound_on' : 'sound_off', 'ico-sm')}</span><span>Audio &amp; Volume</span></div>
 
@@ -3684,6 +3781,11 @@ export class HUDController {
       bindSlider('#set-master-vol', 'masterVolume', 'confirm');
       bindSlider('#set-sfx-vol', 'sfxVolume', 'confirm');
       bindSlider('#set-ui-vol', 'uiVolume', 'click');
+
+      body.querySelector('#set-fullscreen-toggle')?.addEventListener('click', () => {
+        this.callbacks.onUiSound?.('click');
+        this._toggleFullscreen();
+      });
 
       body.querySelector('#set-time-popups-toggle')?.addEventListener('click', () => {
         this._updateSetting({ timePopups: !this._settings.timePopups });

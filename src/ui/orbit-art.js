@@ -144,16 +144,10 @@ export const TUTORIAL_META = Object.freeze({
 
 export function renderWarshipHtml(key) {
   if (key === 'cloaked') {
-    return `
-      <div class="ship-cloak-wrap" aria-hidden="true">
-        <img class="warship-img warship-img-cloaked" src="/assets/lobby/ship-random.png" alt="Unknown 1v1 Opponent Ship" draggable="false" />
-        <span class="cloak-scanline"></span>
-        <span class="cloak-reticle">?</span>
-      </div>
-    `;
+    return `<img class="warship-img warship-img-1v1" data-ship="cloaked" src="/assets/lobby/ship-1v1.png" alt="Unknown 1v1 Opponent Ship" draggable="false" />`;
   }
   const meta = FACTION_META[key] || FACTION_META.vanguard;
-  return `<img class="warship-img" src="${meta.src}" alt="${meta.alt}" draggable="false" />`;
+  return `<img class="warship-img" data-ship="${meta.id}" src="${meta.src}" alt="${meta.alt}" draggable="false" />`;
 }
 
 export function renderPlanetHtml(key, isPeek = false) {

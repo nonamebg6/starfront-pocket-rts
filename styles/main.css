@@ -115,12 +115,20 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+html {
+  -webkit-text-size-adjust: none;
+  -moz-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
+  height: var(--app-height, 100dvh);
   overflow: hidden;
   background-color: #160d30;
   background-image: url('/assets/bg-space-desktop.svg');
@@ -164,7 +172,9 @@ h6 {
 /* ==================== APP SHELL (MOBILE FULL / DESKTOP 9:16) ==================== */
 .app-shell {
   width: 100%;
+  height: 100vh;
   height: 100dvh;
+  height: var(--app-height, 100dvh);
   margin: 0 auto;
   position: relative;
   overflow: hidden;
@@ -905,9 +915,7 @@ h6 {
 .arena-card.active {
   background: #fef08a;
   border: 2px solid var(--ink);
-  border-top: 4px solid #eab308;
-  padding-top: 3px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: inset 0 3px 0 #eab308, var(--shadow-sm);
   outline: none;
 }
 

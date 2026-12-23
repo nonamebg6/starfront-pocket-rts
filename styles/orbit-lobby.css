@@ -141,7 +141,20 @@
 .planet-stepper {
   margin-top: -8px;
   position: relative;
-  z-index: 9;
+  z-index: 12;
+  width: 196px;
+  height: 38px;
+  justify-content: space-between;
+}
+
+.orbit-lobby[data-orbit-mode="tutorial"] .planet-stepper {
+  width: 244px;
+}
+
+.planet-stepper .stepper-center {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
 }
 
 .stepper-btn {
@@ -175,9 +188,24 @@
 .stepper-center {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 0 5px;
   white-space: nowrap;
+}
+
+/* Uniform fixed-width ship selector pills so arrows never jump when switching ships */
+.ship-stepper-uniform {
+  position: relative;
+  z-index: 10;
+  width: 158px;
+  height: 38px;
+  justify-content: space-between;
+}
+
+.ship-stepper-uniform .stepper-center {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ==================== WARSHIP DOCKS (TOP-LEFT & BOTTOM-RIGHT) ==================== */
@@ -192,23 +220,26 @@
 }
 
 .ship-dock-player {
-  top: 2px;
+  top: 4px;
   left: 6px;
-  align-items: flex-start;
+  padding-top: 22px;
+  align-items: center;
 }
 
 .ship-dock-enemy {
   bottom: 4px;
   right: 6px;
-  align-items: flex-end;
+  padding-top: 22px;
+  align-items: center;
 }
 
 .ship-viewport {
   width: 100%;
-  height: clamp(66px, 21cqh, 108px);
+  height: clamp(68px, 21cqh, 108px);
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
+  overflow: visible;
   touch-action: none;
   cursor: grab;
   will-change: transform;
@@ -220,7 +251,7 @@
 }
 
 .ship-viewport-mirrored {
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .ship-float-layer,
@@ -229,7 +260,8 @@
   height: 100%;
   display: flex;
   align-items: center;
-  justify-content: inherit;
+  justify-content: center;
+  overflow: visible;
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -243,20 +275,60 @@
   animation-delay: -1.7s;
 }
 
+/* Optical hull-size equalization without cropping any outer particles/portals/orbs */
 .warship-img {
+  --ship-flip: 1;
+  --ship-scale-x: 1;
+  --ship-scale-y: 1;
+  --ship-y: 0%;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+  pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform: translateZ(0);
+  transform-origin: center center;
+  transform: scaleX(calc(var(--ship-flip) * var(--ship-scale-x))) scaleY(var(--ship-scale-y)) translateY(var(--ship-y)) translateZ(0);
 }
 
 .ship-viewport-mirrored .warship-img {
-  transform: scaleX(-1) translateZ(0);
+  --ship-flip: -1;
+}
+
+.warship-img[data-ship="vanguard"] {
+  --ship-scale-x: 1;
+  --ship-scale-y: 1;
+}
+
+.warship-img[data-ship="swarm"] {
+  --ship-scale-x: 1.15;
+  --ship-scale-y: 1.15;
+}
+
+.warship-img[data-ship="lotus"] {
+  --ship-scale-x: 1.12;
+  --ship-scale-y: 1.12;
+}
+
+.warship-img[data-ship="random"] {
+  --ship-scale-x: 1.54;
+  --ship-scale-y: 1.54;
+  --ship-y: -2%;
+}
+
+/* Pre-mirrored 1v1 holographic blueprint ship (upright '?' reticle, taller Y proportion without X stretch) */
+.warship-img[data-ship="cloaked"] {
+  --ship-flip: 1 !important;
+  --ship-scale-x: 1.18;
+  --ship-scale-y: 1.34;
+  --ship-y: -6%;
+}
+
+.ship-dock-enemy.is-scanning .warship-img-1v1 {
+  animation: scanBreath 1.4s ease-in-out infinite;
 }
 
 .ship-faction-name {
@@ -269,13 +341,32 @@
 }
 
 .ship-role-tag {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  padding: 1px 6px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  min-width: 62px;
+  text-align: center;
+  padding: 3px 10px;
   border-radius: 999px;
-  border: 1.5px solid var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
   line-height: 1.15;
+}
+
+/* Pinned in exact same coordinates across all 4 game modes */
+.ship-role-floating {
+  position: absolute;
+  top: 0;
+  z-index: 8;
+}
+
+.ship-dock-player .ship-role-floating {
+  left: 4px;
+}
+
+.ship-dock-enemy .ship-role-floating {
+  right: 4px;
 }
 
 .tag-you {
@@ -296,8 +387,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: 16px;
+  overflow: visible;
 }
 
 .warship-img-cloaked {
@@ -337,7 +427,12 @@
 
 .ship-dock-enemy.is-cloaked .ship-stepper,
 .ship-dock.is-locked .ship-stepper {
+  justify-content: center;
   padding: 4px 10px;
+}
+
+.ship-dock.is-locked .ship-stepper-uniform {
+  width: 112px;
 }
 
 .ship-dock.is-locked .ship-viewport,
@@ -359,10 +454,10 @@
 }
 
 /* ==================== CENTER DIAGONAL PLANET ORBIT ==================== */
+/* No z-index stacking context on .planet-orbit-zone or .planet-center-wrap so .planet-stepper (z:12) sits cleanly ABOVE ships (z:6) on short phones */
 .planet-orbit-zone {
   position: absolute;
   inset: 0;
-  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -381,11 +476,12 @@
   justify-content: center;
   gap: 4px;
   position: relative;
-  z-index: 7;
-  transform: translateY(-6px);
+  margin-top: -6px;
 }
 
 .planet-active-art {
+  position: relative;
+  z-index: 4;
   width: clamp(140px, 38cqh, 212px);
   height: clamp(140px, 38cqh, 212px);
   max-width: 52vw;
@@ -434,6 +530,8 @@
 }
 
 .orbit-map-dots {
+  position: relative;
+  z-index: 12;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -574,6 +672,8 @@
 .orbit-console-top {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-height: 52px;
   gap: 6px;
 }
 
@@ -1105,6 +1205,12 @@
   color: var(--ink);
 }
 
+#guide-modal .settings-toggle:disabled,
+#test-settings-modal .settings-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 #guide-modal .guide-entry {
   background: #1a1336;
   border: none;
@@ -1228,13 +1334,17 @@
   background: #130e29;
 }
 
-/* Top HUD Bar — compact 54px height to maximize battlefield size, crisp readable numerals */
+/* Top HUD Bar — fluid height (44–54px) to maximize battlefield size on shorter mobile viewports */
 #game-screen .top-hud {
-  height: 54px;
+  height: clamp(44px, calc(var(--app-height, 100dvh) * 0.068), 54px);
   background: #1c1638;
   border-bottom: 3px solid var(--ink);
   padding: 3px 6px;
   gap: 5px;
+}
+
+#game-screen .top-hud > * {
+  min-width: 0;
 }
 
 #game-screen .hud-resources {
@@ -1253,6 +1363,7 @@
   font-size: 12.5px;
   font-weight: 800;
   line-height: 1.05;
+  white-space: nowrap;
 }
 
 #game-screen .res-pill .ui-ico {
@@ -1299,10 +1410,14 @@
 /* Commander Power Tiles — crisp faction-colored outline + large icon + cost pill */
 #game-screen .hud-powers {
   gap: 6px;
+  height: 100%;
+  align-items: center;
 }
 
 #game-screen .power-btn {
-  height: 44px;
+  height: 100%;
+  max-height: 44px;
+  min-height: 34px;
   min-width: 50px;
   padding: 2px 6px;
   gap: 1px;
@@ -1398,6 +1513,8 @@
 /* Match Clock & Pause Button (matched to Orbit Header controls) */
 #game-screen .hud-right {
   gap: 5px;
+  height: 100%;
+  align-items: center;
 }
 
 #game-screen .hud-clock {
@@ -1410,7 +1527,9 @@
   box-shadow: 0 2px 0 var(--ink);
   color: var(--ink);
   min-width: 64px;
-  height: 44px;
+  height: 100%;
+  max-height: 44px;
+  min-height: 34px;
   padding: 0 7px;
   display: inline-flex;
   flex-direction: column;
@@ -1459,7 +1578,9 @@
 
 #game-screen .hud-mini-btn {
   width: 38px;
-  height: 44px;
+  height: 100%;
+  max-height: 44px;
+  min-height: 34px;
   border-radius: 10px;
   border: 2.5px solid var(--ink);
   background: #2b2254;
@@ -1478,7 +1599,7 @@
 
 /* Top Hold-to-Inspect Info Popover */
 #game-screen .hud-info-popover {
-  top: 58px;
+  top: calc(clamp(44px, calc(var(--app-height, 100dvh) * 0.068), 54px) + 4px);
   background: #1c1638;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
@@ -1598,9 +1719,9 @@
   stroke: #e2e8f0;
 }
 
-/* Bottom Command Deck — Compact 186px Dark Cosmic Console so the battlefield stays as large as possible */
+/* Bottom Command Deck — Fluid 150–186px Dark Cosmic Console so the battlefield stays generous on all phones */
 #game-screen .command-deck {
-  height: 186px;
+  height: clamp(150px, calc(var(--app-height, 100dvh) * 0.24), 186px);
   background-color: #1c1638;
   background-image: none;
   border-top: 3px solid var(--ink);
@@ -1954,52 +2075,116 @@
   border-color: var(--ink);
 }
 
-/* Selected Building Inspector */
+/* Selected Building Inspector — strict single-line header so train cards never clip on mobile */
+#game-screen .base-content {
+  gap: 3px;
+}
+
 #game-screen .inspector-head {
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+  padding-bottom: 2px;
+  flex-wrap: nowrap;
+}
+
+#game-screen .inspector-info {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 #game-screen .inspector-name {
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#game-screen .inspector-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #game-screen .inspector-name .ui-ico {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
 #game-screen .inspector-hp {
-  background: #143d28;
-  border: 1.5px solid #22c55e;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: #130e29;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
   color: #bbf7d0;
-  font-size: 11.5px;
-  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  padding: 2px 5px;
+}
+
+#game-screen .insp-hp-val {
+  color: #86efac;
+}
+
+#game-screen .insp-shd-val {
+  color: #7dd3fc;
+  padding-left: 3px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+#game-screen .inspector-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 #game-screen .inspector-actions .btn-xs {
-  padding: 4px 9px;
-  font-size: 11.5px;
+  padding: 2px 6px;
+  min-height: 22px;
+  font-size: 11px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+  gap: 3px;
+}
+
+#game-screen .inspector-actions .btn-xs .ui-ico {
+  width: 12px;
+  height: 12px;
 }
 
 #game-screen .queue-strip {
-  min-height: 22px;
-  gap: 5px;
+  min-height: 19px;
+  gap: 4px;
 }
 
 #game-screen .queue-slot {
   background: var(--yellow);
   color: var(--ink);
-  border: 2px solid var(--ink);
-  border-radius: 7px;
-  padding: 2px 7px;
-  font-size: 11.5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
   font-weight: 800;
+  line-height: 1.15;
 }
 
 #game-screen .queue-slot.empty {
@@ -2009,9 +2194,45 @@
   font-weight: 600;
 }
 
+#game-screen .train-strip {
+  padding: 0 2px 2px;
+}
+
 #game-screen .train-card {
-  min-width: 100px;
-  max-width: 112px;
+  min-width: 96px;
+  max-width: 108px;
+  padding: 3px 5px 3px;
+  gap: 2px;
+}
+
+#game-screen .train-card .bc-top {
+  min-height: 28px;
+  padding-top: 0;
+}
+
+#game-screen .train-card .bc-ico {
+  width: 28px;
+  height: 28px;
+}
+
+#game-screen .train-card .bc-ico .ui-ico {
+  width: 26px;
+  height: 26px;
+}
+
+#game-screen .train-card .bc-name {
+  font-size: 11.5px;
+  line-height: 1.05;
+}
+
+#game-screen .train-card .bc-cost {
+  padding: 2px 4px;
+  font-size: 11.5px;
+}
+
+#game-screen .train-card .bc-cost .ui-ico {
+  width: 12px;
+  height: 12px;
 }
 
 /* Army Chips, Orders, 2-Row Tall Abilities Dock & Troop Cards */
@@ -2307,22 +2528,36 @@
 /* Compact phone tuning so the battlefield stays generous on shorter screens */
 @media (max-height: 700px) {
   #game-screen .top-hud {
-    height: 50px;
-    padding: 3px 5px;
+    padding: 2px 5px;
   }
 
-  #game-screen .power-btn,
-  #game-screen .hud-clock,
-  #game-screen .hud-mini-btn {
-    height: 40px;
+  #game-screen .hud-resources {
+    gap: 2px 3px;
+  }
+
+  #game-screen .res-pill {
+    min-height: 17px;
+    padding: 1px 5px;
+    font-size: 11.5px;
+  }
+
+  #game-screen .res-pill .ui-ico {
+    width: 12px;
+    height: 12px;
+  }
+
+  #game-screen .power-btn .pwr-ico .ui-ico {
+    width: 18px;
+    height: 18px;
+  }
+
+  #game-screen .power-btn .pwr-cost {
+    font-size: 10.5px;
+    padding: 0 4px;
   }
 
   #game-screen .hud-clock .clock-time {
-    font-size: 17px;
-  }
-
-  #game-screen .command-deck {
-    height: 174px;
+    font-size: 16.5px;
   }
 
   #game-screen .bc-top {
@@ -2339,6 +2574,374 @@
   #game-screen .tc-ico .ui-ico {
     width: 28px;
     height: 28px;
+  }
+
+  #game-screen .train-card,
+  #game-screen .troop-card {
+    padding: 2px 5px;
+    gap: 2px;
+  }
+
+  #game-screen .train-card .bc-top {
+    min-height: 24px;
+  }
+
+  #game-screen .train-card .bc-ico,
+  #game-screen .troop-card .tc-ico {
+    width: 24px;
+    height: 24px;
+  }
+
+  #game-screen .train-card .bc-ico .ui-ico,
+  #game-screen .troop-card .tc-ico .ui-ico {
+    width: 22px;
+    height: 22px;
+  }
+
+  #game-screen .troop-card .squad-letter-ico {
+    width: 24px;
+    height: 24px;
+    font-size: 15px;
+    border-radius: 7px;
+  }
+
+  #game-screen .train-card .bc-cost {
+    padding: 1px 4px;
+    font-size: 11px;
+  }
+}
+
+/* Short-viewport mobile browsers (e.g. Xiaomi/Android with Firefox toolbar pinned, <= 640px CSS height) */
+@media (max-height: 640px) {
+  #game-screen .top-hud {
+    padding: 2px 5px;
+    gap: 4px;
+  }
+
+  #game-screen .res-pill {
+    min-height: 16px;
+    padding: 0 4px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+
+  #game-screen .res-pill .ui-ico {
+    width: 11px;
+    height: 11px;
+  }
+
+  #game-screen .power-btn .pwr-ico .ui-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  #game-screen .power-btn .pwr-cost {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  #game-screen .hud-clock .clock-time {
+    font-size: 15px;
+  }
+
+  #game-screen .hud-mini-btn .ui-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  #game-screen .deck-tabs {
+    padding: 3px 6px;
+    gap: 6px;
+  }
+
+  #game-screen .deck-tab {
+    min-height: 24px;
+    padding: 2px 6px;
+    font-size: 11.5px;
+  }
+
+  #game-screen .deck-panel {
+    padding: 3px 6px 3px;
+    gap: 3px;
+  }
+
+  #game-screen .build-filter-bar {
+    min-height: 22px;
+    gap: 4px;
+    padding: 0;
+  }
+
+  #game-screen .filter-pill {
+    font-size: 10.5px;
+    padding: 1px 7px;
+  }
+
+  #game-screen .filter-pill .ui-ico {
+    width: 12px;
+    height: 12px;
+  }
+
+  #game-screen .construct-grid,
+  #game-screen .train-strip,
+  #game-screen .army-row-2 {
+    gap: 5px;
+    padding: 1px 2px 3px;
+  }
+
+  #game-screen .build-card,
+  #game-screen .train-card,
+  #game-screen .troop-card {
+    padding: 2px 4px 3px;
+    gap: 1px;
+    border-radius: 9px;
+  }
+
+  #game-screen .bc-top {
+    min-height: 24px;
+  }
+
+  #game-screen .bc-ico,
+  #game-screen .tc-ico {
+    width: 24px;
+    height: 24px;
+  }
+
+  #game-screen .bc-ico .ui-ico,
+  #game-screen .tc-ico .ui-ico {
+    width: 22px;
+    height: 22px;
+  }
+
+  #game-screen .bc-size {
+    font-size: 10px;
+    padding: 0 3px;
+  }
+
+  #game-screen .bc-name,
+  #game-screen .tc-name {
+    font-size: 11px;
+  }
+
+  #game-screen .bc-cost {
+    padding: 1px 4px;
+    font-size: 11px;
+  }
+
+  #game-screen .bc-cost .ui-ico {
+    width: 12px;
+    height: 12px;
+  }
+
+  #game-screen .inspector-head {
+    min-height: 20px;
+    padding-bottom: 1px;
+  }
+
+  #game-screen .queue-strip {
+    min-height: 16px;
+  }
+
+  #game-screen .queue-slot {
+    font-size: 10px;
+    padding: 0 5px;
+  }
+
+  #game-screen .train-card .bc-top {
+    min-height: 20px;
+  }
+
+  #game-screen .train-card .bc-ico {
+    width: 20px;
+    height: 20px;
+  }
+
+  #game-screen .train-card .bc-ico .ui-ico {
+    width: 19px;
+    height: 19px;
+  }
+
+  #game-screen .army-controls-col {
+    gap: 2px;
+  }
+
+  #game-screen .mini-chip {
+    min-height: 20px;
+    font-size: 10.5px;
+    padding: 1px 6px;
+  }
+
+  #game-screen .unit-abilities-group .chip-ability {
+    min-height: 41px;
+    min-width: 46px;
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+
+  #game-screen .unit-abilities-group .chip-ability .ui-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  #game-screen .army-deselect-btn {
+    gap: 1px;
+    padding: 2px 3px;
+  }
+
+  #game-screen .army-deselect-btn .ui-ico {
+    width: 15px;
+    height: 15px;
+  }
+
+  #game-screen .army-deselect-btn .deselect-lbl {
+    font-size: 10px;
+  }
+
+  #game-screen .army-deselect-btn .deselect-cnt {
+    font-size: 10.5px;
+    padding: 0 5px;
+  }
+}
+
+/* Narrow phone tuning (360px Xiaomi/Redmi/Poco & MIUI Display Size scaling) so top HUD & cards never squish */
+@media (max-width: 380px) {
+  #game-screen .top-hud {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+
+  #game-screen .hud-resources {
+    gap: 2px 3px;
+  }
+
+  #game-screen .res-pill {
+    padding: 1px 4px;
+    gap: 2.5px;
+    font-size: 11px;
+    min-height: 19px;
+    border-radius: 7px;
+  }
+
+  #game-screen .res-pill .ui-ico {
+    width: 12px;
+    height: 12px;
+  }
+
+  #game-screen .hud-powers {
+    gap: 3px;
+  }
+
+  #game-screen .power-btn {
+    min-width: 42px;
+    padding: 1px 4px;
+    border-radius: 8px;
+  }
+
+  #game-screen .power-btn .pwr-ico .ui-ico {
+    width: 17px;
+    height: 17px;
+  }
+
+  #game-screen .power-btn .pwr-cost {
+    font-size: 10.5px;
+    padding: 0 4px;
+  }
+
+  #game-screen .hud-right {
+    gap: 3px;
+  }
+
+  #game-screen .hud-clock {
+    min-width: 52px;
+    padding: 0 5px;
+    border-radius: 8px;
+  }
+
+  #game-screen .hud-clock .clock-time {
+    font-size: 15.5px;
+  }
+
+  #game-screen .hud-clock .clock-phase {
+    font-size: 9.5px;
+  }
+
+  #game-screen .hud-mini-btn {
+    width: 34px;
+    border-radius: 8px;
+  }
+
+  #game-screen .hud-mini-btn .ui-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  #game-screen .build-card,
+  #game-screen .train-card,
+  #game-screen .troop-card {
+    min-width: 86px;
+    max-width: 98px;
+  }
+
+  #game-screen .army-deselect-btn {
+    flex: 0 0 62px;
+  }
+
+  #game-screen .mini-chip {
+    font-size: 10.5px;
+    padding: 2px 5px;
+  }
+
+  #guide-modal .modal-card,
+  #test-settings-modal .modal-card,
+  #postmatch-modal .modal-card {
+    padding: 10px 10px;
+    gap: 8px;
+  }
+
+  #guide-modal .modal-title,
+  #test-settings-modal .modal-title {
+    font-size: 14px;
+  }
+
+  #guide-modal .guide-version-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+
+  #guide-modal .guide-tab {
+    font-size: 11px;
+    padding: 6px 2px;
+  }
+}
+
+/* Extra-narrow viewports (320px–340px, e.g. MIUI Display Size: Large) */
+@media (max-width: 340px) {
+  #game-screen .res-pill {
+    padding: 1px 3px;
+    gap: 2px;
+    font-size: 10px;
+  }
+
+  #game-screen .res-pill .ui-ico {
+    width: 11px;
+    height: 11px;
+  }
+
+  #game-screen .power-btn {
+    min-width: 38px;
+    padding: 1px 3px;
+  }
+
+  #game-screen .hud-clock {
+    min-width: 46px;
+    padding: 0 4px;
+  }
+
+  #game-screen .hud-clock .clock-time {
+    font-size: 14px;
+  }
+
+  #game-screen .hud-mini-btn {
+    width: 30px;
   }
 }
 
@@ -2428,6 +3031,163 @@
   .orbit-header { padding: 6px 8px 2px; }
   .orbit-command-console { padding: 7px 8px; gap: 6px; }
   .orbit-lobby .btn-launch { min-height: 44px; font-size: 16px; }
+}
+
+@media (max-height: 640px) {
+  .orbit-header { padding: 4px 8px 2px; }
+  .orbit-brand-row { padding: 4px 7px; border-radius: 12px; }
+  .orbit-brand-logo { width: 30px; height: 30px; }
+  .orbit-brand-title { font-size: 15px; }
+  .orbit-brand-sub { font-size: 11px; }
+  .orbit-header .online-pill,
+  .orbit-header .btn-header-settings { height: 30px; }
+  .orbit-header .btn-header-settings { width: 30px; }
+  .orbit-footer { padding: 2px 8px 6px !important; }
+  .orbit-command-console { padding: 6px 8px; gap: 5px; border-radius: 14px; }
+  .orbit-console-top { min-height: 40px; gap: 4px; }
+  .orbit-roller-label { font-size: 10px; }
+  .orbit-roller-pill { padding: 2px 3px; }
+  .orbit-roller-pill .stepper-btn { width: 22px; height: 22px; }
+  .orbit-roller-val { font-size: 11px; }
+  .orbit-lobby .btn-launch { min-height: 40px; padding: 7px 12px; font-size: 15px; }
+  .orbit-mode-bar .seg-btn { padding: 4px 3px; font-size: 10.5px; gap: 1px; }
+}
+
+@media (max-width: 375px) {
+  .orbit-header { padding: 5px 7px 2px; }
+  .orbit-brand-row { padding: 5px 7px; gap: 6px; }
+  .orbit-brand-logo { width: 30px; height: 30px; }
+  .orbit-brand-title { font-size: 14.5px; }
+  .orbit-brand-sub { font-size: 10.5px; }
+  .orbit-header .online-pill { min-width: 30px; padding: 0 6px; font-size: 11.5px; height: 30px; }
+  .orbit-header .btn-header-settings { width: 30px; height: 30px; }
+  .orbit-mode-bar { gap: 4px; }
+  .orbit-mode-bar .seg-btn { font-size: 10px; padding: 5px 2px; }
+  .orbit-roller-val { font-size: 11px; }
+  .orbit-room-code-label { font-size: 11px; }
+  .orbit-room-code-val { font-size: 17px; letter-spacing: 0.1em; }
+  .orbit-room-leave-btn { min-width: 68px; font-size: 12.5px; padding: 6px 10px; }
+}
+
+/* Short-phone stage tuning (e.g. 375x667 / mobile browser bars):
+   Pull ship name pills safely toward the outer edges (never exiting the screen) and clear the center planet */
+@container (max-height: 445px) {
+  .ship-dock {
+    width: clamp(162px, 46%, 184px);
+  }
+
+  .ship-dock-player {
+    top: 2px;
+    left: 6px;
+    padding-top: 19px;
+  }
+
+  .ship-dock-enemy {
+    bottom: 2px;
+    right: 6px;
+    padding-top: 19px;
+  }
+
+  .ship-viewport {
+    height: clamp(58px, 18cqh, 82px);
+  }
+
+  .ship-dock-player .ship-stepper-uniform {
+    align-self: flex-start;
+    margin-left: 2px;
+  }
+
+  .ship-dock-enemy .ship-stepper-uniform {
+    align-self: flex-end;
+    margin-right: 2px;
+  }
+
+  .planet-center-wrap {
+    margin-top: 4px;
+  }
+
+  .planet-active-art {
+    width: clamp(118px, 32cqh, 152px);
+    height: clamp(118px, 32cqh, 152px);
+  }
+}
+
+/* Very short stage tuning (e.g. Xiaomi Firefox with pinned toolbar or Display Size: Large) */
+@container (max-height: 380px) {
+  .ship-dock {
+    width: clamp(134px, 42%, 162px);
+  }
+
+  .ship-dock-player,
+  .ship-dock-enemy {
+    padding-top: 15px;
+  }
+
+  .ship-role-tag {
+    font-size: 10.5px;
+    padding: 1.5px 7px;
+    min-width: 48px;
+  }
+
+  .ship-viewport {
+    height: clamp(46px, 16cqh, 66px);
+  }
+
+  .ship-stepper-uniform {
+    width: min(132px, 100%);
+    height: 30px;
+    padding: 2px 4px;
+  }
+
+  .planet-active-art {
+    width: clamp(92px, 28cqh, 126px);
+    height: clamp(92px, 28cqh, 126px);
+  }
+
+  .planet-stepper {
+    width: min(168px, 84cqw);
+    height: 30px;
+    padding: 2px 4px;
+    margin-top: -4px;
+  }
+
+  .orbit-lobby[data-orbit-mode="tutorial"] .planet-stepper {
+    width: min(210px, 88cqw);
+  }
+
+  .ship-faction-name,
+  .planet-name-main {
+    font-size: 10.5px;
+  }
+
+  .stepper-btn {
+    width: 22px;
+    height: 22px;
+  }
+
+  .planet-peek {
+    width: clamp(58px, 18cqw, 78px);
+    height: clamp(58px, 18cqw, 78px);
+  }
+}
+
+/* Narrow stage tuning (320px–360px phones) */
+@container (max-width: 365px) {
+  .ship-dock {
+    width: clamp(136px, 44%, 164px);
+  }
+
+  .ship-stepper-uniform {
+    width: min(140px, 100%);
+  }
+
+  .planet-stepper {
+    width: min(176px, 88cqw);
+  }
+
+  .orbit-lobby[data-orbit-mode="tutorial"] .planet-stepper {
+    width: min(214px, 92cqw);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
