@@ -92,9 +92,9 @@ function makeUnit(def, bal) {
 
 const vanguard = Object.freeze({
   id: 'vanguard',
-  name: 'Terran Vanguard',
+  name: 'Vanguard Mechs',
   shortName: 'Vanguard',
-  tagline: 'Steel-clad space marines who fortify the line with grit and heavy fire.',
+  tagline: 'Armored mech legions that fortify the line with steel, shields, and heavy firepower.',
   color: '#38bdf8',
   accentColor: '#facc15',
   hasCreep: false,
@@ -113,9 +113,9 @@ const vanguard = Object.freeze({
     cc: makeBuilding(
       {
         id: 'cc',
-        name: 'Command Center',
+        name: 'Citadel Core',
         icon: 'cc',
-        role: 'Main Base & Worker Hub',
+        role: 'Main Base & Bot Hub',
         tileW: 3,
         tileH: 3,
         isMainBase: true,
@@ -126,7 +126,7 @@ const vanguard = Object.freeze({
     depot: makeBuilding(
       {
         id: 'depot',
-        name: 'Capacity Depot',
+        name: 'Capacity Vault',
         icon: 'depot',
         role: 'Capacity & Ally Gate',
         tileW: 2,
@@ -138,7 +138,7 @@ const vanguard = Object.freeze({
     refinery: makeBuilding(
       {
         id: 'refinery',
-        name: 'Refinery',
+        name: 'Gas Rig',
         icon: 'refinery',
         role: 'Gas Extractor',
         tileW: 2,
@@ -177,7 +177,7 @@ const vanguard = Object.freeze({
         id: 'factory',
         name: 'Factory',
         icon: 'factory',
-        role: 'Heavy Armor',
+        role: 'Heavy Mech Armor',
         tileW: 3,
         tileH: 3,
         requires: Object.freeze(['barracks']),
@@ -188,7 +188,7 @@ const vanguard = Object.freeze({
     starport: makeBuilding(
       {
         id: 'starport',
-        name: 'Starport',
+        name: 'Sky Hangar',
         icon: 'starport',
         role: 'Aerospace Fleet',
         tileW: 3,
@@ -201,7 +201,7 @@ const vanguard = Object.freeze({
     turret: makeBuilding(
       {
         id: 'turret',
-        name: 'Missile Turret',
+        name: 'Rocket Sentry',
         icon: 'turret',
         role: 'Static Defense',
         tileW: 2,
@@ -222,7 +222,7 @@ const vanguard = Object.freeze({
     scv: makeUnit(
       {
         id: 'scv',
-        name: 'SCV',
+        name: 'Worker Bot',
         icon: 'scv',
         role: 'Worker / Builder',
         isWorker: true,
@@ -247,7 +247,7 @@ const vanguard = Object.freeze({
         },
         ability: {
           id: 'stimpack',
-          name: 'Stimpack',
+          name: 'Overdrive',
           icon: 'stimpack',
           targetType: 'instant',
           description: `+${Math.round((BALANCE.combat.stimpackSpeedMultiplier - 1) * 100)}% fire & move speed for ${BV.units.marine.ability.duration}s (-${BV.units.marine.ability.hpCost} HP)`,
@@ -272,7 +272,7 @@ const vanguard = Object.freeze({
     tank: makeUnit(
       {
         id: 'tank',
-        name: 'Siege Tank',
+        name: 'Mecha Tank',
         icon: 'tank',
         role: 'Artillery Armor',
         isArmored: true,
@@ -301,7 +301,7 @@ const vanguard = Object.freeze({
     wraith: makeUnit(
       {
         id: 'wraith',
-        name: 'Wraith',
+        name: 'Interceptor',
         icon: 'wraith',
         role: 'Fast Air Striker',
         isFlying: true,
@@ -318,7 +318,7 @@ const vanguard = Object.freeze({
     battlecruiser: makeUnit(
       {
         id: 'battlecruiser',
-        name: 'Battlecruiser',
+        name: 'Dreadnought',
         icon: 'battlecruiser',
         role: 'Capital Flagship',
         isFlying: true,
@@ -332,7 +332,7 @@ const vanguard = Object.freeze({
         },
         ability: {
           id: 'yamato',
-          name: 'Yamato Blast',
+          name: 'Nova Cannon',
           icon: 'yamato',
           targetType: 'point',
           description: `Fires a ${BV.units.battlecruiser.ability.damage}-damage mega plasma blast`,
@@ -344,18 +344,18 @@ const vanguard = Object.freeze({
   upgrades: Object.freeze({
     gauss_weapons: Object.freeze({
       id: 'gauss_weapons',
-      name: 'Gauss Weapons',
+      name: 'Pulse Munitions',
       icon: 'gauss_weapons',
       mineralCost: BV.upgrades.gauss_weapons.mineralCost,
       gasCost: BV.upgrades.gauss_weapons.gasCost,
       researchTime: BV.upgrades.gauss_weapons.researchTime,
       buildTime: BV.upgrades.gauss_weapons.researchTime,
-      description: `+${BV.upgrades.gauss_weapons.damageBonus} attack damage to all Vanguard units`,
+      description: `+${BV.upgrades.gauss_weapons.damageBonus} attack damage to all Vanguard Mechs units`,
       effect: Object.freeze({ type: 'damage_bonus', amount: BV.upgrades.gauss_weapons.damageBonus }),
     }),
     combat_shields: Object.freeze({
       id: 'combat_shields',
-      name: 'Combat Shields',
+      name: 'Exo-Plating',
       icon: 'combat_shields',
       mineralCost: BV.upgrades.combat_shields.mineralCost,
       gasCost: BV.upgrades.combat_shields.gasCost,
@@ -370,13 +370,13 @@ const vanguard = Object.freeze({
     }),
     siege_calibrators: Object.freeze({
       id: 'siege_calibrators',
-      name: 'Siege Calibrators',
+      name: 'Long-Range Optics',
       icon: 'siege_calibrators',
       mineralCost: BV.upgrades.siege_calibrators.mineralCost,
       gasCost: BV.upgrades.siege_calibrators.gasCost,
       researchTime: BV.upgrades.siege_calibrators.researchTime,
       buildTime: BV.upgrades.siege_calibrators.researchTime,
-      description: `+${BV.upgrades.siege_calibrators.rangeBonus} siege range & +${BV.upgrades.siege_calibrators.damageBonus} siege damage to Siege Tanks`,
+      description: `+${BV.upgrades.siege_calibrators.rangeBonus} siege range & +${BV.upgrades.siege_calibrators.damageBonus} siege damage to Mecha Tanks`,
       effect: Object.freeze({
         type: 'siege_bonus',
         unitIds: Object.freeze(['tank']),
@@ -388,7 +388,7 @@ const vanguard = Object.freeze({
   commandAbilities: Object.freeze({
     scanner_sweep: Object.freeze({
       id: 'scanner_sweep',
-      name: 'Radar Scan',
+      name: 'Orbital Recon',
       icon: 'scanner_sweep',
       energyCost: BV.commandAbilities.scanner_sweep.energyCost,
       cooldown: BV.commandAbilities.scanner_sweep.cooldown,
@@ -399,25 +399,25 @@ const vanguard = Object.freeze({
     }),
     mule_drop: Object.freeze({
       id: 'mule_drop',
-      name: 'M.U.L.E. Drop',
+      name: 'Mega Worker Drop',
       icon: 'mule_drop',
       energyCost: BV.commandAbilities.mule_drop.energyCost,
       cooldown: BV.commandAbilities.mule_drop.cooldown,
       targetType: 'point',
       radius: BV.commandAbilities.mule_drop.radius,
       duration: BV.commandAbilities.mule_drop.duration,
-      description: `Drops an automated super-miner bot for ${BV.commandAbilities.mule_drop.duration}s (drop on Refinery to extract Gas)`,
+      description: `Drops an automated Mega Worker bot for ${BV.commandAbilities.mule_drop.duration}s (drop on Gas Rig to extract Gas)`,
     }),
   }),
 });
 
 const swarm = Object.freeze({
   id: 'swarm',
-  name: 'Kryll Swarm',
-  shortName: 'Swarm',
-  tagline: 'A ravenous alien hive that evolves fast and swarms in endless waves.',
-  color: '#a855f7',
-  accentColor: '#84cc16',
+  name: 'Verdant Mutants',
+  shortName: 'Verdant',
+  tagline: 'Wild jungle mutants and glowing plantations that spread living roots and overrun foes.',
+  color: '#22c55e',
+  accentColor: '#facc15',
   hasCreep: true,
   hasShields: false,
   hasWarpIn: false,
@@ -434,9 +434,9 @@ const swarm = Object.freeze({
     hatchery: makeBuilding(
       {
         id: 'hatchery',
-        name: 'Hatchery',
+        name: 'Heart-Tree',
         icon: 'hatchery',
-        role: 'Hive Core & Creep Hub',
+        role: 'Base Tree & Bio-Roots Hub',
         tileW: 3,
         tileH: 3,
         isMainBase: true,
@@ -447,9 +447,9 @@ const swarm = Object.freeze({
     biopod: makeBuilding(
       {
         id: 'biopod',
-        name: 'Bio-Pod',
+        name: 'Amber Lantern',
         icon: 'biopod',
-        role: 'Capacity & Creep Node',
+        role: 'Capacity & Bio-Roots Node',
         tileW: 2,
         tileH: 2,
       },
@@ -458,7 +458,7 @@ const swarm = Object.freeze({
     extractor: makeBuilding(
       {
         id: 'extractor',
-        name: 'Extractor',
+        name: 'Root Siphon',
         icon: 'extractor',
         role: 'Gas Extractor',
         tileW: 2,
@@ -470,9 +470,9 @@ const swarm = Object.freeze({
     pool: makeBuilding(
       {
         id: 'pool',
-        name: 'Spawning Pool',
+        name: 'Briar Nursery',
         icon: 'pool',
-        role: 'Swarmling Brood',
+        role: 'Thorn-Hound Pack Den',
         tileW: 3,
         tileH: 3,
         trains: Object.freeze(['bugling']),
@@ -482,7 +482,7 @@ const swarm = Object.freeze({
     evo: makeBuilding(
       {
         id: 'evo',
-        name: 'Evolution Chamber',
+        name: 'Mutagen Grove',
         icon: 'evo',
         role: 'Bio-Mutations',
         tileW: 2,
@@ -495,9 +495,9 @@ const swarm = Object.freeze({
     warren: makeBuilding(
       {
         id: 'warren',
-        name: 'Roach Warren',
+        name: 'Moss Burrow',
         icon: 'warren',
-        role: 'Armored Bio-Breeder',
+        role: 'Armored Mutant Den',
         tileW: 3,
         tileH: 3,
         requires: Object.freeze(['pool']),
@@ -508,9 +508,9 @@ const swarm = Object.freeze({
     hydraden: makeBuilding(
       {
         id: 'hydraden',
-        name: 'Hydralisk Den',
+        name: 'Venom Thicket',
         icon: 'hydraden',
-        role: 'Spine Striker Hive',
+        role: 'Quill Striker Grove',
         tileW: 3,
         tileH: 3,
         requires: Object.freeze(['warren']),
@@ -521,7 +521,7 @@ const swarm = Object.freeze({
     spire: makeBuilding(
       {
         id: 'spire',
-        name: 'Greater Spire',
+        name: 'Apex Canopy',
         icon: 'spire',
         role: 'Apex Flyers & Titans',
         tileW: 3,
@@ -534,7 +534,7 @@ const swarm = Object.freeze({
     spore: makeBuilding(
       {
         id: 'spore',
-        name: 'Spore Colony',
+        name: 'Snap-Blossom',
         icon: 'spore',
         role: 'Static Defense',
         tileW: 2,
@@ -555,7 +555,7 @@ const swarm = Object.freeze({
     drone: makeUnit(
       {
         id: 'drone',
-        name: 'Drone',
+        name: 'Root-Tender',
         icon: 'drone',
         role: 'Worker / Builder',
         isWorker: true,
@@ -567,9 +567,9 @@ const swarm = Object.freeze({
     bugling: makeUnit(
       {
         id: 'bugling',
-        name: 'Bugling',
+        name: 'Thorn-Hound',
         icon: 'bugling',
-        role: 'Twin Rush Swarmer',
+        role: 'Twin Pack Rusher',
         isBiological: true,
         radius: 8,
         attack: {
@@ -584,9 +584,9 @@ const swarm = Object.freeze({
     roach: makeUnit(
       {
         id: 'roach',
-        name: 'Roach',
+        name: 'Turtle-Boar',
         icon: 'roach',
-        role: 'Armored Acid Bruiser',
+        role: 'Armored Venom Bruiser',
         isBiological: true,
         isArmored: true,
         radius: 12,
@@ -598,10 +598,10 @@ const swarm = Object.freeze({
         },
         ability: {
           id: 'tunnel_regen',
-          name: 'Tunnel Heal',
+          name: 'Root Burrow',
           icon: 'tunnel_regen',
           targetType: 'instant',
-          description: `Burrows for ${BS.units.roach.ability.duration}s and rapidly regenerates ${BS.units.roach.ability.healAmount} HP`,
+          description: `Burrows into the soil for ${BS.units.roach.ability.duration}s and rapidly regenerates ${BS.units.roach.ability.healAmount} HP`,
         },
       },
       BS.units.roach
@@ -609,9 +609,9 @@ const swarm = Object.freeze({
     hydralisk: makeUnit(
       {
         id: 'hydralisk',
-        name: 'Hydralisk',
+        name: 'Briar-Viper',
         icon: 'hydralisk',
-        role: 'Ranged Spine Striker',
+        role: 'Ranged Quill Striker',
         isBiological: true,
         radius: 10,
         attack: {
@@ -626,7 +626,7 @@ const swarm = Object.freeze({
     mutalisk: makeUnit(
       {
         id: 'mutalisk',
-        name: 'Mutalisk',
+        name: 'Canopy-Bat',
         icon: 'mutalisk',
         role: 'Bouncing Air Raider',
         isBiological: true,
@@ -644,7 +644,7 @@ const swarm = Object.freeze({
     ultralisk: makeUnit(
       {
         id: 'ultralisk',
-        name: 'Ultralisk',
+        name: 'Bramble Behemoth',
         icon: 'ultralisk',
         role: 'Colossal Cleave Titan',
         isBiological: true,
@@ -657,7 +657,7 @@ const swarm = Object.freeze({
         },
         ability: {
           id: 'frenzy_roar',
-          name: 'Mega Charge',
+          name: 'Wild Stampede',
           icon: 'frenzy_roar',
           targetType: 'instant',
           description: `+${Math.round((BALANCE.combat.ultraliskFrenzySpeedMultiplier - 1) * 100)}% move speed & +${BALANCE.combat.ultraliskFrenzyArmorBonus} armor for ${BS.units.ultralisk.ability.duration}s`,
@@ -669,13 +669,13 @@ const swarm = Object.freeze({
   upgrades: Object.freeze({
     razor_claws: Object.freeze({
       id: 'razor_claws',
-      name: 'Razor Claws',
+      name: 'Thorn Fangs',
       icon: 'razor_claws',
       mineralCost: BS.upgrades.razor_claws.mineralCost,
       gasCost: BS.upgrades.razor_claws.gasCost,
       researchTime: BS.upgrades.razor_claws.researchTime,
       buildTime: BS.upgrades.razor_claws.researchTime,
-      description: `+${BS.upgrades.razor_claws.damageBonus} melee damage to Buglings & Ultralisks`,
+      description: `+${BS.upgrades.razor_claws.damageBonus} melee damage to Thorn-Hounds & Bramble Behemoths`,
       effect: Object.freeze({
         type: 'damage_bonus',
         unitIds: Object.freeze(['bugling', 'ultralisk']),
@@ -684,13 +684,13 @@ const swarm = Object.freeze({
     }),
     acid_spines: Object.freeze({
       id: 'acid_spines',
-      name: 'Acid Spines',
+      name: 'Venom Quills',
       icon: 'acid_spines',
       mineralCost: BS.upgrades.acid_spines.mineralCost,
       gasCost: BS.upgrades.acid_spines.gasCost,
       researchTime: BS.upgrades.acid_spines.researchTime,
       buildTime: BS.upgrades.acid_spines.researchTime,
-      description: `+${BS.upgrades.acid_spines.damageBonus} ranged damage to Roaches, Hydralisks & Mutalisks`,
+      description: `+${BS.upgrades.acid_spines.damageBonus} ranged damage to Turtle-Boars, Briar-Vipers & Canopy-Bats`,
       effect: Object.freeze({
         type: 'damage_bonus',
         unitIds: Object.freeze(['roach', 'hydralisk', 'mutalisk']),
@@ -699,44 +699,44 @@ const swarm = Object.freeze({
     }),
     carapace_armor: Object.freeze({
       id: 'carapace_armor',
-      name: 'Carapace Armor',
+      name: 'Bark Hide',
       icon: 'carapace_armor',
       mineralCost: BS.upgrades.carapace_armor.mineralCost,
       gasCost: BS.upgrades.carapace_armor.gasCost,
       researchTime: BS.upgrades.carapace_armor.researchTime,
       buildTime: BS.upgrades.carapace_armor.researchTime,
-      description: `+${BS.upgrades.carapace_armor.armorBonus} armor to all Kryll Swarm units`,
+      description: `+${BS.upgrades.carapace_armor.armorBonus} armor to all Verdant Mutants units`,
       effect: Object.freeze({ type: 'armor_bonus', amount: BS.upgrades.carapace_armor.armorBonus }),
     }),
   }),
   commandAbilities: Object.freeze({
     watcher_spore: Object.freeze({
       id: 'watcher_spore',
-      name: 'Watcher Eye',
+      name: 'Spore Owl',
       icon: 'watcher_spore',
       energyCost: BS.commandAbilities.watcher_spore.energyCost,
       cooldown: BS.commandAbilities.watcher_spore.cooldown,
       targetType: 'point',
       radius: BS.commandAbilities.watcher_spore.radius,
       duration: BS.commandAbilities.watcher_spore.duration,
-      description: `Reveals Fog of War at target point for ${BS.commandAbilities.watcher_spore.duration}s`,
+      description: `Summons a glowing Spore Owl to reveal Fog of War for ${BS.commandAbilities.watcher_spore.duration}s`,
     }),
     swarm_frenzy: Object.freeze({
       id: 'swarm_frenzy',
-      name: 'Swarm Frenzy',
+      name: 'Wild Overgrowth',
       icon: 'swarm_frenzy',
       energyCost: BS.commandAbilities.swarm_frenzy.energyCost,
       cooldown: BS.commandAbilities.swarm_frenzy.cooldown,
       targetType: 'instant',
       duration: BS.commandAbilities.swarm_frenzy.duration,
-      description: `Supercharges all Swarm units (+${Math.round((BALANCE.combat.swarmFrenzySpeedMultiplier - 1) * 100)}% speed & attack rate) for ${BS.commandAbilities.swarm_frenzy.duration}s`,
+      description: `Supercharges all Verdant units (+${Math.round((BALANCE.combat.swarmFrenzySpeedMultiplier - 1) * 100)}% speed & attack rate) for ${BS.commandAbilities.swarm_frenzy.duration}s`,
     }),
   }),
 });
 
 const lotus = Object.freeze({
   id: 'lotus',
-  name: 'Lotus Covenant',
+  name: 'Lotus Monks',
   shortName: 'Lotus',
   tagline: 'Mystic warrior monks who bend astral chi and warp straight into battle.',
   color: '#f5cba7',
@@ -1062,17 +1062,22 @@ export function getFaction(factionId) {
     : null;
 }
 
-export function getRandomFactionId(rng = Math.random) {
-  const n = FACTION_LIST.length;
+export function getRandomFactionId(rng = Math.random, excludeId = null) {
+  const pool =
+    excludeId && FACTION_LIST.length > 1
+      ? FACTION_LIST.filter((f) => f.id !== excludeId)
+      : FACTION_LIST;
+  const list = pool.length > 0 ? pool : FACTION_LIST;
+  const n = list.length;
   if (n <= 0) return 'vanguard';
   const r = Number(rng());
   const idx = Number.isFinite(r) ? Math.abs(Math.floor(r * n)) % n : 0;
-  return FACTION_LIST[idx]?.id || 'vanguard';
+  return list[idx]?.id || 'vanguard';
 }
 
-export function resolveFactionId(factionId, rng = Math.random) {
+export function resolveFactionId(factionId, rng = Math.random, excludeId = null) {
   if (factionId === 'random') {
-    return getRandomFactionId(rng);
+    return getRandomFactionId(rng, excludeId);
   }
   return typeof factionId === 'string' && Object.hasOwn(FACTIONS, factionId)
     ? factionId

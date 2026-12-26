@@ -66,6 +66,25 @@ export const BALANCE = {
     chronoMeditationSpeedMultiplier: 1.6,
     depotLowerRadius: 28,                  // Distance at which Supply Depots lower for allies
     smartAttackMoveEnemyRadius: 95,        // World px (~4.75 tiles): Attack-Move within this radius of visible enemies attacks; farther acts as Move to disengage cleanly
+    callForHelpRadius: 175,                // World px (~8.75 tiles): local squad shout radius when a unit takes damage
+    callForHelpBuildingRadius: 200,        // World px (~10 tiles): shout radius when a friendly building takes damage
+    callForHelpCooldownSec: 0.75,          // Min seconds between distress shouts from the same entity
+    targetPriorityPenalties: {
+      combat: 0,                           // Armed combat units & Medics (isWorker === false)
+      defense: 400,                        // Constructed static defense structures (isStaticDefense && isConstructed)
+      worker: 800,                         // Workers (SCV / Drone / Initiate / MULE: isWorker === true)
+      building: 1200,                      // Non-defensive or unconstructed buildings
+    },
+    targetStickinessBias: 28,              // Score bonus (px-equiv) for current in-range target
+    firingRevealRadius: 48,                // World px: brief reveal radius around shooter firing from Fog
+    firingRevealDurationSec: 1.5,          // Seconds shooter reveal remains active
+    defenderLeashDistance: 230,            // World px: max distance from guard position before defenders return
+    defenderGuardArriveRadius: 18,         // World px: arrival threshold to settle back to IDLE at guard post
+    formationSpacing: 22,                  // World px: lateral spacing between units in a move formation row
+    formationRowSpacing: 22,               // World px: depth spacing between formation rows/ranks
+    formationConcaveCurve: 0.25,           // Forward wing curvature factor for concave arc
+    formationMaxPerRow: 5,                 // Max units per formation rank before adding a second rank
+    meleeWrapMaxRange: 36,                 // Max weapon range (px) using perimeter wrap-around steering
   },
 
   // --------------------------------------------------------------------------
@@ -102,9 +121,9 @@ export const BALANCE = {
         hp: 1000, armor: 1, sightRange: 150, supplyProvided: 0,
       },
       turret: {
-        mineralCost: 100, gasCost: 0, buildTime: 8,
-        hp: 540, armor: 2, sightRange: 170, supplyProvided: 0,
-        attack: { damage: 18, bonusVsArmored: 6, range: 155, cooldown: 0.75, splashRadius: 0 },
+        mineralCost: 120, gasCost: 0, buildTime: 10,
+        hp: 460, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 10, bonusVsArmored: 0, range: 140, cooldown: 0.42, firstAttackDelay: 0, splashRadius: 0 },
       },
     },
     units: {
@@ -115,7 +134,7 @@ export const BALANCE = {
       marine: {
         mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5.5,
         hp: 68, armor: 0, moveSpeed: 78, sightRange: 145,
-        attack: { damage: 9, bonusVsArmored: 0, range: 118, cooldown: 0.70, splashRadius: 0 },
+        attack: { damage: 9, bonusVsArmored: 0, range: 118, cooldown: 0.70, firstAttackDelay: 0, splashRadius: 0 },
         ability: { cooldown: 12, hpCost: 8, duration: 7 },
       },
       medic: {
@@ -126,19 +145,19 @@ export const BALANCE = {
       tank: {
         mineralCost: 135, gasCost: 85, supplyCost: 3, buildTime: 10,
         hp: 190, armor: 2, moveSpeed: 58, sightRange: 165,
-        attack: { damage: 22, bonusVsArmored: 10, range: 130, cooldown: 1.15, splashRadius: 0 },
-        siegeAttack: { damage: 38, bonusVsArmored: 18, range: 215, cooldown: 2.0, splashRadius: 38 },
+        attack: { damage: 22, bonusVsArmored: 10, range: 130, cooldown: 1.15, firstAttackDelay: 0, splashRadius: 0 },
+        siegeAttack: { damage: 38, bonusVsArmored: 18, range: 215, cooldown: 2.0, firstAttackDelay: 0, splashRadius: 38 },
         ability: { cooldown: 1.5 },
       },
       wraith: {
         mineralCost: 120, gasCost: 60, supplyCost: 2, buildTime: 9,
         hp: 135, armor: 0, moveSpeed: 108, sightRange: 165,
-        attack: { damage: 14, bonusVsArmored: 4, range: 125, cooldown: 0.85, splashRadius: 0 },
+        attack: { damage: 14, bonusVsArmored: 4, range: 125, cooldown: 0.85, firstAttackDelay: 0, splashRadius: 0 },
       },
       battlecruiser: {
         mineralCost: 240, gasCost: 160, supplyCost: 5, buildTime: 15,
         hp: 400, armor: 3, moveSpeed: 56, sightRange: 185,
-        attack: { damage: 14, bonusVsArmored: 4, range: 145, cooldown: 0.46, splashRadius: 0 },
+        attack: { damage: 14, bonusVsArmored: 4, range: 145, cooldown: 0.46, firstAttackDelay: 0, splashRadius: 0 },
         ability: { range: 210, cooldown: 16, damage: 190, splashRadius: 28 },
       },
     },
@@ -196,9 +215,9 @@ export const BALANCE = {
         hp: 950, armor: 1, sightRange: 150, supplyProvided: 0,
       },
       spore: {
-        mineralCost: 100, gasCost: 0, buildTime: 8,
-        hp: 540, armor: 2, sightRange: 170, supplyProvided: 0,
-        attack: { damage: 17, bonusVsArmored: 5, range: 152, cooldown: 0.72, splashRadius: 0 },
+        mineralCost: 120, gasCost: 0, buildTime: 10,
+        hp: 460, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 9, bonusVsArmored: 0, range: 138, cooldown: 0.39, firstAttackDelay: 0, splashRadius: 0 },
       },
     },
     units: {
@@ -210,28 +229,28 @@ export const BALANCE = {
         spawnCount: 2,
         mineralCost: 50, gasCost: 0, supplyCost: 1, buildTime: 5,
         hp: 46, armor: 0, moveSpeed: 104, sightRange: 135,
-        attack: { damage: 7, bonusVsArmored: 0, range: 22, cooldown: 0.52, splashRadius: 0 },
+        attack: { damage: 7, bonusVsArmored: 0, range: 22, cooldown: 0.52, firstAttackDelay: 0.15, splashRadius: 0 },
       },
       roach: {
         mineralCost: 85, gasCost: 30, supplyCost: 2, buildTime: 7,
         hp: 165, armor: 2, moveSpeed: 72, sightRange: 140,
-        attack: { damage: 16, bonusVsArmored: 4, range: 95, cooldown: 1.05, splashRadius: 0 },
+        attack: { damage: 16, bonusVsArmored: 4, range: 95, cooldown: 1.05, firstAttackDelay: 0.18, splashRadius: 0 },
         ability: { cooldown: 14, duration: 3, healAmount: 85 },
       },
       hydralisk: {
         mineralCost: 90, gasCost: 45, supplyCost: 2, buildTime: 7.2,
         hp: 110, armor: 0, moveSpeed: 78, sightRange: 155,
-        attack: { damage: 14, bonusVsArmored: 4, range: 132, cooldown: 0.68, splashRadius: 0 },
+        attack: { damage: 14, bonusVsArmored: 4, range: 132, cooldown: 0.68, firstAttackDelay: 0.16, splashRadius: 0 },
       },
       mutalisk: {
         mineralCost: 115, gasCost: 75, supplyCost: 2, buildTime: 9.5,
         hp: 145, armor: 0, moveSpeed: 112, sightRange: 165,
-        attack: { damage: 14, bonusVsArmored: 0, range: 115, cooldown: 0.92, splashRadius: 0, bounceCount: 2 },
+        attack: { damage: 14, bonusVsArmored: 0, range: 115, cooldown: 0.92, firstAttackDelay: 0.16, splashRadius: 0, bounceCount: 2 },
       },
       ultralisk: {
         mineralCost: 230, gasCost: 150, supplyCost: 5, buildTime: 14.5,
         hp: 500, armor: 4, moveSpeed: 78, sightRange: 165,
-        attack: { damage: 38, bonusVsArmored: 12, range: 30, cooldown: 0.95, splashRadius: 40 },
+        attack: { damage: 38, bonusVsArmored: 12, range: 30, cooldown: 0.95, firstAttackDelay: 0.35, splashRadius: 40 },
         ability: { cooldown: 14, duration: 6 },
       },
     },
@@ -286,9 +305,9 @@ export const BALANCE = {
         hp: 580, shield: 420, armor: 1, sightRange: 150, supplyProvided: 0,
       },
       obelisk: {
-        mineralCost: 100, gasCost: 0, buildTime: 8,
-        hp: 320, shield: 220, armor: 2, sightRange: 170, supplyProvided: 0,
-        attack: { damage: 19, bonusVsArmored: 6, range: 155, cooldown: 0.78, splashRadius: 0 },
+        mineralCost: 120, gasCost: 0, buildTime: 10,
+        hp: 270, shield: 190, armor: 2, sightRange: 170, supplyProvided: 0,
+        attack: { damage: 11, bonusVsArmored: 0, range: 140, cooldown: 0.46, firstAttackDelay: 0, splashRadius: 0 },
       },
     },
     units: {
@@ -299,28 +318,28 @@ export const BALANCE = {
       acolyte: {
         mineralCost: 75, gasCost: 0, supplyCost: 2, buildTime: 6.8,
         hp: 85, shield: 65, armor: 1, moveSpeed: 83, sightRange: 145,
-        attack: { damage: 16, bonusVsArmored: 0, range: 24, cooldown: 0.70, splashRadius: 0 },
+        attack: { damage: 16, bonusVsArmored: 0, range: 24, cooldown: 0.70, firstAttackDelay: 0.28, splashRadius: 0 },
         ability: { range: 110, cooldown: 14 },
       },
       channeler: {
         mineralCost: 85, gasCost: 35, supplyCost: 2, buildTime: 7.5,
         hp: 70, shield: 60, armor: 0, moveSpeed: 78, sightRange: 150,
-        attack: { damage: 15, bonusVsArmored: 8, range: 130, cooldown: 0.82, splashRadius: 0 },
+        attack: { damage: 15, bonusVsArmored: 8, range: 130, cooldown: 0.82, firstAttackDelay: 0.20, splashRadius: 0 },
       },
       sage: {
         mineralCost: 135, gasCost: 80, supplyCost: 3, buildTime: 9.5,
         hp: 95, shield: 75, armor: 1, moveSpeed: 72, sightRange: 155,
-        attack: { damage: 22, bonusVsArmored: 0, range: 135, cooldown: 1.25, splashRadius: 36 },
+        attack: { damage: 22, bonusVsArmored: 0, range: 135, cooldown: 1.25, firstAttackDelay: 0.38, splashRadius: 36 },
       },
       skymonk: {
         mineralCost: 130, gasCost: 70, supplyCost: 2, buildTime: 9,
         hp: 80, shield: 70, armor: 0, moveSpeed: 114, sightRange: 165,
-        attack: { damage: 16, bonusVsArmored: 4, range: 125, cooldown: 0.85, splashRadius: 0 },
+        attack: { damage: 16, bonusVsArmored: 4, range: 125, cooldown: 0.85, firstAttackDelay: 0.24, splashRadius: 0 },
       },
       avatar: {
         mineralCost: 250, gasCost: 170, supplyCost: 5, buildTime: 15,
         hp: 220, shield: 215, armor: 2, moveSpeed: 62, sightRange: 180,
-        attack: { damage: 26, bonusVsArmored: 8, range: 140, cooldown: 0.95, splashRadius: 26 },
+        attack: { damage: 26, bonusVsArmored: 8, range: 140, cooldown: 0.95, firstAttackDelay: 0.22, splashRadius: 26 },
         ability: { range: 195, cooldown: 16, damage: 125, duration: 3.5, radius: 48 },
       },
     },
@@ -339,6 +358,44 @@ export const BALANCE = {
   // 7. AI COMMANDER TUNING
   // --------------------------------------------------------------------------
   ai: {
+    // Dedicated ultra-easy bot for the unassisted final Tutorial chapter (excluded from Random vs-Bot pool)
+    tutorialEasy: {
+      label: 'Academy Easy',
+      decisionInterval: 6.5,
+      microInterval: 4.0,
+      openingDelay: 30,
+      maxMacroActionsPerTick: 1,
+      maxProductionQueue: 1,
+      maxProd1: 1,
+      workerCap: 4,
+      expandedWorkerBonus: 0,
+      maxSupplyCap: 22,
+      maxArmySupply: 4,
+      allowExpansion: false,
+      maxExpansions: 0,
+      allowTier2: false,
+      allowTier3: false,
+      allowUpgrades: false,
+      maxUpgrades: 0,
+      expansionTime: 999,
+      waveSize: 4,
+      waveSupplyScale: 0.35,
+      attackCooldown: 60,
+      maxDefenseStructures: 0,
+      scoutTime: 95,
+      rescoutInterval: 999,
+      useAbilities: false,
+      useCommandAbilities: false,
+      commandAbilityCooldownMult: 3.0,
+      reactivity: 0,
+      contestWatchtower: false,
+      allowFlankHarass: false,
+      allowRetreat: false,
+      allowCounterAttack: false,
+      allowForwardWarp: false,
+      allowKiteInjured: false,
+      allowFocusFire: false,
+    },
     difficulties: {
       recruit: {
         label: 'Recruit',
@@ -595,6 +652,103 @@ export const BALANCE = {
         preferTier: 'siege_heavy',
         airHarassBias: 0.15,
         upgradePriority: 1.0,
+      },
+      faction: {
+        label: 'By Race',
+        isFactionBased: true,
+        workerDelta: 0,
+        waveDelta: 0,
+        defenseDelta: 0,
+        expansionOffset: 0,
+        gasDelaySec: 8,
+        targetProd1: 2,
+        targetProd2: 2,
+        rushProd1First: false,
+        earlyPushTime: 65,
+        earlyPushSupply: 13,
+        midPushSupply: 19,
+        latePushSupply: 26,
+        attackCooldownMult: 1.0,
+        homeGarrisonRatio: 0.1,
+        watchtowerPriority: 0.85,
+        retreatLossRatio: 0.42,
+        preferTier: 'mixed',
+        airHarassBias: 0.6,
+        upgradePriority: 0.85,
+      },
+    },
+    factionProfiles: {
+      // Terran Vanguard: Bio-Mech Siege + Watchtower M.U.L.E. tempo + Battlecruiser finisher
+      vanguard: {
+        label: 'Vanguard Siege',
+        signature: 'vanguard_siege',
+        workerDelta: 0,
+        waveDelta: 1,
+        defenseDelta: 1,
+        expansionOffset: -12,
+        gasDelaySec: 8,
+        targetProd1: 2,
+        targetProd2: 2,
+        rushProd1First: false,
+        earlyPushTime: 76,
+        earlyPushSupply: 15,
+        midPushSupply: 21,
+        latePushSupply: 28,
+        attackCooldownMult: 1.05,
+        homeGarrisonRatio: 0.14,
+        watchtowerPriority: 0.95,
+        retreatLossRatio: 0.4,
+        preferTier: 'siege_heavy',
+        airHarassBias: 0.25,
+        upgradePriority: 0.95,
+      },
+      // Kryll Swarm: Early Bugling pressure -> Fast Gold Expand + Creep flood + Mutalisk raids & Frenzy
+      swarm: {
+        label: 'Swarm Overrun',
+        signature: 'swarm_overrun',
+        workerDelta: 2,
+        waveDelta: -1,
+        defenseDelta: -1,
+        expansionOffset: -36,
+        gasDelaySec: 12,
+        targetProd1: 2,
+        targetProd2: 2,
+        rushProd1First: false,
+        earlyPushTime: 40,
+        earlyPushSupply: 9,
+        midPushSupply: 17,
+        latePushSupply: 26,
+        attackCooldownMult: 0.86,
+        homeGarrisonRatio: 0.05,
+        watchtowerPriority: 0.85,
+        retreatLossRatio: 0.48,
+        preferTier: 'mixed',
+        airHarassBias: 1.0,
+        upgradePriority: 0.75,
+      },
+      // Lotus Covenant: Chrono tech + Forward Spirit Warp-In + Shield-Blink hit-and-run + AoE Sages & Avatars
+      lotus: {
+        label: 'Lotus Ascendant',
+        signature: 'lotus_warp',
+        workerDelta: 0,
+        waveDelta: 0,
+        defenseDelta: 0,
+        expansionOffset: 6,
+        gasDelaySec: 4,
+        targetProd1: 2,
+        targetProd2: 2,
+        rushProd1First: false,
+        earlyPushTime: 72,
+        earlyPushSupply: 13,
+        midPushSupply: 19,
+        latePushSupply: 26,
+        attackCooldownMult: 0.9,
+        homeGarrisonRatio: 0.12,
+        watchtowerPriority: 0.8,
+        retreatLossRatio: 0.36,
+        preferTier: 't3_air',
+        airHarassBias: 0.85,
+        upgradePriority: 0.95,
       },
     },
   },

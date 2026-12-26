@@ -1,10 +1,11 @@
 import http from 'node:http';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
+import { formatPatternsLiteral, sanitizeMusicPatterns } from './src/audio/MusicPatterns.js';
 import { upgradeWebSocket } from './src/net/WsProtocol.js';
 import { MultiplayerRooms } from './src/net/MultiplayerRooms.js';
 
@@ -33,7 +34,15 @@ const MIME_TYPES = Object.freeze({
   '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.webm': 'audio/webm',
 });
+
+const AUDIO_EXT_PRIORITY = Object.freeze(['.ogg', '.mp3', '.m4a', '.wav', '.webm']);
+const AUDIO_EXT_SET = new Set(AUDIO_EXT_PRIORITY);
 
 const ALLOWED_EXACT_PATHS = new Set([
   '/',
@@ -44,14 +53,16 @@ const ALLOWED_EXACT_PATHS = new Set([
   '/sw.js',
   '/balance.js',
 ]);
+const DEV_TOOL_EXACT_PATHS = new Set(['/tools/soundboard.html', '/tools/soundboard.js']);
 const ALLOWED_PREFIXES = ['/styles/', '/src/', '/assets/', '/old-resources/'];
 
-function isAllowedStaticPath(pathname) {
+function isAllowedStaticPath(pathname, enableDevTools = false) {
   if (ALLOWED_EXACT_PATHS.has(pathname)) return true;
+  if (enableDevTools && DEV_TOOL_EXACT_PATHS.has(pathname)) return true;
   return ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-function resolveSafePath(rootDir, pathname) {
+function resolveSafePath(rootDir, pathname, enableDevTools = false) {
   if (!pathname || pathname.includes('\0') || pathname.includes('\\')) {
     return null;
   }
@@ -72,7 +83,7 @@ function resolveSafePath(rootDir, pathname) {
     return null;
   }
 
-  if (!isAllowedStaticPath(decoded)) {
+  if (!isAllowedStaticPath(decoded, enableDevTools)) {
     return null;
   }
 
@@ -93,7 +104,34 @@ function resolveSafePath(rootDir, pathname) {
   return resolvedFile;
 }
 
-export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
+async function scanAudioDir(rootDir, subDir) {
+  const dirPath = path.resolve(rootDir, 'assets', 'audio', subDir);
+  const map = {};
+  try {
+    const entries = await readdir(dirPath, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const ext = path.extname(entry.name).toLowerCase();
+      if (!AUDIO_EXT_SET.has(ext)) continue;
+      const stem = path.basename(entry.name, path.extname(entry.name)).toLowerCase();
+      if (!/^[a-z0-9_-]{1,48}$/.test(stem)) continue;
+      if (!map[stem]) map[stem] = [];
+      map[stem].push(`/assets/audio/${subDir}/${entry.name}`);
+    }
+    for (const stem of Object.keys(map)) {
+      map[stem].sort((a, b) => {
+        const ea = AUDIO_EXT_PRIORITY.indexOf(path.extname(a).toLowerCase());
+        const eb = AUDIO_EXT_PRIORITY.indexOf(path.extname(b).toLowerCase());
+        return ea - eb;
+      });
+    }
+  } catch {
+    // Optional folder doesn't exist yet
+  }
+  return map;
+}
+
+export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDevTools = false } = {}) {
   const baseDir = rootDir
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
@@ -113,12 +151,6 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
 
   const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
-    if (method !== 'GET' && method !== 'HEAD') {
-      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
-      res.end('Method Not Allowed');
-      return;
-    }
-
     const rawUrl = req.url || '/';
     if (rawUrl.length > 2048) {
       res.writeHead(414, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
@@ -127,6 +159,59 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
     }
     const qIdx = rawUrl.indexOf('?');
     const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+
+    if (enableDevTools && method === 'POST' && rawPathname === '/api/dev/music-patterns') {
+      try {
+        const chunks = [];
+        let total = 0;
+        for await (const chunk of req) {
+          total += chunk.length;
+          if (total > 65536) {
+            res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS });
+            res.end(JSON.stringify({ ok: false, error: 'Payload too large' }));
+            return;
+          }
+          chunks.push(chunk);
+        }
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const sanitized = sanitizeMusicPatterns(parsed?.patterns ?? parsed);
+        const targetFile = path.resolve(baseDir, 'src', 'audio', 'MusicPatterns.js');
+        const currentSrc = await readFile(targetFile, 'utf8');
+        const patternBlockRe = /export const DEFAULT_MUSIC_PATTERNS = Object\.freeze\(\{[\s\S]*?\r?\n\}\);/;
+        if (!patternBlockRe.test(currentSrc)) {
+          throw new Error('Could not locate DEFAULT_MUSIC_PATTERNS block');
+        }
+        const replacement = formatPatternsLiteral(sanitized);
+        const nextSrc = currentSrc.replace(patternBlockRe, replacement);
+        await writeFile(targetFile, nextSrc, 'utf8');
+        const payload = Buffer.from(JSON.stringify({ ok: true, patterns: sanitized }), 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+      } catch (err) {
+        const payload = Buffer.from(
+          JSON.stringify({ ok: false, error: err?.message || 'Failed to save patterns' }),
+          'utf8'
+        );
+        res.writeHead(400, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+      }
+      return;
+    }
+
+    if (method !== 'GET' && method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+      res.end('Method Not Allowed');
+      return;
+    }
 
     if (rawPathname === '/api/presence') {
       const now = Date.now();
@@ -160,6 +245,22 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
       return;
     }
 
+    if (rawPathname === '/api/audio-manifest') {
+      const [music, stingers] = await Promise.all([
+        scanAudioDir(baseDir, 'music'),
+        scanAudioDir(baseDir, 'stingers'),
+      ]);
+      const payload = Buffer.from(JSON.stringify({ ok: true, music, stingers }), 'utf8');
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': payload.length,
+        'Cache-Control': 'no-store',
+        ...SECURITY_HEADERS,
+      });
+      res.end(method === 'HEAD' ? undefined : payload);
+      return;
+    }
+
     if (rawPathname === '/health') {
       const payload = Buffer.from(
         JSON.stringify({
@@ -180,7 +281,7 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits } = {}) {
       return;
     }
 
-    const filePath = resolveSafePath(baseDir, rawPathname);
+    const filePath = resolveSafePath(baseDir, rawPathname, enableDevTools);
     if (!filePath) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
       res.end('Not Found');

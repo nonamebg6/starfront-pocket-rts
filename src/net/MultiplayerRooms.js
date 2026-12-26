@@ -559,11 +559,11 @@ export class MultiplayerRooms {
 
     if (room.rematchVotes.has(0) && room.rematchVotes.has(1)) {
       if (room.isQuickMatch || room.randomMap) {
-        room.mapId = getRandomMapId();
+        room.mapId = getRandomMapId(Math.random, room.mapId);
       }
       for (const c of room.clients) {
         if (c?.randomFaction) {
-          c.faction = getRandomFactionId();
+          c.faction = getRandomFactionId(Math.random, c.faction);
         }
       }
       this._startMatch(room);

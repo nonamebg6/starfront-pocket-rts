@@ -12,11 +12,14 @@ import {
   MATCH_STATUS,
   ORDER_TYPES,
 } from '../src/data/constants.js';
-import { getFaction } from '../src/data/factions.js';
+import { FACTION_LIST, getFaction, resolveFactionId } from '../src/data/factions.js';
+import { MAP_LIST, resolveMapId } from '../src/data/maps.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
 import {
   AICommander,
+  AI_DIFFICULTY_IDS,
   AI_PERSONALITY_IDS,
+  resolveDifficulty,
   resolvePersonality,
 } from '../src/ai/AICommander.js';
 
@@ -248,9 +251,10 @@ for (const [mapId, f0, f1] of MATCHUPS) {
 test('AICommander resolvePersonality handles random, explicit styles, and unsafe keys', () => {
   assert.deepEqual(
     [...AI_PERSONALITY_IDS].sort(),
-    ['aggressive', 'balanced', 'macro', 'tech', 'turtle']
+    ['aggressive', 'balanced', 'faction', 'macro', 'tech', 'turtle']
   );
   assert.equal(resolvePersonality('aggressive'), 'aggressive');
+  assert.equal(resolvePersonality('faction'), 'faction');
   assert.equal(resolvePersonality('macro'), 'macro');
   assert.equal(resolvePersonality('tech'), 'tech');
   assert.equal(resolvePersonality('turtle'), 'turtle');
@@ -268,6 +272,62 @@ test('AICommander resolvePersonality handles random, explicit styles, and unsafe
   assert.ok(AI_PERSONALITY_IDS.includes(randomAi.personality));
   assert.ok(randomAi.getPersonalityLabel().length > 0);
   assert.equal(randomAi.getDifficultyLabel(), 'Veteran');
+});
+
+test('Rematch random resolution keeps random requests and excludes previous picks', () => {
+  const samples = [0, 0.01, 0.25, 0.5, 0.75, 0.999];
+
+  for (const prev of FACTION_LIST.map((f) => f.id)) {
+    for (const r of samples) {
+      const next = resolveFactionId('random', () => r, prev);
+      assert.notEqual(next, prev, `Random faction rematch must differ from ${prev}`);
+    }
+  }
+
+  for (const prev of MAP_LIST.map((m) => m.id)) {
+    for (const r of samples) {
+      const next = resolveMapId('random', () => r, prev);
+      assert.notEqual(next, prev, `Random map rematch must differ from ${prev}`);
+    }
+  }
+
+  for (const prev of AI_PERSONALITY_IDS) {
+    for (const r of samples) {
+      const next = resolvePersonality('random', () => r, prev);
+      assert.notEqual(next, prev, `Random personality rematch must differ from ${prev}`);
+    }
+  }
+
+  for (const prev of AI_DIFFICULTY_IDS) {
+    for (const r of samples) {
+      const next = resolveDifficulty('random', () => r, prev);
+      assert.notEqual(next, prev, `Random difficulty rematch must differ from ${prev}`);
+    }
+  }
+
+  // AICommander retains requested random settings while rolling distinct rematch picks
+  const world = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const firstAi = new AICommander(world, {
+    team: 1,
+    difficulty: 'random',
+    personality: 'random',
+    rng: () => 0.0,
+  });
+  assert.equal(firstAi.requestedDifficulty, 'random');
+  assert.equal(firstAi.requestedPersonality, 'random');
+
+  const rematchAi = new AICommander(world, {
+    team: 1,
+    difficulty: firstAi.requestedDifficulty,
+    personality: firstAi.requestedPersonality,
+    rng: () => 0.0,
+    excludeDifficulty: firstAi.difficulty,
+    excludePersonality: firstAi.personality,
+  });
+  assert.equal(rematchAi.requestedDifficulty, 'random');
+  assert.equal(rematchAi.requestedPersonality, 'random');
+  assert.notEqual(rematchAi.difficulty, firstAi.difficulty);
+  assert.notEqual(rematchAi.personality, firstAi.personality);
 });
 
 test('AICommander 5 personalities exhibit genuinely distinct openings and playstyles', () => {
@@ -386,6 +446,46 @@ test('AICommander skill ladder: Recruit is beginner-friendly and higher tiers de
   assert.equal(duel('recruit', 'veteran', 'vanguard'), 1, 'Veteran must beat Recruit');
   assert.equal(duel('veteran', 'commander', 'vanguard'), 1, 'Commander must beat Veteran');
   assert.equal(duel('commander', 'grandmaster', 'lotus'), 1, 'Grandmaster must beat Commander');
+
+  // 3. tutorial_easy is excluded from normal random difficulty pool, stays ultra-easy, and loses to Recruit
+  assert.equal(AI_DIFFICULTY_IDS.includes('tutorial_easy'), false, 'tutorial_easy must not pollute normal Random difficulty pool');
+  assert.equal(resolveDifficulty('tutorial_easy'), 'tutorial_easy');
+
+  const tutWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const tutAi = new AICommander(tutWorld, { team: 1, difficulty: 'tutorial_easy', personality: 'balanced' });
+  assert.equal(tutAi.getDifficultyLabel(), 'Academy Easy');
+  let maxPools = 0;
+  let builtTier2OrDef = false;
+  let trainedCombat = false;
+  for (let s = 0; s < 1400; s++) {
+    if (tutWorld.status === MATCH_STATUS.ENDED) break;
+    tutAi.update(0.1);
+    tutWorld.update(0.1);
+    const own = tutWorld.entities.filter((e) => !e.isDead && e.hp > 0 && e.team === 1);
+    const blds = own.filter((e) => e.kind === ENTITY_KINDS.BUILDING);
+    const combat = own.filter((e) => e.kind === ENTITY_KINDS.UNIT && !e.isWorker);
+    maxPools = Math.max(maxPools, blds.filter((b) => b.typeId === 'pool').length);
+    if (combat.length > 0) trainedCombat = true;
+    if (blds.some((b) => b.typeId === 'warren' || b.typeId === 'spire' || b.isStaticDefense)) {
+      builtTier2OrDef = true;
+    }
+  }
+  assert.equal(trainedCombat, true, 'tutorial_easy must still build a pool and train units');
+  assert.equal(maxPools, 1, 'tutorial_easy must build at most 1 Spawning Pool');
+  assert.equal(builtTier2OrDef, false, 'tutorial_easy must never build Tier-2, Tier-3, or static defenses');
+  assert.equal(tutWorld.teams[1].upgrades.length, 0, 'tutorial_easy must never research upgrades');
+
+  // Even a Recruit bot beats tutorial_easy cleanly in Vanguard vs Swarm
+  const easyDuelWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const recruitPlayer = new AICommander(easyDuelWorld, { team: 0, difficulty: 'recruit', personality: 'balanced' });
+  const easyBotEnemy = new AICommander(easyDuelWorld, { team: 1, difficulty: 'tutorial_easy', personality: 'balanced' });
+  for (let s = 0; s < 3850; s++) {
+    if (easyDuelWorld.status === MATCH_STATUS.ENDED) break;
+    recruitPlayer.update(0.1);
+    easyBotEnemy.update(0.1);
+    easyDuelWorld.update(0.1);
+  }
+  assert.equal(easyDuelWorld.winnerTeam, 0, 'Recruit-level Vanguard must defeat tutorial_easy Swarm');
 });
 
 test('AICommander reactivity is strictly Fog-of-War fair and responds to air threats, losing fights, and repelled attacks', () => {
@@ -450,6 +550,67 @@ test('AICommander reactivity is strictly Fog-of-War fair and responds to air thr
   world3.fog.update(world3);
   ai3._runTacticalAndMicro();
   assert.equal(ai3.posture, 'COUNTER_ATTACK', 'AI must launch a counter-attack after repelling a real assault');
+});
+
+test('AICommander By Race (faction) style adapts strategy to each race signature strengths', () => {
+  function runRace(factionId, maxSec = 165) {
+    const world = new GameWorld({
+      team0Faction: 'vanguard',
+      team1Faction: factionId,
+      mapId: 'twin_bridges',
+    });
+    const ai = new AICommander(world, { team: 1, difficulty: 'commander', personality: 'faction' });
+    let firstPushTime = null;
+    const peakUnits = {};
+
+    for (let s = 0; s < maxSec * 10; s++) {
+      if (world.status === MATCH_STATUS.ENDED) break;
+      ai.update(0.1);
+      world.update(0.1);
+
+      const units = world.entities.filter(
+        (e) => !e.isDead && e.hp > 0 && e.team === 1 && e.kind === ENTITY_KINDS.UNIT && !e.isWorker
+      );
+      for (const u of units) {
+        const cnt = units.filter((x) => x.typeId === u.typeId).length;
+        peakUnits[u.typeId] = Math.max(peakUnits[u.typeId] || 0, cnt);
+      }
+      if (firstPushTime === null && (ai.posture === 'PUSH' || ai.posture === 'COUNTER_ATTACK')) {
+        firstPushTime = world.time;
+      }
+    }
+
+    return {
+      label: ai.getPersonalityLabel(),
+      signature: ai.factionSignature,
+      firstPushTime,
+      peakUnits,
+      upgrades: [...world.teams[1].upgrades],
+    };
+  }
+
+  const van = runRace('vanguard');
+  const swm = runRace('swarm');
+  const lot = runRace('lotus');
+
+  assert.equal(van.label, 'Vanguard Siege');
+  assert.equal(van.signature, 'vanguard_siege');
+  assert.equal(swm.label, 'Swarm Overrun');
+  assert.equal(swm.signature, 'swarm_overrun');
+  assert.equal(lot.label, 'Lotus Ascendant');
+  assert.equal(lot.signature, 'lotus_warp');
+
+  // Swarm Overrun applies earliest pressure with Buglings
+  assert.ok(swm.firstPushTime !== null && swm.firstPushTime < van.firstPushTime, 'Swarm Overrun pushes earlier than Vanguard Siege');
+  assert.ok((swm.peakUnits.bugling || 0) >= 6, 'Swarm Overrun opens with Bugling flood');
+
+  // Vanguard Siege fields Bio-Mech (Marines + Medics + Siege Tanks)
+  assert.ok((van.peakUnits.marine || 0) >= 6 && (van.peakUnits.medic || 0) >= 2, 'Vanguard Siege builds Marine+Medic core');
+  assert.ok((van.peakUnits.tank || 0) >= 1, 'Vanguard Siege fields Siege Tanks');
+
+  // Lotus Ascendant fields AoE Lotus Sages and prioritizes Chi Shield upgrades
+  assert.ok((lot.peakUnits.sage || 0) >= 1, 'Lotus Ascendant fields Lotus Sages');
+  assert.ok(lot.upgrades.includes('harmonic_barrier'), 'Lotus Ascendant prioritizes Harmonic Barrier shields');
 });
 
 test('Static ES-module import audit across every file in src/', async () => {

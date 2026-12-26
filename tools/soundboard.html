@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Starfront Audio Soundboard &amp; Music Editor (Local Dev)</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --panel: #101a2f;
+      --panel-2: #172440;
+      --border: #263a62;
+      --text: #e6eefc;
+      --muted: #8ea4cc;
+      --vanguard: #38bdf8;
+      --swarm: #a855f7;
+      --lotus: #f5b971;
+      --accent: #22d3ee;
+      --ok: #34d399;
+      --warn: #facc15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #102042 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 18px;
+      line-height: 1.4;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; display: grid; gap: 16px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; letter-spacing: 0.03em; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: 0.85rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .status-pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .status-pill.is-live { color: var(--ok); border-color: rgba(52, 211, 153, 0.45); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slider-row { display: grid; gap: 4px; margin-bottom: 10px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 0.85rem; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.06s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    button:hover { border-color: var(--accent); background: #1c2d4f; }
+    button:active { transform: scale(0.97); }
+    button.active { background: rgba(34, 211, 238, 0.18); border-color: var(--accent); color: #fff; }
+    button.btn-warn { border-color: rgba(250, 204, 21, 0.5); color: var(--warn); }
+    button.btn-save { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.6); color: var(--ok); }
+    button.btn-save:hover { background: rgba(52, 211, 153, 0.28); }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .manifest-list { display: grid; gap: 6px; font-size: 0.8rem; margin-top: 10px; }
+    .manifest-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(7, 13, 26, 0.55);
+      border: 1px solid rgba(38, 58, 98, 0.65);
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .badge-proc { background: rgba(142, 164, 204, 0.16); color: var(--muted); }
+    .badge-file { background: rgba(52, 211, 153, 0.18); color: var(--ok); }
+    .badge-dirty { background: rgba(250, 204, 21, 0.18); color: var(--warn); }
+    .sfx-group { margin-bottom: 16px; }
+    .sfx-group-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin: 0 0 8px;
+      color: var(--muted);
+    }
+    .sfx-group-title.vanguard { color: var(--vanguard); }
+    .sfx-group-title.swarm { color: var(--swarm); }
+    .sfx-group-title.lotus { color: var(--lotus); }
+    .sfx-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+    }
+    .sfx-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 2px;
+      padding: 9px 11px;
+    }
+    .sfx-btn small { font-size: 0.72rem; font-weight: 400; color: var(--muted); }
+    .stress-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+    /* --- Live Music Pattern Editor --- */
+    .ed-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .ed-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .bpm-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+    }
+    .bpm-box input {
+      width: 58px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .seq-scroll { overflow-x: auto; padding-bottom: 4px; }
+    .seq-table {
+      display: grid;
+      gap: 8px;
+      min-width: 960px;
+    }
+    .seq-row {
+      display: grid;
+      grid-template-columns: 78px repeat(16, minmax(52px, 1fr));
+      gap: 4px;
+      align-items: stretch;
+    }
+    .seq-label {
+      display: flex;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding-right: 4px;
+    }
+    .step-num {
+      text-align: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 0;
+      border-radius: 6px;
+      background: rgba(23, 36, 64, 0.55);
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+    .step-num.beat-start { border-left: 2px solid rgba(56, 189, 248, 0.55); color: var(--text); }
+    .step-num.is-playing {
+      background: rgba(34, 211, 238, 0.28);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .note-cell {
+      display: grid;
+      gap: 3px;
+      padding: 4px;
+      border-radius: 8px;
+      background: rgba(7, 13, 26, 0.65);
+      border: 1px solid rgba(38, 58, 98, 0.7);
+    }
+    .note-cell.beat-start { border-left: 2px solid rgba(56, 189, 248, 0.45); }
+    .note-cell.has-note {
+      background: rgba(34, 211, 238, 0.14);
+      border-color: rgba(34, 211, 238, 0.55);
+    }
+    .note-cell.is-playing {
+      outline: 2px solid var(--warn);
+      outline-offset: -1px;
+    }
+    .note-select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 2px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .note-cell.has-note .note-select { color: #fff; border-color: rgba(34, 211, 238, 0.5); }
+    .nudge-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+    .nudge-btn {
+      padding: 2px 0;
+      font-size: 0.68rem;
+      line-height: 1.1;
+      border-radius: 4px;
+      background: rgba(16, 26, 47, 0.9);
+    }
+    .pad-btn {
+      padding: 10px 0;
+      font-size: 0.72rem;
+      border-radius: 7px;
+      background: rgba(7, 13, 26, 0.65);
+      color: var(--muted);
+    }
+    .pad-btn.beat-start { border-left: 2px solid rgba(56, 189, 248, 0.45); }
+    .pad-btn.is-on {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: var(--vanguard);
+      color: #fff;
+    }
+    .pad-btn.is-on.snare-pad {
+      background: rgba(245, 185, 113, 0.25);
+      border-color: var(--lotus);
+    }
+    .pad-btn.is-on.hat-pad {
+      background: rgba(168, 85, 247, 0.25);
+      border-color: var(--swarm);
+    }
+    .pad-btn.is-playing {
+      outline: 2px solid var(--warn);
+      outline-offset: -1px;
+    }
+    .arrangement-bar {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(7, 13, 26, 0.5);
+      border: 1px solid rgba(38, 58, 98, 0.7);
+    }
+    .arrangement-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .timeline-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+      gap: 4px;
+    }
+    .bar-pill {
+      padding: 5px 2px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-align: center;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .bar-pill.sec-A { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .bar-pill.sec-B { border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
+    .bar-pill.sec-C { border-color: rgba(168, 85, 247, 0.5); color: #e9d5ff; }
+    .bar-pill.sec-D, .bar-pill.sec-T { border-color: rgba(245, 185, 113, 0.55); color: #fde68a; }
+    .bar-pill.is-selected { background: rgba(34, 211, 238, 0.2); border-color: var(--accent); color: #fff; }
+    .bar-pill.is-now { outline: 2px solid var(--warn); outline-offset: -1px; color: #fff; }
+    .section-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .section-tabs button { padding: 5px 9px; font-size: 0.76rem; }
+    .loop-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Starfront Audio Soundboard &amp; Music Editor</h1>
+        <p>Local dev studio — live note editing for procedural music + auditioning for all faction SFX &amp; drop-in files</p>
+      </div>
+      <div class="pill-row">
+        <span id="ctx-status" class="status-pill">Audio: Locked (tap any button)</span>
+        <button id="btn-mute" type="button">Mute: OFF</button>
+        <button id="btn-reload" type="button">Reload Drop-In Files</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>
+        <span>Live Music Pattern Editor</span>
+        <span id="ed-save-status" class="badge badge-proc">Saved in src/audio/MusicPatterns.js</span>
+      </h2>
+      <div class="ed-toolbar">
+        <div id="ed-track-tabs" class="ed-controls">
+          <button type="button" data-ed-track="overtime" class="active">2X Overtime</button>
+          <button type="button" data-ed-track="battle">Battle</button>
+          <button type="button" data-ed-track="tiebreaker">Tiebreaker</button>
+          <button id="ed-play-toggle" type="button" class="btn-warn">Play Track</button>
+        </div>
+        <div class="ed-controls">
+          <label class="bpm-box">
+            <span>BPM</span>
+            <input id="ed-bpm" type="number" min="60" max="220" step="1" value="138">
+          </label>
+          <label class="loop-toggle">
+            <input id="ed-loop-sec" type="checkbox">
+            <span>Loop Section</span>
+          </label>
+          <button id="ed-reset" type="button">Reset Track</button>
+          <button id="ed-copy" type="button">Copy Pattern Code</button>
+          <button id="ed-save" type="button" class="btn-save">Save to Project</button>
+        </div>
+      </div>
+      <div id="ed-arrangement-box"></div>
+      <div class="seq-scroll">
+        <div id="ed-grid" class="seq-table"></div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>5-Bus Mixer &amp; Context</h2>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-master">Master Volume</label><span id="val-master">80%</span></div>
+          <input id="sl-master" type="range" min="0" max="100" step="5" value="80">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-music">Music</label><span id="val-music">60%</span></div>
+          <input id="sl-music" type="range" min="0" max="100" step="5" value="60">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-sfx">Battle SFX</label><span id="val-sfx">100%</span></div>
+          <input id="sl-sfx" type="range" min="0" max="100" step="5" value="100">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-alerts">Alerts &amp; Stingers</label><span id="val-alerts">100%</span></div>
+          <input id="sl-alerts" type="range" min="0" max="100" step="5" value="100">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><label for="sl-ui">UI Sounds</label><span id="val-ui">100%</span></div>
+          <input id="sl-ui" type="range" min="0" max="100" step="5" value="100">
+        </div>
+
+        <div style="margin-top:12px;">
+          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:5px;">Active Faction (for UI &amp; Build Cues)</div>
+          <div id="faction-group" class="seg-group">
+            <button type="button" data-faction="vanguard" class="active">Vanguard Mechs</button>
+            <button type="button" data-faction="swarm">Verdant Mutants</button>
+            <button type="button" data-faction="lotus">Lotus Monks</button>
+          </div>
+
+          <div style="font-size:0.78rem; color:var(--muted); margin-bottom:5px;">Stereo Pan Test</div>
+          <div id="pan-group" class="seg-group">
+            <button type="button" data-pan="left">Left (-0.65)</button>
+            <button type="button" data-pan="center" class="active">Center (0)</button>
+            <button type="button" data-pan="right">Right (+0.65)</button>
+            <button type="button" data-pan="sweep">L → R Sweep</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Match-Phase Music &amp; Drop-In Status</h2>
+        <div id="music-group" class="seg-group">
+          <button type="button" data-music="none" class="active">None</button>
+          <button type="button" data-music="lobby">Lobby (Quiet Space)</button>
+          <button type="button" data-music="battle">Battle</button>
+          <button type="button" data-music="overtime">2X Overtime</button>
+          <button type="button" data-music="tiebreaker">Tiebreaker</button>
+        </div>
+        <div class="stress-row">
+          <button id="btn-pause" type="button">Pause Low-Pass: OFF</button>
+          <button id="btn-queue-stress" type="button" class="btn-warn">Test Alert Queue Serialization</button>
+          <button id="btn-burst" type="button" class="btn-warn">Battle Burst Stress (x8)</button>
+        </div>
+        <div id="manifest-status" class="manifest-list"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>
+        <span>SFX, Faction Palettes &amp; Stingers Catalog</span>
+        <span id="voice-counter" style="font-size:0.76rem; color:var(--muted); font-weight:500;">Voices: 0</span>
+      </h2>
+      <div id="sfx-root"></div>
+    </section>
+  </div>
+
+  <script type="module" src="/tools/soundboard.js"></script>
+</body>
+</html>

@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { createAppServer } from '../server.mjs';
+import { BALANCE } from '../balance.js';
+import { ORDER_TYPES } from '../src/data/constants.js';
 import {
   BUILDING_BUNDLES,
   CHARACTER_BUNDLES,
@@ -617,7 +619,7 @@ test('Presence API: tracks active player count, handles leave=1, and ignores mal
   assert.equal(JSON.parse(currentLeave.body.toString('utf8')).online, 0);
 });
 
-test('HTTP static server serves all 7 active unit, building, and map JSON bundles with HTTP 200 and application/json', async (t) => {
+test('HTTP static server serves all 8 active unit, enemy recolor, building, and map JSON bundles with HTTP 200 and application/json', async (t) => {
   const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
@@ -629,6 +631,7 @@ test('HTTP static server serves all 7 active unit, building, and map JSON bundle
 
   const expectedBundleUrls = [
     '/assets/characters/lotus/monk_lotus_squad_bundle.json',
+    '/assets/characters/lotus/monk_lotus_enemy_squad_bundle.json',
     '/assets/characters/vanguard/vanguard_squad_bundle.json',
     '/assets/characters/swarm/swarm_squad_bundle.json',
     '/assets/buildings/vanguard/vanguard_buildings_bundle.json',
@@ -638,11 +641,11 @@ test('HTTP static server serves all 7 active unit, building, and map JSON bundle
   ];
 
   const registryUrls = new Set([
-    ...Object.values(CHARACTER_BUNDLES).map((b) => b.src),
+    ...Object.values(CHARACTER_BUNDLES).flatMap((b) => (b.enemySrc ? [b.src, b.enemySrc] : [b.src])),
     ...Object.values(BUILDING_BUNDLES).map((b) => b.src),
     ...Object.values(MAP_BUNDLES).map((b) => b.src),
   ]);
-  assert.equal(registryUrls.size, expectedBundleUrls.length, 'Expected exactly 7 unique bundle URLs in registries');
+  assert.equal(registryUrls.size, expectedBundleUrls.length, 'Expected exactly 8 unique bundle URLs in registries');
   for (const url of expectedBundleUrls) {
     assert.ok(registryUrls.has(url), `Registry missing bundle URL ${url}`);
     const res = await httpGet(port, url);
@@ -696,4 +699,98 @@ test('HTTP static server supports gzip compression and ETag 304 conditional cach
   });
   assert.equal(notModRes.status, 304);
   assert.equal(notModRes.buf.length, 0);
+});
+
+test('WebSocket multiplayer Fog Fairness: firing from Fog of War briefly reveals shooter in opponent snapshot and hides after expiry', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  let ws0 = null;
+  let ws1 = null;
+
+  t.after(async () => {
+    ws0?.close();
+    ws1?.close();
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  ws0 = await connectRawWsClient(port, '/ws');
+  ws1 = await connectRawWsClient(port, '/ws');
+
+  ws0.sendJson({ type: 'create_room', faction: 'vanguard', mapId: 'twin_bridges' });
+  const created = await ws0.waitForMessage((m) => m.type === 'room_created');
+
+  ws1.sendJson({ type: 'join_room', code: created.code, faction: 'vanguard' });
+  await ws1.waitForMessage((m) => m.type === 'room_joined');
+  await Promise.all([
+    ws0.waitForMessage((m) => m.type === 'match_start'),
+    ws1.waitForMessage((m) => m.type === 'match_start'),
+  ]);
+
+  const room = rooms.rooms.get(created.code);
+  assert.ok(room && room.world, 'Active multiplayer room must own a GameWorld');
+  const world = room.world;
+
+  // Place Team 0 victim, Team 1 Siege Tank in Fog of War, silent spotter, and deep-Fog unit
+  const victim = world._createUnitEntity(0, 'marine', 270, 520);
+  victim.order = ORDER_TYPES.HOLD;
+  victim.hp = 500;
+  victim.maxHp = 500;
+
+  const tank = world._createUnitEntity(1, 'tank', 270, 315);
+  tank.isSieged = true;
+  tank.attackCooldown = 0;
+
+  const spotter = world._createUnitEntity(1, 'wraith', 270, 365);
+  spotter.order = ORDER_TYPES.HOLD;
+  spotter.attackCooldown = 999;
+
+  const deepFogUnit = world._createUnitEntity(1, 'marine', 270, 210);
+  deepFogUnit.order = ORDER_TYPES.HOLD;
+
+  // 1. Wait for Team 0 snapshot to receive firingReveals + revealed Siege Tank
+  const revealedMsg = await ws0.waitForMessage(
+    (m) =>
+      m.type === 'state' &&
+      Array.isArray(m.snapshot?.firingReveals) &&
+      m.snapshot.firingReveals.some((fr) => fr.shooterId === tank.id),
+    4000
+  );
+  // Stop subsequent tank shots so the 1.5s reveal window can expire cleanly
+  tank.attackCooldown = 999;
+
+  const revealSnap = revealedMsg.snapshot;
+  assert.equal(
+    revealSnap.entities.some((e) => e.id === tank.id),
+    true,
+    'Attacked client snapshot must include shooter while firing reveal is active'
+  );
+  assert.equal(
+    revealSnap.entities.some((e) => e.id === deepFogUnit.id),
+    false,
+    'Distant enemy unit in Fog of War must remain hidden in attacked client snapshot'
+  );
+  assert.equal(
+    revealSnap.visionZones.length,
+    0,
+    'Gunfire reveal must not populate visionZones'
+  );
+
+  // Shooter team snapshot must not leak victim-side firingReveals
+  const shooterSnap = await ws1.waitForMessage((m) => m.type === 'state', 4000);
+  assert.equal(shooterSnap.snapshot.firingReveals.length, 0);
+
+  // 2. Wait past firingRevealDurationSec and confirm reveal + shooter vanish cleanly from Team 0 snapshot
+  const expiryWaitMs = Math.ceil((BALANCE.combat.firingRevealDurationSec + 2.0) * 1000);
+  const expiredMsg = await ws0.waitForMessage(
+    (m) =>
+      m.type === 'state' &&
+      (!m.snapshot?.firingReveals || m.snapshot.firingReveals.length === 0) &&
+      !m.snapshot?.entities?.some((e) => e.id === tank.id),
+    expiryWaitMs
+  );
+  assert.equal(expiredMsg.snapshot.firingReveals.length, 0);
+  assert.equal(expiredMsg.snapshot.entities.some((e) => e.id === tank.id), false);
 });

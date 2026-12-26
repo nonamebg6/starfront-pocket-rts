@@ -1,89 +1,174 @@
 /**
- * Procedural WebAudio synthesizer tuned for 2000s Saturday-morning kids TV
- * cartoon sci-fi SFX. Zero external audio assets; gracefully no-ops in
- * non-browser environments (e.g., Node.js tests).
+ * Hybrid Web Audio SoundEngine for Starfront: Pocket Cartoon RTS.
+ *
+ * 5-bus mixer architecture:
+ *   sfxGain + uiGain + alertsGain + musicGain -> DynamicsCompressor -> masterGain -> destination
+ *
+ * Features:
+ *  - Procedural Punchy Arcade Sci-Fi SFX with Vanguard / Swarm / Lotus faction palettes
+ *  - Spatial stereo panning from event world X coordinates
+ *  - Non-overlapping prioritized Alerts & Stingers queue (100% non-vocal) with music ducking
+ *  - Match-phase adaptive music (Lobby / Battle / Overtime / Tiebreaker) with drop-in
+ *    .ogg/.mp3 file support + procedural Web Audio fallback
+ *  - Clean mobile/background-tab AudioContext suspend & resume
+ *  - Gracefully no-ops in non-browser environments (Node.js tests)
  */
 
-const MAX_CONCURRENT_VOICES = 10;
-const DEFAULT_COOLDOWN_SEC = 0.055;
+import { WORLD_WIDTH } from '../data/constants.js';
+import {
+  SFX_BY_ID,
+  STINGER_MANIFEST,
+  fetchAvailableAudioManifest,
+  resolveCanonicalKind,
+} from './AudioManifest.js';
+import { MusicEngine, selectPreferredUrls } from './MusicEngine.js';
+import { createSynthResources, playSynthVoice } from './SynthVoices.js';
 
-const HIGH_PRIORITY_KINDS = new Set([
-  'victory',
-  'win',
-  'defeat',
-  'lose',
-  'overtime',
-  'sudden_death',
-  'tiebreaker',
-  'match_start',
-  'launch',
-  'yamato',
-  'scanner_sweep',
-  'watcher_spore',
-]);
+const MAX_CONCURRENT_VOICES = 16;
+const HIGH_PRIORITY_HEADROOM = 4;
+const DEFAULT_COOLDOWN_SEC = 0.055;
+const MAX_ALERT_QUEUE = 3;
+
+export function computePanFromWorldX(x, worldWidth = WORLD_WIDTH) {
+  if (x == null || x === '') return 0;
+  const nx = Number(x);
+  if (!Number.isFinite(nx) || !Number.isFinite(worldWidth) || worldWidth <= 0) {
+    return 0;
+  }
+  const normalized = (nx / worldWidth) * 2 - 1;
+  return Math.max(-0.65, Math.min(0.65, normalized * 0.65));
+}
 
 export class SoundEngine {
   constructor() {
     this._muted = false;
     this._masterVolume = 0.8;
+    this._musicVolume = 0.6;
     this._sfxVolume = 1.0;
+    this._alertsVolume = 1.0;
     this._uiVolume = 1.0;
+    this._activeFaction = 'vanguard';
+    this._paused = false;
+    this._backgroundSuspended = false;
+
     this._ctx = null;
     this._masterGain = null;
+    this._compressor = null;
+    this._sfxHighpass = null;
+    this._sfxLowpass = null;
     this._sfxGain = null;
     this._uiGain = null;
-    this._outGain = null;
-    this._noiseBuffer = null;
+    this._alertsGain = null;
+    this._musicGain = null;
+    this._synthRes = null;
+
+    this._music = new MusicEngine();
     this._voiceEndTimes = [];
     this._lastPlayedByKind = new Map();
+
+    // Non-overlapping Alerts & Stingers queue + optional drop-in file buffer cache
+    this._alertQueue = [];
+    this._alertPlayingUntil = 0;
+    this._alertTimer = null;
+    this._stingerCache = new Map(); // id -> { status: 'loading' | 'file' | 'procedural', buffer, url }
+    this._discoveredStingerFiles = null;
+    this._manifestProbeStarted = false;
   }
 
-  /**
-   * Returns true if WebAudio is supported in the current runtime.
-   */
   _hasAudioSupport() {
     if (typeof window === 'undefined') return false;
     return Boolean(window.AudioContext || window.webkitAudioContext);
   }
 
   /**
-   * Lazily creates the AudioContext, master gain, and reusable noise buffer.
+   * Lazily constructs the Web Audio mixer graph (or accepts an injected AudioContext for testing).
    */
-  _ensureContext() {
+  _ensureContext(injectedCtx = null) {
     if (this._ctx) return this._ctx;
-    if (!this._hasAudioSupport()) return null;
 
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let ctx = injectedCtx;
+    if (!ctx) {
+      if (!this._hasAudioSupport()) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      try {
+        ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+    }
+
     try {
-      const ctx = new AudioCtx();
       const master = ctx.createGain();
       const sfxGain = ctx.createGain();
       const uiGain = ctx.createGain();
-      sfxGain.connect(master);
-      uiGain.connect(master);
+      const alertsGain = ctx.createGain();
+      const musicGain = ctx.createGain();
+
+      let mixTarget = master;
+      if (typeof ctx.createDynamicsCompressor === 'function') {
+        try {
+          const comp = ctx.createDynamicsCompressor();
+          const now = ctx.currentTime || 0;
+          comp.threshold?.setValueAtTime?.(-14, now);
+          comp.knee?.setValueAtTime?.(16, now);
+          comp.ratio?.setValueAtTime?.(5, now);
+          comp.attack?.setValueAtTime?.(0.004, now);
+          comp.release?.setValueAtTime?.(0.14, now);
+          comp.connect(master);
+          this._compressor = comp;
+          mixTarget = comp;
+        } catch {
+          this._compressor = null;
+        }
+      }
+
+      // Speaker-safety conditioning on SFX bus:
+      // 52 Hz high-pass prevents phone/laptop speaker rattle; 6.2 kHz low-pass removes harsh static hiss.
+      let sfxOut = sfxGain;
+      if (typeof ctx.createBiquadFilter === 'function') {
+        const now = ctx.currentTime || 0;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency?.setValueAtTime?.(52, now);
+        hp.Q?.setValueAtTime?.(0.7, now);
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency?.setValueAtTime?.(6200, now);
+        lp.Q?.setValueAtTime?.(0.65, now);
+
+        sfxGain.connect(hp);
+        hp.connect(lp);
+        this._sfxHighpass = hp;
+        this._sfxLowpass = lp;
+        sfxOut = lp;
+      }
+
+      // SFX, UI, and Alerts share the punchy compressor; Music runs parallel to masterGain
+      // so loud battle bursts never pump the music volume.
+      sfxOut.connect(mixTarget);
+      uiGain.connect(mixTarget);
+      alertsGain.connect(mixTarget);
+      musicGain.connect(master);
       master.connect(ctx.destination);
 
       this._ctx = ctx;
       this._masterGain = master;
       this._sfxGain = sfxGain;
       this._uiGain = uiGain;
-      this._outGain = sfxGain;
+      this._alertsGain = alertsGain;
+      this._musicGain = musicGain;
+      this._synthRes = createSynthResources(ctx);
+
       this._applyGains();
-      this._noiseBuffer = this._createNoiseBuffer(ctx);
+      this._music.attach(ctx, musicGain, this._synthRes);
+      this._music.setPaused(this._paused);
+      this._music.setEnabled(!this._muted && this._masterVolume > 0 && this._musicVolume > 0);
+      this._discoverAssetsOnce();
       return ctx;
     } catch {
       return null;
     }
-  }
-
-  _createNoiseBuffer(ctx) {
-    const length = Math.floor(ctx.sampleRate * 0.6);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      data[i] = Math.random() * 2 - 1;
-    }
-    return buffer;
   }
 
   /**
@@ -92,7 +177,7 @@ export class SoundEngine {
   unlock() {
     const ctx = this._ensureContext();
     if (!ctx) return false;
-    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+    if (ctx.state === 'suspended' && !this._backgroundSuspended && typeof ctx.resume === 'function') {
       try {
         const p = ctx.resume();
         if (p && typeof p.catch === 'function') {
@@ -105,6 +190,32 @@ export class SoundEngine {
     return true;
   }
 
+  suspendForBackground() {
+    this._backgroundSuspended = true;
+    if (!this._ctx || typeof this._ctx.suspend !== 'function') return;
+    if (this._ctx.state === 'running') {
+      try {
+        const p = this._ctx.suspend();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  resumeFromBackground() {
+    this._backgroundSuspended = false;
+    if (!this._ctx || typeof this._ctx.resume !== 'function') return;
+    if (this._ctx.state === 'suspended') {
+      try {
+        const p = this._ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
   _clampVol(v) {
     const n = Number(v);
     if (!Number.isFinite(n)) return 0;
@@ -113,11 +224,16 @@ export class SoundEngine {
 
   _applyGains() {
     if (!this._ctx || !this._masterGain) return;
-    const masterVal = this._muted ? 0 : this._masterVolume * 0.525;
+    const now = this._ctx.currentTime || 0;
+    const masterVal = this._muted ? 0 : this._masterVolume * 0.72;
     const setNodeGain = (node, val) => {
-      if (!node) return;
+      if (!node || !node.gain) return;
       try {
-        node.gain.setValueAtTime(val, this._ctx.currentTime);
+        if (typeof node.gain.setValueAtTime === 'function') {
+          node.gain.setValueAtTime(val, now);
+        } else {
+          node.gain.value = val;
+        }
       } catch {
         node.gain.value = val;
       }
@@ -125,6 +241,9 @@ export class SoundEngine {
     setNodeGain(this._masterGain, masterVal);
     setNodeGain(this._sfxGain, this._sfxVolume);
     setNodeGain(this._uiGain, this._uiVolume);
+    setNodeGain(this._alertsGain, this._alertsVolume);
+    setNodeGain(this._musicGain, this._musicVolume);
+    this._music.setEnabled(!this._muted && this._masterVolume > 0 && this._musicVolume > 0);
   }
 
   setMuted(muted) {
@@ -145,6 +264,15 @@ export class SoundEngine {
     return this._masterVolume;
   }
 
+  setMusicVolume(vol) {
+    this._musicVolume = this._clampVol(vol);
+    this._applyGains();
+  }
+
+  getMusicVolume() {
+    return this._musicVolume;
+  }
+
   setSfxVolume(vol) {
     this._sfxVolume = this._clampVol(vol);
     this._applyGains();
@@ -152,6 +280,15 @@ export class SoundEngine {
 
   getSfxVolume() {
     return this._sfxVolume;
+  }
+
+  setAlertsVolume(vol) {
+    this._alertsVolume = this._clampVol(vol);
+    this._applyGains();
+  }
+
+  getAlertsVolume() {
+    return this._alertsVolume;
   }
 
   setUiVolume(vol) {
@@ -163,13 +300,79 @@ export class SoundEngine {
     return this._uiVolume;
   }
 
+  setActiveFaction(factionId) {
+    if (factionId === 'vanguard' || factionId === 'swarm' || factionId === 'lotus') {
+      this._activeFaction = factionId;
+    }
+  }
+
+  getActiveFaction() {
+    return this._activeFaction;
+  }
+
+  setMusicState(state) {
+    this._music.setState(state);
+  }
+
+  getMusicState() {
+    return this._music.getState();
+  }
+
+  getMusicPattern(stateId) {
+    return this._music.getPattern(stateId);
+  }
+
+  getAllMusicPatterns() {
+    return this._music.getAllPatterns();
+  }
+
+  setMusicPattern(stateId, pattern) {
+    return this._music.setPattern(stateId, pattern);
+  }
+
+  resetMusicPattern(stateId = null) {
+    this._music.resetPattern(stateId);
+  }
+
+  getMusicPlayhead() {
+    return this._music.getPlayhead();
+  }
+
+  setMusicLoopSection(sectionId = null) {
+    this._music.setLoopSection(sectionId);
+  }
+
+  jumpMusicToBar(barIndex) {
+    this._music.jumpToBar(barIndex);
+  }
+
+  previewMusicNote(freq, role = 'motif') {
+    const ctx = this._ensureContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') this.unlock();
+    return this._music.previewNote(freq, role);
+  }
+
+  setPaused(paused) {
+    this._paused = Boolean(paused);
+    this._music.setPaused(this._paused);
+  }
+
+  isPaused() {
+    return this._paused;
+  }
+
+  computePanFromWorldX(x) {
+    return computePanFromWorldX(x, WORLD_WIDTH);
+  }
+
   /**
    * Processes an array of audio events emitted by GameWorld / CombatSystem.
-   * Supports both string event names and structured event objects.
+   * Supports string event names and structured `{ kind, x, y, ... }` objects.
    */
   processEvents(audioEvents) {
     if (!Array.isArray(audioEvents) || audioEvents.length === 0) return;
-    if (this._muted || this._masterVolume <= 0 || this._sfxVolume <= 0) return;
+    if (this._muted || this._masterVolume <= 0) return;
 
     const ctx = this._ensureContext();
     if (!ctx || ctx.state === 'suspended') return;
@@ -177,54 +380,109 @@ export class SoundEngine {
     for (let i = 0; i < audioEvents.length; i++) {
       const ev = audioEvents[i];
       if (!ev) continue;
-      const kind = this._resolveEventKind(ev);
-      if (kind) {
-        this._trigger(kind, 'sfx');
+      const rawKind = this._extractRawKind(ev);
+      const kind = resolveCanonicalKind(rawKind);
+      if (!kind) continue;
+
+      const x = typeof ev === 'object' ? ev.x : null;
+      const pan = computePanFromWorldX(x, WORLD_WIDTH);
+      const urgent = typeof ev === 'object' ? Boolean(ev.urgent) : false;
+
+      if (Object.hasOwn(STINGER_MANIFEST, kind)) {
+        if (this._alertsVolume > 0) {
+          this._enqueueAlert(kind, pan);
+        }
+      } else if (kind === 'countdown_tick') {
+        if (this._alertsVolume > 0) {
+          this._playDirect(kind, 'alerts', { pan: 0, urgent });
+        }
+      } else if (this._sfxVolume > 0) {
+        this._playDirect(kind, 'sfx', { pan, urgent });
       }
     }
   }
 
   /**
-   * Plays an immediate UI / command feedback sound.
+   * Plays an immediate UI / command feedback sound (or routes stingers like match_start).
    */
-  playUi(kind) {
-    if (this._muted || this._masterVolume <= 0 || this._uiVolume <= 0) return;
+  playUi(rawKind) {
+    if (this._muted || this._masterVolume <= 0) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
       this.unlock();
       return;
     }
-    this._trigger(String(kind || 'click'), 'ui');
+
+    const kind = resolveCanonicalKind(rawKind || 'click');
+    if (!kind) return;
+
+    if (Object.hasOwn(STINGER_MANIFEST, kind)) {
+      if (this._alertsVolume > 0) {
+        this._enqueueAlert(kind, 0);
+      }
+      return;
+    }
+
+    if (this._uiVolume <= 0) return;
+    this._playDirect(kind, 'ui', { pan: 0 });
   }
 
-  _resolveEventKind(ev) {
+  /**
+   * Plays an audition/preview sound directly on the requested bus (used by Settings sliders & Soundboard).
+   */
+  playPreview(bus, rawKind, { pan = 0, bypassCooldown = false, urgent = false } = {}) {
+    if (this._muted || this._masterVolume <= 0) return false;
+    const ctx = this._ensureContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      this.unlock();
+    }
+
+    const kind = resolveCanonicalKind(rawKind);
+    if (!kind) return false;
+
+    const targetBus = bus === 'ui' || bus === 'alerts' || bus === 'sfx'
+      ? bus
+      : SFX_BY_ID[kind]?.bus || 'sfx';
+
+    if (targetBus === 'alerts' && Object.hasOwn(STINGER_MANIFEST, kind)) {
+      if (this._alertsVolume <= 0) return false;
+      this._enqueueAlert(kind, pan, { bypassCooldown });
+      return true;
+    }
+
+    if (targetBus === 'sfx' && this._sfxVolume <= 0) return false;
+    if (targetBus === 'ui' && this._uiVolume <= 0) return false;
+    if (targetBus === 'alerts' && this._alertsVolume <= 0) return false;
+
+    return this._playDirect(kind, targetBus, { pan, bypassCooldown, urgent });
+  }
+
+  _extractRawKind(ev) {
     if (typeof ev === 'string') return ev;
     if (typeof ev !== 'object') return null;
-
-    if (ev.projectileType) {
-      return `proj_${ev.projectileType}`;
-    }
-    if (ev.abilityId) {
-      return ev.abilityId;
-    }
-    return ev.type || ev.kind || ev.sound || ev.event || null;
+    if (ev.projectileType) return `proj_${ev.projectileType}`;
+    if (ev.abilityId) return ev.abilityId;
+    return ev.kind || ev.type || ev.sound || ev.event || null;
   }
 
-  _canPlayVoice(kind, now) {
-    // Prune expired voices
+  _canPlayVoice(kind, now, { bypassCooldown = false } = {}) {
     this._voiceEndTimes = this._voiceEndTimes.filter((end) => end > now);
-    const isPriority = HIGH_PRIORITY_KINDS.has(kind);
+    const meta = SFX_BY_ID[kind];
+    const priority = meta?.priority ?? 1;
+    const cooldown = meta?.cooldownSec ?? DEFAULT_COOLDOWN_SEC;
 
-    if (!isPriority) {
+    if (!bypassCooldown) {
       const last = this._lastPlayedByKind.get(kind);
-      if (last !== undefined && now - last < DEFAULT_COOLDOWN_SEC) {
+      if (last !== undefined && now - last < cooldown) {
         return false;
       }
-      if (this._voiceEndTimes.length >= MAX_CONCURRENT_VOICES) {
-        return false;
-      }
-    } else if (this._voiceEndTimes.length >= MAX_CONCURRENT_VOICES + 2) {
+    }
+
+    const limit =
+      priority >= 3 ? MAX_CONCURRENT_VOICES + HIGH_PRIORITY_HEADROOM : MAX_CONCURRENT_VOICES;
+    if (this._voiceEndTimes.length >= limit) {
       return false;
     }
 
@@ -236,549 +494,245 @@ export class SoundEngine {
     this._voiceEndTimes.push(now + durationSec);
   }
 
-  _trigger(rawKind, channel = 'sfx') {
+  _getBusNode(bus) {
+    if (bus === 'ui') return this._uiGain || this._masterGain;
+    if (bus === 'alerts') return this._alertsGain || this._masterGain;
+    return this._sfxGain || this._masterGain;
+  }
+
+  _playDirect(kind, bus, { pan = 0, bypassCooldown = false, urgent = false } = {}) {
     const ctx = this._ctx;
-    if (!ctx || !this._masterGain) return;
-    this._outGain =
-      channel === 'ui'
-        ? this._uiGain || this._masterGain
-        : this._sfxGain || this._masterGain;
+    if (!ctx || !this._masterGain) return false;
 
-    const kind = String(rawKind).toLowerCase();
-    const now = ctx.currentTime;
+    const now = ctx.currentTime || 0;
+    if (!this._canPlayVoice(kind, now, { bypassCooldown })) {
+      return false;
+    }
 
-    if (!this._canPlayVoice(kind, now)) return;
+    const meta = SFX_BY_ID[kind];
+    const dur = meta?.durationSec ?? 0.2;
+    this._reserveVoice(kind, now, dur);
 
-    switch (kind) {
-      // --- Cartoon Laser / Energy Pew-Pews ---
-      case 'attack_laser':
-      case 'attack_pulse':
-      case 'attack_plasma':
-      case 'proj_laser':
-      case 'proj_pulse':
-      case 'proj_plasma':
-      case 'laser':
-      case 'pulse':
-      case 'plasma':
-      case 'shoot_laser':
-        this._reserveVoice(kind, now, 0.14);
-        this._playLaserPew(ctx, now, kind.includes('plasma') ? 0.85 : 1.0);
+    const busNode = this._getBusNode(bus);
+    playSynthVoice(ctx, busNode, this._synthRes, kind, {
+      pan,
+      factionId: this._activeFaction,
+      urgent,
+    });
+    return true;
+  }
+
+  // --- Non-Overlapping Alerts & Stingers Queue (100% Non-Vocal) ---
+
+  _enqueueAlert(kind, pan = 0, { bypassCooldown = false } = {}) {
+    const def = STINGER_MANIFEST[kind];
+    if (!def || !this._ctx) return;
+
+    const now = this._ctx.currentTime || 0;
+    if (!bypassCooldown) {
+      const last = this._lastPlayedByKind.get(kind);
+      if (last !== undefined && now - last < def.cooldownSec) {
+        return;
+      }
+    }
+
+    // Avoid duplicating the exact same alert already waiting in queue
+    if (this._alertQueue.some((item) => item.kind === kind)) {
+      return;
+    }
+
+    const item = { kind, pan, priority: def.priority, enqueuedAt: now };
+
+    // Match-end stingers (priority 4) clear lower-priority queued chimes immediately
+    if (def.priority >= 4) {
+      this._alertQueue = this._alertQueue.filter((q) => q.priority >= 4);
+      this._alertPlayingUntil = Math.min(this._alertPlayingUntil, now);
+    }
+
+    this._alertQueue.push(item);
+    this._alertQueue.sort((a, b) => b.priority - a.priority || a.enqueuedAt - b.enqueuedAt);
+
+    if (this._alertQueue.length > MAX_ALERT_QUEUE) {
+      this._alertQueue.length = MAX_ALERT_QUEUE;
+    }
+
+    this._pumpAlertQueue();
+  }
+
+  _pumpAlertQueue() {
+    if (!this._ctx || this._alertQueue.length === 0) return;
+    if (this._muted || this._masterVolume <= 0 || this._alertsVolume <= 0) {
+      this._alertQueue.length = 0;
+      return;
+    }
+
+    const now = this._ctx.currentTime || 0;
+    if (now < this._alertPlayingUntil) {
+      if (this._alertTimer == null && typeof setTimeout === 'function') {
+        const waitMs = Math.max(25, Math.ceil((this._alertPlayingUntil - now) * 1000) + 15);
+        this._alertTimer = setTimeout(() => {
+          this._alertTimer = null;
+          this._pumpAlertQueue();
+        }, waitMs);
+      }
+      return;
+    }
+
+    // Drop stale low-priority chimes that waited > 2.0s
+    while (this._alertQueue.length > 0) {
+      const head = this._alertQueue[0];
+      if (head.priority <= 1 && now - head.enqueuedAt > 2.0) {
+        this._alertQueue.shift();
+      } else {
         break;
+      }
+    }
 
-      // --- Chunky Cartoon Cannon / Artillery / Missile Booms ---
-      case 'attack_shell':
-      case 'attack_artillery':
-      case 'attack_missile':
-      case 'proj_shell':
-      case 'proj_artillery':
-      case 'proj_missile':
-      case 'shell':
-      case 'artillery':
-      case 'missile':
-      case 'cannon':
-      case 'explosion':
-      case 'boom':
-      case 'unit_death_mech':
-      case 'building_destroyed':
-        this._reserveVoice(kind, now, 0.28);
-        this._playCartoonBoom(
-          ctx,
-          now,
-          kind.includes('artillery') || kind.includes('building') ? 1.2 : 0.9
-        );
-        break;
+    const next = this._alertQueue.shift();
+    if (!next) return;
 
-      case 'yamato':
-        this._reserveVoice(kind, now, 0.48);
-        this._playYamatoBlast(ctx, now);
-        break;
+    const def = STINGER_MANIFEST[next.kind];
+    if (!def) return;
 
-      // --- Lotus Covenant Chi & Astral Attacks ---
-      case 'attack_chi_strike':
-      case 'attack_chi_orb':
-      case 'attack_chi_wave':
-      case 'attack_astral_beam':
-      case 'proj_chi_strike':
-      case 'proj_chi_orb':
-      case 'proj_chi_wave':
-      case 'proj_astral_beam':
-      case 'chi_strike':
-      case 'chi_orb':
-      case 'chi_wave':
-      case 'astral_beam':
-        this._reserveVoice(kind, now, 0.16);
-        this._playCartoonChime(
-          ctx,
-          now,
-          kind.includes('wave') || kind.includes('beam') ? [587.33, 880] : [783.99, 1046.5],
-          0.05,
-          0.11,
-          'sine'
-        );
-        break;
+    this._lastPlayedByKind.set(next.kind, now);
 
-      case 'chi_blink':
-        this._reserveVoice(kind, now, 0.22);
-        this._playSlideTone(ctx, now, 620, 1280, 0.15, 'sine', 0.22);
-        break;
+    // Trigger optional background preload of drop-in file for future plays
+    const cached = this._stingerCache.get(next.kind);
+    if (!cached) {
+      this._preloadStinger(next.kind);
+    }
 
-      case 'warp_in':
-        this._reserveVoice(kind, now, 0.28);
-        this._playCartoonChime(ctx, now, [523.25, 659.25, 1046.5], 0.06, 0.14, 'sine');
-        break;
+    let dur = def.durationSec;
+    if (cached && cached.status === 'file' && cached.buffer && typeof this._ctx.createBufferSource === 'function') {
+      const src = this._ctx.createBufferSource();
+      src.buffer = cached.buffer;
+      src.connect(this._alertsGain || this._masterGain);
+      src.start(now);
+      dur = Math.min(3.5, Math.max(0.15, cached.buffer.duration));
+    } else {
+      playSynthVoice(this._ctx, this._alertsGain || this._masterGain, this._synthRes, next.kind, {
+        pan: next.pan,
+        factionId: this._activeFaction,
+      });
+    }
 
-      case 'astral_storm':
-        this._reserveVoice(kind, now, 0.45);
-        this._playYamatoBlast(ctx, now);
-        break;
+    this._voiceEndTimes.push(now + dur);
+    if (def.duckLevel < 0.95) {
+      this._music.duck(def.duckLevel, Math.max(0.25, dur * 0.85), 0.42);
+    }
 
-      case 'chrono_meditation':
-        this._reserveVoice(kind, now, 0.34);
-        this._playCartoonChime(ctx, now, [440, 659.25, 880, 1174.66], 0.06, 0.16, 'triangle');
-        break;
-
-      case 'third_eye':
-        this._reserveVoice(kind, now, 0.38);
-        this._playRadarPing(ctx, now);
-        break;
-
-      // --- Bouncy Bio-Slime Pops & Swarm Attacks ---
-      case 'attack_acid':
-      case 'attack_spine':
-      case 'attack_glaive':
-      case 'attack_melee':
-      case 'attack_cleave':
-      case 'proj_acid':
-      case 'proj_spine':
-      case 'proj_glaive':
-      case 'proj_melee':
-      case 'proj_cleave':
-      case 'acid':
-      case 'spine':
-      case 'glaive':
-      case 'melee':
-      case 'cleave':
-      case 'bio_pop':
-      case 'slime':
-      case 'unit_death_bio':
-      case 'unit_lost':
-      case 'enemy_killed':
-        this._reserveVoice(kind, now, 0.16);
-        this._playBioPop(
-          ctx,
-          now,
-          kind.includes('cleave') || kind === 'unit_lost' ? 0.72 : 1.05
-        );
-        break;
-
-      // --- Medic Heal Beam ---
-      case 'heal':
-      case 'medic_heal':
-        this._reserveVoice(kind, now, 0.18);
-        this._playHealSparkle(ctx, now);
-        break;
-
-      // --- Construction & Production Pop-ins ---
-      case 'build_start':
-      case 'construct':
-      case 'place':
-      case 'confirm':
-        this._reserveVoice(kind, now, 0.2);
-        this._playSpringPop(ctx, now);
-        break;
-
-      case 'building_complete':
-      case 'build_complete':
-      case 'building_ready':
-      case 'train_complete':
-      case 'unit_ready':
-        this._reserveVoice(kind, now, 0.28);
-        this._playCartoonChime(ctx, now, [523.25, 783.99], 0.08, 0.15, 'triangle');
-        break;
-
-      case 'upgrade_complete':
-      case 'research_complete':
-        this._reserveVoice(kind, now, 0.36);
-        this._playCartoonChime(
-          ctx,
-          now,
-          [440, 554.37, 659.25, 880],
-          0.07,
-          0.14,
-          'triangle'
-        );
-        break;
-
-      case 'salvage':
-      case 'cancel':
-      case 'ui_cancel':
-        this._reserveVoice(kind, now, 0.16);
-        this._playSlideTone(ctx, now, 480, 180, 0.14, 'triangle', 0.22);
-        break;
-
-      // --- Radar / Scanner / Watchtower ---
-      case 'scanner_sweep':
-      case 'scan':
-      case 'radar':
-      case 'ping':
-      case 'watchtower':
-      case 'watchtower_captured':
-        this._reserveVoice(kind, now, 0.45);
-        this._playRadarPing(ctx, now);
-        break;
-
-      case 'watcher_spore':
-        this._reserveVoice(kind, now, 0.35);
-        this._playWatcherSpore(ctx, now);
-        break;
-
-      // --- Abilities ---
-      case 'stimpack':
-      case 'frenzy_roar':
-      case 'swarm_frenzy':
-        this._reserveVoice(kind, now, 0.26);
-        this._playPowerUpWhoosh(ctx, now);
-        break;
-
-      case 'siege_toggle':
-      case 'siege':
-        this._reserveVoice(kind, now, 0.22);
-        this._playSiegeClunk(ctx, now);
-        break;
-
-      case 'tunnel_regen':
-      case 'burrow':
-        this._reserveVoice(kind, now, 0.24);
-        this._playBioPop(ctx, now, 0.65);
-        break;
-
-      case 'mule_drop':
-        this._reserveVoice(kind, now, 0.3);
-        this._playCartoonChime(ctx, now, [392, 587.33, 783.99], 0.07, 0.16, 'square');
-        break;
-
-      // --- Match State / Alerts ---
-      case 'alert':
-      case 'under_attack':
-      case 'warning':
-        this._reserveVoice(kind, now, 0.26);
-        this._playCartoonChime(ctx, now, [660, 520], 0.09, 0.14, 'square');
-        break;
-
-      case 'overtime':
-      case 'overtime_start':
-      case 'sudden_death':
-      case 'tiebreaker':
-      case 'tiebreaker_start':
-        this._reserveVoice(kind, now, 0.65);
-        this._playOvertimeSiren(ctx, now);
-        break;
-
-      case 'victory':
-      case 'win':
-        this._reserveVoice(kind, now, 0.8);
-        this._playVictoryStinger(ctx, now);
-        break;
-
-      case 'defeat':
-      case 'lose':
-        this._reserveVoice(kind, now, 0.85);
-        this._playDefeatStinger(ctx, now);
-        break;
-
-      // --- UI Feedback ---
-      case 'order':
-      case 'move':
-      case 'rally':
-      case 'ui_queue':
-        this._reserveVoice(kind, now, 0.11);
-        this._playSlideTone(ctx, now, 420, 640, 0.09, 'sine', 0.18);
-        break;
-
-      case 'attack_move':
-      case 'attack':
-        this._reserveVoice(kind, now, 0.13);
-        this._playSlideTone(ctx, now, 520, 860, 0.11, 'triangle', 0.2);
-        break;
-
-      case 'error':
-      case 'invalid':
-      case 'locked':
-        this._reserveVoice(kind, now, 0.2);
-        this._playCartoonChime(ctx, now, [190, 145], 0.08, 0.18, 'sawtooth');
-        break;
-
-      case 'match_start':
-      case 'launch':
-        this._reserveVoice(kind, now, 0.35);
-        this._playCartoonChime(ctx, now, [440, 587.33, 880], 0.08, 0.18, 'triangle');
-        break;
-
-      case 'click':
-      case 'tap':
-      case 'tab':
-      case 'select':
-      default:
-        this._reserveVoice(kind, now, 0.08);
-        this._playSlideTone(ctx, now, 560, 740, 0.06, 'sine', 0.15);
-        break;
+    this._alertPlayingUntil = now + dur + 0.08;
+    if (this._alertQueue.length > 0 && typeof setTimeout === 'function') {
+      const waitMs = Math.max(40, Math.ceil((dur + 0.09) * 1000));
+      if (this._alertTimer != null) clearTimeout(this._alertTimer);
+      this._alertTimer = setTimeout(() => {
+        this._alertTimer = null;
+        this._pumpAlertQueue();
+      }, waitMs);
     }
   }
 
-  _playLaserPew(ctx, now, pitchScale = 1.0) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(1020 * pitchScale, now);
-    osc.frequency.exponentialRampToValueAtTime(210 * pitchScale, now + 0.11);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.18, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
-    osc.connect(gain);
-    gain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + 0.13);
+  _discoverAssetsOnce() {
+    if (this._manifestProbeStarted || typeof window === 'undefined') return;
+    this._manifestProbeStarted = true;
+    fetchAvailableAudioManifest().then((manifest) => {
+      if (!manifest) return;
+      this._discoveredStingerFiles = manifest.stingers;
+      this._music.setDiscoveredFiles(manifest.music);
+      // Eagerly decode any stinger files that actually exist on disk (zero 404s)
+      for (const id of Object.keys(manifest.stingers)) {
+        if (Object.hasOwn(STINGER_MANIFEST, id) && manifest.stingers[id]?.length > 0) {
+          this._preloadStinger(id);
+        }
+      }
+    });
   }
 
-  _playCartoonBoom(ctx, now, intensity = 1.0) {
-    // Low rubbery bass thump
-    const osc = ctx.createOscillator();
-    const oscGain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(155 * intensity, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
-
-    oscGain.gain.setValueAtTime(0.001, now);
-    oscGain.gain.linearRampToValueAtTime(0.32, now + 0.012);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-
-    osc.connect(oscGain);
-    oscGain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + 0.25);
-
-    // Filtered noise punch
-    if (this._noiseBuffer) {
-      const noise = ctx.createBufferSource();
-      noise.buffer = this._noiseBuffer;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(520, now);
-      filter.frequency.exponentialRampToValueAtTime(140, now + 0.18);
-      filter.Q.value = 1.4;
-
-      const nGain = ctx.createGain();
-      nGain.gain.setValueAtTime(0.22, now);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-
-      noise.connect(filter);
-      filter.connect(nGain);
-      nGain.connect(this._outGain || this._masterGain);
-      noise.start(now);
-      noise.stop(now + 0.21);
+  async _preloadStinger(kind) {
+    if (!this._ctx || typeof fetch !== 'function') {
+      this._stingerCache.set(kind, { status: 'procedural', buffer: null, url: null });
+      return;
     }
-  }
+    const def = STINGER_MANIFEST[kind];
+    if (!def) return;
 
-  _playYamatoBlast(ctx, now) {
-    this._playSlideTone(ctx, now, 280, 960, 0.15, 'sawtooth', 0.2);
-    this._playCartoonBoom(ctx, now + 0.12, 1.3);
-  }
-
-  _playBioPop(ctx, now, pitchScale = 1.0) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(240 * pitchScale, now);
-    osc.frequency.exponentialRampToValueAtTime(640 * pitchScale, now + 0.055);
-    osc.frequency.exponentialRampToValueAtTime(190 * pitchScale, now + 0.13);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.24, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-    osc.connect(gain);
-    gain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + 0.15);
-  }
-
-  _playHealSparkle(ctx, now) {
-    this._playCartoonChime(ctx, now, [659.25, 880, 1046.5], 0.045, 0.1, 'sine');
-  }
-
-  _playSpringPop(ctx, now) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
-    osc.frequency.exponentialRampToValueAtTime(480, now + 0.16);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.26, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-
-    osc.connect(gain);
-    gain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + 0.19);
-  }
-
-  _playRadarPing(ctx, now) {
-    for (let i = 0; i < 2; i++) {
-      const t = now + i * 0.16;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(i === 0 ? 1180 : 1480, t);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(i === 0 ? 0.22 : 0.14, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-
-      osc.connect(gain);
-      gain.connect(this._outGain || this._masterGain);
-      osc.start(t);
-      osc.stop(t + 0.25);
+    this._stingerCache.set(kind, { status: 'loading', buffer: null, url: null });
+    const candidateFiles =
+      this._discoveredStingerFiles !== null
+        ? Array.isArray(this._discoveredStingerFiles[kind])
+          ? this._discoveredStingerFiles[kind]
+          : []
+        : def.files;
+    const urls = selectPreferredUrls(candidateFiles);
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) continue;
+        const arr = await res.arrayBuffer();
+        if (!arr || arr.byteLength < 64) continue;
+        const buffer = await this._ctx.decodeAudioData(arr.slice(0));
+        if (buffer && buffer.duration > 0.05) {
+          this._stingerCache.set(kind, { status: 'file', buffer, url });
+          return;
+        }
+      } catch {
+        // Missing optional file
+      }
     }
+    this._stingerCache.set(kind, { status: 'procedural', buffer: null, url: null });
   }
 
-  _playWatcherSpore(ctx, now) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(980, now + 0.12);
-    osc.frequency.exponentialRampToValueAtTime(620, now + 0.26);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.2, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
-    osc.connect(gain);
-    gain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + 0.31);
-  }
-
-  _playPowerUpWhoosh(ctx, now) {
-    this._playSlideTone(ctx, now, 300, 1100, 0.2, 'sawtooth', 0.18);
-  }
-
-  _playSiegeClunk(ctx, now) {
-    this._playCartoonChime(ctx, now, [210, 315], 0.06, 0.22, 'square');
-  }
-
-  _playOvertimeSiren(ctx, now) {
-    for (let i = 0; i < 2; i++) {
-      const t = now + i * 0.28;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(587.33, t);
-      osc.frequency.linearRampToValueAtTime(880, t + 0.14);
-      osc.frequency.linearRampToValueAtTime(587.33, t + 0.25);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.24, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-
-      osc.connect(gain);
-      gain.connect(this._outGain || this._masterGain);
-      osc.start(t);
-      osc.stop(t + 0.27);
+  /**
+   * Resets file caches and re-probes drop-in files (for the local dev soundboard).
+   */
+  async reloadAssets() {
+    this._stingerCache.clear();
+    this._manifestProbeStarted = false;
+    this._discoveredStingerFiles = null;
+    const manifest = await fetchAvailableAudioManifest();
+    if (manifest) {
+      this._manifestProbeStarted = true;
+      this._discoveredStingerFiles = manifest.stingers;
+      this._music.setDiscoveredFiles(manifest.music);
+      for (const id of Object.keys(manifest.stingers)) {
+        if (Object.hasOwn(STINGER_MANIFEST, id) && manifest.stingers[id]?.length > 0) {
+          await this._preloadStinger(id);
+        }
+      }
     }
+    this._music.resetCache();
   }
 
-  _playVictoryStinger(ctx, now) {
-    // Cheerful Saturday-morning cartoon fanfare: C5 - E5 - G5 - C6
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    const offsets = [0, 0.11, 0.22, 0.34];
-    const durations = [0.1, 0.1, 0.11, 0.38];
-
-    for (let i = 0; i < notes.length; i++) {
-      const t = now + offsets[i];
-      const dur = durations[i];
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i === notes.length - 1 ? 'triangle' : 'square';
-      osc.frequency.setValueAtTime(notes[i], t);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.2, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-      osc.connect(gain);
-      gain.connect(this._outGain || this._masterGain);
-      osc.start(t);
-      osc.stop(t + dur + 0.02);
+  /**
+   * Live snapshot of engine state & file vs. procedural status (used by tools/soundboard.html & tests).
+   */
+  getDiagnostics() {
+    const now = this._ctx?.currentTime || 0;
+    this._voiceEndTimes = this._voiceEndTimes.filter((end) => end > now);
+    const stingers = {};
+    for (const key of Object.keys(STINGER_MANIFEST)) {
+      const entry = this._stingerCache.get(key);
+      stingers[key] = entry
+        ? { status: entry.status, url: entry.url || null }
+        : { status: 'procedural', url: null };
     }
-  }
-
-  _playDefeatStinger(ctx, now) {
-    // Comical cartoon "wah-wah-waaah" descending trombone slide
-    const notes = [
-      { f1: 311.13, f2: 293.66, t: 0, dur: 0.17 },
-      { f1: 277.18, f2: 261.63, t: 0.19, dur: 0.17 },
-      { f1: 246.94, f2: 185.0, t: 0.38, dur: 0.42 },
-    ];
-    for (let i = 0; i < notes.length; i++) {
-      const n = notes[i];
-      const start = now + n.t;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(n.f1, start);
-      osc.frequency.linearRampToValueAtTime(n.f2, start + n.dur);
-
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.linearRampToValueAtTime(0.18, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
-
-      osc.connect(gain);
-      gain.connect(this._outGain || this._masterGain);
-      osc.start(start);
-      osc.stop(start + n.dur + 0.02);
-    }
-  }
-
-  _playSlideTone(ctx, now, startFreq, endFreq, duration, waveType, peakGain) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = waveType;
-    osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    osc.connect(gain);
-    gain.connect(this._outGain || this._masterGain);
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
-  }
-
-  _playCartoonChime(ctx, now, freqs, stepSec, peakGain, waveType) {
-    for (let i = 0; i < freqs.length; i++) {
-      const t = now + i * stepSec;
-      const dur = stepSec * 1.6;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = waveType;
-      osc.frequency.setValueAtTime(freqs[i], t);
-
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(peakGain, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-
-      osc.connect(gain);
-      gain.connect(this._outGain || this._masterGain);
-      osc.start(t);
-      osc.stop(t + dur + 0.01);
-    }
+    return {
+      muted: this._muted,
+      paused: this._paused,
+      activeFaction: this._activeFaction,
+      musicState: this._music.getState(),
+      contextState: this._ctx?.state || 'uninitialized',
+      activeVoices: this._voiceEndTimes.length,
+      alertQueueLength: this._alertQueue.length,
+      volumes: {
+        master: this._masterVolume,
+        music: this._musicVolume,
+        sfx: this._sfxVolume,
+        alerts: this._alertsVolume,
+        ui: this._uiVolume,
+      },
+      musicTracks: this._music.getTrackStatus(),
+      stingers,
+    };
   }
 }

@@ -591,7 +591,8 @@ export class Pathing {
         !e.isDead &&
         e.hp > 0 &&
         e.team === team &&
-        e.isMainBase
+        e.isMainBase &&
+        e.isConstructed
     );
 
     if (buildingDef.isGasExtractor) {
@@ -648,6 +649,9 @@ export class Pathing {
       if (!inBuildZone && !nearBase) {
         return { ok: false, reason: 'Geyser is outside buildable territory' };
       }
+      if (!inBuildZone && world.fog && !world.fog.isWorldVisibleToTeam(team, geyser.x, geyser.y)) {
+        return { ok: false, reason: 'Requires vision to build outside home zone' };
+      }
 
       return { ok: true, geyser, tileX: geyser.tileX, tileY: geyser.tileY };
     }
@@ -692,11 +696,25 @@ export class Pathing {
 
     // Territory check
     const inBuildZone = tileY >= bz.minRow && tileY + h - 1 <= bz.maxRow;
+    const cx = (tileX + w / 2) * TILE_SIZE;
+    const cy = (tileY + h / 2) * TILE_SIZE;
     const nearFriendlyBase = friendlyMainBases.some(
       (base) =>
         rectChebyshevDist(tileX, tileY, w, h, base.tileX, base.tileY, base.tileW, base.tileH) <=
         expR
     );
+
+    const isOwnNaturalExpansion =
+      buildingDef.isMainBase &&
+      (this.map.expansionHints || []).some(
+        (hint) =>
+          hint.team === team &&
+          rectChebyshevDist(tileX, tileY, w, h, hint.tileX, hint.tileY, hint.tileW, hint.tileH) <= 2
+      );
+
+    if (!inBuildZone && !isOwnNaturalExpansion && world.fog && !world.fog.isWorldVisibleToTeam(team, cx, cy)) {
+      return { ok: false, reason: 'Requires vision to build outside home zone' };
+    }
 
     if (inBuildZone || nearFriendlyBase) {
       return { ok: true, tileX, tileY };
@@ -713,8 +731,6 @@ export class Pathing {
         return { ok: false, reason: 'Expansion HQ must be within 7 tiles of gold minerals' };
       }
 
-      const cx = (tileX + w / 2) * TILE_SIZE;
-      const cy = (tileY + h / 2) * TILE_SIZE;
       const enemyThreat = world.entities.some(
         (e) =>
           e.kind === ENTITY_KINDS.UNIT &&

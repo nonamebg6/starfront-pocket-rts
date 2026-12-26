@@ -16,7 +16,13 @@ import {
 } from '../data/factions.js';
 import { MAP_LIST } from '../data/maps.js';
 import { hydrateStaticIcons, renderCostHtml, renderIcon } from './Icons.js';
+import * as _loadingTips from './loading-tips.js';
 import { getTutorialPart, TUTORIAL_PARTS } from './TutorialController.js';
+
+function pickRandomLoadingTip(excludeTip = '') {
+  void _loadingTips;
+  return globalThis.__STARFRONT_LOADING_TIPS__.pickRandomLoadingTip(excludeTip);
+}
 
 function formatClock(sec) {
   const s = Math.max(0, Math.ceil(sec));
@@ -35,26 +41,26 @@ function escapeHtml(str) {
 }
 
 export const BUILDING_SHORT_DESC = Object.freeze({
-  // Terran Vanguard (4 words max each)
-  cc: 'Main base, trains SCVs',
+  // Vanguard Mechs (4 words max each)
+  cc: 'Main base, Worker Bots',
   depot: 'Adds capacity, ally gate',
   refinery: 'Extracts green Gas',
-  barracks: 'Trains infantry troops',
-  techlab: 'Researches army upgrades',
-  factory: 'Builds Siege Tanks',
+  barracks: 'Builds Marines and Medics',
+  techlab: 'Researches mech upgrades',
+  factory: 'Builds Mecha Tanks',
   starport: 'Builds air fleet',
-  turret: 'Automated defense turret',
-  // Kryll Swarm
-  hatchery: 'Hive core, spreads Creep',
-  biopod: 'Capacity and Creep aura',
+  turret: 'Automated rocket sentry',
+  // Verdant Mutants (4 words max each)
+  hatchery: 'Base tree, Bio-Roots hub',
+  biopod: 'Capacity and Bio-Roots aura',
   extractor: 'Extracts green Gas',
-  pool: 'Hatches twin Buglings',
-  evo: 'Researches Swarm mutations',
-  warren: 'Breeds armored Roaches',
-  hydraden: 'Breeds ranged Hydralisks',
-  spire: 'Breeds Mutalisks and Ultralisks',
-  spore: 'Defensive spore turret',
-  // Lotus Covenant
+  pool: 'Spawns twin Thorn-Hounds',
+  evo: 'Researches jungle mutations',
+  warren: 'Grows armored Turtle-Boars',
+  hydraden: 'Grows ranged Briar-Vipers',
+  spire: 'Grows Canopy-Bats, Behemoths',
+  spore: 'Defensive Snap-Blossom turret',
+  // Lotus Monks (4 words max each)
   monastery: 'Main base, Warp field',
   shrine: 'Capacity and Warp field',
   chiwell: 'Extracts green Gas',
@@ -299,6 +305,21 @@ export function applyTroopCardSelection(uiState, typeId, { isDoubleTap = false }
   };
 }
 
+export function getIdleWorkerIds(entities, viewerTeam) {
+  if (!Array.isArray(entities) || entities.length === 0) return [];
+  const team = viewerTeam === 1 ? 1 : 0;
+  const ids = [];
+  for (const e of entities) {
+    if (!e || e.team !== team) continue;
+    if (e.kind === ENTITY_KINDS.BUILDING || e.tileW != null) continue;
+    if (e.isDead || (e.hp != null && e.hp <= 0)) continue;
+    if (!e.isWorker || e.isMule) continue;
+    if (e.order !== ORDER_TYPES.IDLE) continue;
+    ids.push(e.id);
+  }
+  return ids;
+}
+
 export function resolveInitialLobbyMode({ isFirstVisit = false, onlineCount = 1 } = {}) {
   if (isFirstVisit) return 'tutorial';
   return typeof onlineCount === 'number' && onlineCount > 1 ? 'mp' : 'ai';
@@ -315,7 +336,7 @@ export class HUDController {
       difficulty: 'veteran',
       aiPersonality: 'random',
       mapId: 'random',
-      tutorialPartId: 'part1_building',
+      tutorialPartId: 'part0_orientation',
     };
 
     this.uiState = {
@@ -454,7 +475,9 @@ export class HUDController {
       tutorialTitle: id('tutorial-title'),
       tutorialText: id('tutorial-text'),
       tutorialProgressFill: id('tutorial-progress-fill'),
+      btnTutorialLobby: id('btn-tutorial-lobby'),
       btnTutorialNext: id('btn-tutorial-next'),
+      btnTutorialBack: id('btn-tutorial-back'),
       btnTutorialSkip: id('btn-tutorial-skip'),
       btnTutorialClose: id('btn-tutorial-close'),
 
@@ -464,6 +487,9 @@ export class HUDController {
       arenaPromptChip: id('arena-prompt-chip'),
       arenaPromptText: id('arena-prompt-text'),
       btnPromptCancel: id('btn-prompt-cancel'),
+      btnIdleWorkers: id('btn-idle-workers'),
+      idleWorkerIco: id('idle-worker-ico'),
+      idleWorkerCount: id('idle-worker-count'),
       placementConfirmBar: id('placement-confirm-bar'),
       placementStatusLabel: id('placement-status-label'),
       btnPlaceCancel: id('btn-place-cancel'),
@@ -498,6 +524,7 @@ export class HUDController {
       btnCloseGuide: id('btn-close-guide'),
       inmatchPauseBar: id('inmatch-pause-bar'),
       btnPauseResume: id('btn-pause-resume'),
+      btnPauseTutorial: id('btn-pause-tutorial'),
       btnPauseQuit: id('btn-pause-quit'),
       guideBody: id('guide-body'),
 
@@ -556,7 +583,10 @@ export class HUDController {
       loadingTip: id('loading-tip'),
     };
     this._loadingHideTimer = null;
-    this._loadingTipIdx = 0;
+    this._hasShownLoadingScreen = false;
+    if (this._el.loadingTip && !this._el.loadingTip.textContent) {
+      this._el.loadingTip.textContent = pickRandomLoadingTip();
+    }
     hydrateStaticIcons(document);
     if (this._el.guideVersionBadge) {
       this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
@@ -702,15 +732,21 @@ export class HUDController {
       });
     });
 
+    el.btnTutorialLobby?.addEventListener('click', () => this.callbacks.onTutorialLobby?.());
     el.btnTutorialNext?.addEventListener('click', () => this.callbacks.onTutorialNextPart?.());
+    el.btnTutorialBack?.addEventListener('click', () => this.callbacks.onTutorialBack?.());
     el.btnTutorialSkip?.addEventListener('click', () => this.callbacks.onTutorialSkip?.());
     el.btnTutorialClose?.addEventListener('click', () => this.callbacks.onTutorialClose?.());
+    el.btnPauseTutorial?.addEventListener('click', () => {
+      this.closeGuideModal();
+      this.callbacks.onTutorialRestore?.();
+    });
     el.btnOpenGuide?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('click');
       this.openGuideModal(false);
     });
 
-    // In-match Top HUD (Hold 1s to peek info, release to close)
+    // In-match Top HUD (Hold briefly to peek info, release to close)
     el.topHud?.querySelectorAll('[data-hud-info]').forEach((btn) => {
       this._bindHoldInfo(btn, () => {
         const key = btn.dataset.hudInfo;
@@ -758,6 +794,10 @@ export class HUDController {
       this.callbacks.onUiSound?.('cancel');
       this.cancelTransientModes();
     });
+    el.btnIdleWorkers?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.selectIdleWorkers();
+    });
     el.btnPlaceCancel?.addEventListener('click', () => {
       this.callbacks.onUiSound?.('cancel');
       this.cancelTransientModes();
@@ -771,10 +811,26 @@ export class HUDController {
     el.tabBase?.addEventListener('click', () => this.openConstructMenu());
     el.tabArmy?.addEventListener('click', () => this.setActiveTab('army'));
 
+    // In landscape dual-panel, tapping empty background space in the Base sidebar returns to Construction and focuses Base tab
+    el.panelBase?.addEventListener('click', (e) => {
+      if (!this._isDesktopDualPanel()) return;
+      if (this.uiState.placementMode) return;
+      if (e.target.closest('button, input, a, .inspector-head, .queue-strip')) return;
+      const switchedTab = this.uiState.activeTab !== 'base';
+      const inInspector = this.uiState.selectedBuildingId != null || this.uiState.baseSubMode !== 'construct';
+      if (!switchedTab && !inInspector) return;
+      this.callbacks.onUiSound?.('click');
+      if (switchedTab) this.setActiveTab('base', true);
+      if (inInspector) this.deselectBuildingToConstruct();
+    });
+
     // Build Category Filter Bar (tapping an active category filter a second time clears it back to All)
     el.buildFilterBar?.querySelectorAll('[data-build-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
+        if (this._isDesktopDualPanel() && this.uiState.activeTab !== 'base') {
+          this.setActiveTab('base', true);
+        }
         const clicked = btn.dataset.buildFilter || 'all';
         this.uiState.buildFilter = clicked === this.uiState.buildFilter ? 'all' : clicked;
         this._syncBuildFilterButtons();
@@ -786,10 +842,11 @@ export class HUDController {
       });
     });
 
-    // Smooth vertical wheel -> horizontal card strip scrolling on desktop browsers
+    // Smooth vertical wheel -> horizontal card strip scrolling (mobile/narrow horizontal strip only; desktop sidebars scroll vertically)
     el.baseContent?.addEventListener(
       'wheel',
       (e) => {
+        if (this._isDesktopDualPanel()) return;
         const scroller =
           el.baseContent.querySelector('.construct-grid') ||
           el.baseContent.querySelector('.train-strip');
@@ -803,6 +860,7 @@ export class HUDController {
     el.armyRow2?.addEventListener(
       'wheel',
       (e) => {
+        if (this._isDesktopDualPanel()) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
           el.armyRow2.scrollLeft += e.deltaY;
           e.preventDefault();
@@ -817,20 +875,36 @@ export class HUDController {
       if (!d || (e.pointerId ?? 1) !== d.pointerId) return;
       const dx = e.clientX - d.startX;
       const dy = e.clientY - d.startY;
-      const deckRect = document.getElementById('command-deck')?.getBoundingClientRect?.();
+      const isDualPanel = this._isDesktopDualPanel();
 
       if (!d.dragging) {
-        if (
-          Math.abs(dx) > 12 &&
-          Math.abs(dx) > Math.abs(dy) * 1.15 &&
-          (!deckRect || e.clientY >= deckRect.top)
-        ) {
-          this._cardDrag = null;
-          return;
+        if (isDualPanel) {
+          const panelRect = this._el.panelBase?.getBoundingClientRect?.();
+          if (
+            Math.abs(dy) > 14 &&
+            Math.abs(dy) > Math.abs(dx) * 1.35 &&
+            (!panelRect || e.clientX <= panelRect.right)
+          ) {
+            this._cardDrag = null;
+            return;
+          }
+          const pulledRight = dx > 12 && Math.abs(dx) >= Math.abs(dy) * 0.75;
+          const leftPanel = Boolean(panelRect && e.clientX > panelRect.right);
+          if (!pulledRight && !leftPanel) return;
+        } else {
+          const deckRect = document.getElementById('command-deck')?.getBoundingClientRect?.();
+          if (
+            Math.abs(dx) > 12 &&
+            Math.abs(dx) > Math.abs(dy) * 1.15 &&
+            (!deckRect || e.clientY >= deckRect.top)
+          ) {
+            this._cardDrag = null;
+            return;
+          }
+          const pulledUp = dy < -12 && Math.abs(dy) >= Math.abs(dx) * 0.85;
+          const leftDeck = Boolean(deckRect && e.clientY < deckRect.top);
+          if (!pulledUp && !leftDeck) return;
         }
-        const pulledUp = dy < -12 && Math.abs(dy) >= Math.abs(dx) * 0.85;
-        const leftDeck = Boolean(deckRect && e.clientY < deckRect.top);
-        if (!pulledUp && !leftDeck) return;
 
         if (d.card.dataset.canAfford !== '1') {
           this.callbacks.onUiSound?.('error');
@@ -853,6 +927,8 @@ export class HUDController {
         const cancelRect = this._el.deckDragCancel?.getBoundingClientRect?.();
         const overCancel = Boolean(
           cancelRect &&
+            cancelRect.width > 0 &&
+            cancelRect.height > 0 &&
             e.clientX >= cancelRect.left &&
             e.clientX <= cancelRect.right &&
             e.clientY >= cancelRect.top &&
@@ -870,6 +946,8 @@ export class HUDController {
       const cancelRect = this._el.deckDragCancel?.getBoundingClientRect?.();
       const droppedOnCancel = Boolean(
         cancelRect &&
+          cancelRect.width > 0 &&
+          cancelRect.height > 0 &&
           e.clientX >= cancelRect.left &&
           e.clientX <= cancelRect.right &&
           e.clientY >= cancelRect.top &&
@@ -908,11 +986,17 @@ export class HUDController {
     el.armyRow1?.querySelectorAll('[data-subset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
+        this._activateArmyInteraction();
         this._userDeselectedArmy = false;
         const prevSubset = this.uiState.subsetMode;
         const clickedSubset = btn.dataset.subset;
         // Tapping an already-active subset chip toggles back to full ('all') selection
         const nextSubset = clickedSubset === prevSubset ? 'all' : clickedSubset;
+        if (clickedSubset === 'half') {
+          this.callbacks.onArmyMicroUsed?.(nextSubset === 'half' ? 'half' : 'subset_clear');
+        } else {
+          this.callbacks.onArmyMicroUsed?.('subset');
+        }
         if (nextSubset === 'all') {
           const hadLassoOrSquad =
             Boolean(this.uiState.lassoUnitIds) ||
@@ -948,6 +1032,7 @@ export class HUDController {
         const order = btn.dataset.order;
         if (order === ORDER_TYPES.HOLD) {
           this.callbacks.onUiSound?.('order');
+          this.callbacks.onArmyMicroUsed?.('hold');
           this._syncArmySelectionState();
           const ids = Array.from(this.uiState.selectedUnitIds);
           if (ids.length > 0) {
@@ -961,6 +1046,8 @@ export class HUDController {
           return;
         }
         this.callbacks.onUiSound?.('click');
+        this.callbacks.onArmyMicroUsed?.(order);
+        this._activateArmyInteraction();
         this.uiState.orderMode = order;
         this._syncArmyRow1Buttons();
       });
@@ -970,6 +1057,7 @@ export class HUDController {
       btn.addEventListener('click', () => {
         const targetSquad = btn.dataset.assignSquad;
         if (targetSquad !== 'A' && targetSquad !== 'B') return;
+        this._activateArmyInteraction();
         this._syncArmySelectionState();
         const ids = Array.from(this.uiState.selectedUnitIds);
         if (ids.length === 0) {
@@ -1007,6 +1095,7 @@ export class HUDController {
             unitIds: ids,
             squadName: targetSquad,
           });
+          this.callbacks.onArmyMicroUsed?.(targetSquad === 'A' ? 'squad_a' : 'squad');
           this.callbacks.onUiSound?.('confirm');
           this.showToast(`Assigned ${ids.length} → Squad ${targetSquad}`);
         }
@@ -1021,6 +1110,20 @@ export class HUDController {
 
     // Guide Modal
     el.btnCloseGuide?.addEventListener('click', () => this.closeGuideModal());
+    el.guideModal?.addEventListener('click', (e) => {
+      if (e.target === el.guideModal) {
+        this.callbacks.onUiSound?.('click');
+        this.closeGuideModal();
+      }
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (el.guideModal && !el.guideModal.classList.contains('hidden')) {
+        this.closeGuideModal();
+      } else if (el.testSettingsModal && !el.testSettingsModal.classList.contains('hidden')) {
+        this.closeTestSettingsModal();
+      }
+    });
     el.btnPauseResume?.addEventListener('click', () => this.closeGuideModal());
     el.btnPauseQuit?.addEventListener('click', () => {
       this.closeGuideModal();
@@ -1216,7 +1319,9 @@ export class HUDController {
     const defaults = {
       muted: false,
       masterVolume: 80,
+      musicVolume: 60,
       sfxVolume: 100,
+      alertsVolume: 100,
       uiVolume: 100,
       timePopups: true,
     };
@@ -1232,7 +1337,9 @@ export class HUDController {
       return {
         muted: Boolean(parsed.muted),
         masterVolume: clampPct(parsed.masterVolume, defaults.masterVolume),
+        musicVolume: clampPct(parsed.musicVolume, defaults.musicVolume),
         sfxVolume: clampPct(parsed.sfxVolume, defaults.sfxVolume),
+        alertsVolume: clampPct(parsed.alertsVolume, defaults.alertsVolume),
         uiVolume: clampPct(parsed.uiVolume, defaults.uiVolume),
         timePopups: parsed.timePopups !== false,
       };
@@ -1307,9 +1414,23 @@ export class HUDController {
       if (vl) vl.textContent = `${val}%`;
     };
     syncSlider('#set-master-vol', '#set-master-val', s.masterVolume, s.muted);
+    syncSlider('#set-music-vol', '#set-music-val', s.musicVolume, s.muted);
     syncSlider('#set-sfx-vol', '#set-sfx-val', s.sfxVolume, s.muted);
+    syncSlider('#set-alerts-vol', '#set-alerts-val', s.alertsVolume, s.muted);
     syncSlider('#set-ui-vol', '#set-ui-val', s.uiVolume, s.muted);
     this._syncFullscreenToggleDom();
+  }
+
+  isDesktopDualPanel() {
+    return this._isDesktopDualPanel();
+  }
+
+  _isDesktopDualPanel() {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 960px) and (min-aspect-ratio: 11/10)').matches
+    );
   }
 
   _isFullscreenSupported() {
@@ -1445,16 +1566,26 @@ export class HUDController {
       }
     }
 
+    el.btnTutorialBack?.classList.toggle('hidden', isCompleted || !tutState.canGoBack);
     el.btnTutorialSkip?.classList.toggle('hidden', isCompleted);
+    el.btnTutorialLobby?.classList.toggle('hidden', !(isCompleted && Boolean(tutState.nextPartId)));
     if (el.btnTutorialNext) {
       el.btnTutorialNext.classList.toggle('hidden', !isCompleted);
       if (isCompleted) {
-        const nextKey = tutState.nextPartId ? 'next' : 'lobby';
+        const nextKey =
+          tutState.nextPartId === 'part6_skirmish'
+            ? 'pick_race'
+            : tutState.nextPartId
+              ? 'next'
+              : 'lobby';
         if (el.btnTutorialNext.dataset.nextKey !== nextKey) {
           el.btnTutorialNext.dataset.nextKey = nextKey;
-          el.btnTutorialNext.innerHTML = tutState.nextPartId
-            ? `${renderIcon('play', 'ico-sm')}<span>Next Part</span>`
-            : `${renderIcon('trophy', 'ico-sm')}<span>Lobby</span>`;
+          el.btnTutorialNext.innerHTML =
+            nextKey === 'pick_race'
+              ? `${renderIcon('play', 'ico-sm')}<span>Pick Race</span>`
+              : nextKey === 'next'
+                ? `${renderIcon('play', 'ico-sm')}<span>Next Part</span>`
+                : `${renderIcon('trophy', 'ico-sm')}<span>Lobby</span>`;
         }
       }
     }
@@ -1462,6 +1593,12 @@ export class HUDController {
     this.uiState.tutorialBeacon = isCompleted ? null : tutState.beacon || null;
     this._lastTutUiTarget = isCompleted ? null : tutState.uiTarget || null;
     this._updateTutorialPointer(this._lastTutUiTarget);
+  }
+
+  setTutorialRestoreAvailable(available) {
+    const show = Boolean(available);
+    this._el.btnPauseTutorial?.classList.toggle('hidden', !show);
+    this._el.inmatchPauseBar?.classList.toggle('has-restore', show);
   }
 
   _updateTutorialPointer(uiTarget) {
@@ -1644,13 +1781,13 @@ export class HUDController {
         el.loadingF0Ico.innerHTML = renderIcon(f0?.id || 'vanguard', 'ico-lg');
       }
       if (el.loadingF0Name) {
-        el.loadingF0Name.textContent = f0?.name || 'Terran Vanguard';
+        el.loadingF0Name.textContent = f0?.name || 'Vanguard Mechs';
       }
       if (el.loadingF1Ico) {
         el.loadingF1Ico.innerHTML = renderIcon(f1?.id || 'swarm', 'ico-lg');
       }
       if (el.loadingF1Name) {
-        el.loadingF1Name.textContent = f1?.name || 'Kryll Swarm';
+        el.loadingF1Name.textContent = f1?.name || 'Verdant Mutants';
       }
     }
 
@@ -1661,17 +1798,13 @@ export class HUDController {
     }
 
     if (el.loadingTip) {
-      const LOADING_TIPS = [
-        'Tip: Capture the center Watchtower to spot enemy pushes early.',
-        'Tip: Build extra workers early so your Minerals & Gas never stall.',
-        'Tip: Tap Army -> 50% Split to flank or defend two lanes at once.',
-        'Tip: Use Commander Powers in the top bar to scout Fog of War or boost output.',
-        'Tip: Expand to the Gold mineral patch when your main base fills up.',
-      ];
-      const tip = LOADING_TIPS[this._loadingTipIdx % LOADING_TIPS.length];
-      this._loadingTipIdx += 1;
-      el.loadingTip.textContent = tip;
+      const keepInitialStartupTip =
+        !this._hasShownLoadingScreen && mode === 'startup' && Boolean(el.loadingTip.textContent);
+      if (!keepInitialStartupTip) {
+        el.loadingTip.textContent = pickRandomLoadingTip(el.loadingTip.textContent);
+      }
     }
+    this._hasShownLoadingScreen = true;
 
     this.updateLoadingProgress(progress, status);
   }
@@ -1716,6 +1849,7 @@ export class HUDController {
     this.hidePostMatch();
     this.closeGuideModal();
     this.setTestSettingsState(null);
+    this._el.btnIdleWorkers?.classList.add('hidden');
     this._el.lobbyScreen?.classList.remove('hidden');
     this._el.gameScreen?.classList.add('hidden');
   }
@@ -1768,6 +1902,7 @@ export class HUDController {
     this.hidePostMatch();
     this.closeGuideModal();
     this.closeTestSettingsModal();
+    this._el.btnIdleWorkers?.classList.add('hidden');
 
     this._el.lobbyScreen?.classList.add('hidden');
     this._el.gameScreen?.classList.remove('hidden');
@@ -1820,6 +1955,18 @@ export class HUDController {
     this._updateOverlayBars();
   }
 
+  _activateArmyInteraction() {
+    if (this.uiState.activeTab !== 'army') {
+      this.uiState.activeTab = 'army';
+      this._el.tabBase?.classList.remove('active');
+      this._el.tabArmy?.classList.add('active');
+      this._el.panelBase?.classList.add('hidden');
+      this._el.panelArmy?.classList.remove('hidden');
+    }
+    this.uiState.placementMode = null;
+    this.uiState.settingRally = false;
+  }
+
   _syncBuildFilterButtons() {
     const bar = this._el.buildFilterBar;
     if (!bar) return;
@@ -1849,6 +1996,7 @@ export class HUDController {
     this.uiState.selectedBuildingId = null;
     this.uiState.baseSubMode = 'construct';
     this.uiState.settingRally = false;
+    this._constructLayoutSig = '';
     this._lastBaseSig = '';
     if (this._latestSnapshot) {
       this._updateBasePanel(this._latestSnapshot);
@@ -1922,6 +2070,7 @@ export class HUDController {
     this._updateOverlayBars();
     const uDef = getUnitDef(factionId, typeId);
     const label = uDef?.name || typeId;
+    this.callbacks.onArmyMicroUsed?.('isolate');
     this.showToast(`Selected ${label}s only`, 1300);
   }
 
@@ -1967,19 +2116,19 @@ export class HUDController {
         return {
           title: `${renderIcon('gas', 'ico-sm')}<span>Gas</span>`,
           body: isSwarm
-            ? 'Advanced tech resource harvested by building an Extractor on a green Gas Geyser (auto-assigns 2 Drones).'
+            ? 'Advanced tech resource harvested by building a Root Siphon on a green Gas Geyser (auto-assigns 2 Root-Tenders).'
             : isLotus
               ? 'Advanced tech resource harvested by building a Chi Well on a green Gas Geyser (auto-assigns 2 Initiates).'
-              : 'Advanced tech resource harvested by building a Refinery on a green Gas Geyser (auto-assigns 2 SCVs).',
+              : 'Advanced tech resource harvested by building a Gas Rig on a green Gas Geyser (auto-assigns 2 Worker Bots).',
         };
       case 'supply':
         return {
           title: `${renderIcon('supply', 'ico-sm')}<span>Capacity (Used / Max)</span>`,
           body: isSwarm
-            ? 'Current army size vs max Capacity. Build Bio-Pods (+10 capacity + Bio-Creep) or Hatcheries (+12) to train more units.'
+            ? 'Current army size vs max Capacity. Build Amber Lanterns (+10 capacity + Bio-Roots) or Heart-Trees (+12) to grow more units.'
             : isLotus
               ? 'Current army size vs max Capacity. Build Spirit Shrines (+10 capacity + Spirit Warp-In) or Monasteries (+12) to train more units.'
-              : 'Current army size vs max Capacity. Build Capacity Depots (+10 capacity, auto-lower for allies) or Command Centers (+12) to train more units.',
+              : 'Current army size vs max Capacity. Build Capacity Vaults (+10 capacity, auto-lower for allies) or Citadel Cores (+12) to build more units.',
         };
       case 'energy':
         return {
@@ -1988,8 +2137,19 @@ export class HUDController {
         };
       case 'clock':
         return {
-          title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock &amp; Win Conditions</span>`,
-          body: 'Win instantly by destroying ALL enemy Main Bases! At 3:30 -> 2X Overtime (double mining & energy, Sudden Death) with a live countdown to Tiebreaker. At 6:00 -> Tiebreaker drains base HP until the stronger base wins.',
+          title: `${renderIcon('clock', 'ico-sm')}<span>Match Clock &amp; Win Rules</span>`,
+          body: 'Match Phases: 0:00–3:30 Normal | 3:30–6:00 2X Overtime (2x mining & energy) | 6:00–6:15 Tiebreaker (Main Bases drain HP). Win Conditions: Destroy all enemy Main Bases to win. In Tiebreaker, the last Main Base standing wins — if both survive at 6:15, higher Main Base HP wins.',
+          bodyHtml:
+            '<div class="hud-info-sections">' +
+            '<div class="hud-info-section">' +
+            '<div class="hud-info-label">Match Phases</div>' +
+            '<div class="hud-info-text"><strong>0:00–3:30</strong> Normal &middot; <strong>3:30–6:00</strong> 2X Overtime (2x mining &amp; energy) &middot; <strong>6:00–6:15</strong> Tiebreaker (Main Bases drain HP)</div>' +
+            '</div>' +
+            '<div class="hud-info-section">' +
+            '<div class="hud-info-label">Win Conditions</div>' +
+            '<div class="hud-info-text">Destroy all enemy Main Bases to win. In <strong>Tiebreaker</strong>, the last Main Base standing wins — if both survive at 6:15, higher Main Base HP wins.</div>' +
+            '</div>' +
+            '</div>',
         };
       default:
         return null;
@@ -2007,7 +2167,7 @@ export class HUDController {
 
   _bindHoldInfo(targetEl, onHoldFire) {
     if (!targetEl) return;
-    const HOLD_MS = 1000;
+    const HOLD_MS = 350;
     let timer = null;
     let startX = 0;
     let startY = 0;
@@ -2176,6 +2336,7 @@ export class HUDController {
     const def = getBuildingDef(factionId, buildingTypeId);
     if (!def) return;
 
+    this.setActiveTab('base', true);
     this.uiState.targetingAbility = null;
     this.uiState.settingRally = false;
     this.uiState.placementMode = {
@@ -2262,7 +2423,8 @@ export class HUDController {
       'tone-overtime-warn',
       'tone-overtime',
       'tone-tiebreaker-warn',
-      'tone-tiebreaker'
+      'tone-tiebreaker',
+      'tone-solo'
     );
     banner.classList.add(`tone-${tone}`);
     // Retrigger pop animation smoothly
@@ -2350,7 +2512,10 @@ export class HUDController {
       this._el.armyTabCount.textContent = String(friendlyUnits.length);
     }
 
-    if (this.uiState.activeTab === 'base') {
+    if (this._isDesktopDualPanel()) {
+      this._updateBasePanel(snapshot);
+      this._updateArmyPanel(snapshot);
+    } else if (this.uiState.activeTab === 'base') {
       this._syncArmySelectionState();
       this._updateBasePanel(snapshot);
     } else {
@@ -2358,6 +2523,7 @@ export class HUDController {
     }
 
     this._updateOverlayBars();
+    this._updateIdleWorkerButton(snapshot);
 
     if (this._lastTutUiTarget) {
       this._updateTutorialPointer(this._lastTutUiTarget);
@@ -2634,7 +2800,7 @@ export class HUDController {
         card.className = 'build-card';
         card.dataset.cat = def.category || 'base';
         card.dataset.buildType = typeId;
-        card.title = `${def.name} (Hold 1s for info)`;
+        card.title = `${def.name} (Hold for info)`;
 
         card.innerHTML = `
           <div class="bc-top">
@@ -2807,7 +2973,7 @@ export class HUDController {
       actions.className = 'inspector-actions';
 
       let rallyBtn = null;
-      if (def.trains?.length > 0 && building.isConstructed) {
+      if (def.trains?.length > 0) {
         rallyBtn = document.createElement('button');
         rallyBtn.type = 'button';
         rallyBtn.dataset.action = 'set-rally';
@@ -2823,6 +2989,7 @@ export class HUDController {
 
       const salvageBtn = document.createElement('button');
       salvageBtn.type = 'button';
+      salvageBtn.dataset.action = 'salvage';
       salvageBtn.className = 'chunky-btn btn-xs btn-coral';
       salvageBtn.innerHTML = `${renderIcon('salvage', 'ico-sm')}<span>Salvage</span>`;
       salvageBtn.addEventListener('click', () => {
@@ -2833,6 +3000,7 @@ export class HUDController {
           buildingId: building.id,
         });
         this.uiState.selectedBuildingId = null;
+        this.uiState.settingRally = false;
         this.uiState.baseSubMode = 'construct';
         this._lastBaseSig = '';
         this._updateOverlayBars();
@@ -2876,7 +3044,14 @@ export class HUDController {
       if (!building.isConstructed) {
         const note = document.createElement('div');
         note.style.cssText = 'font-size:11.5px;font-weight:500;color:#475569;padding:6px;';
-        note.textContent = 'Constructing... Units & Rally unlock when complete!';
+        if (def.trains?.length > 0) {
+          const isLotusWarp = building.factionId === 'lotus' && !building.isMainBase;
+          note.textContent = isLotusWarp
+            ? 'Constructing... Units unlock when complete. Set Warp is available now!'
+            : 'Constructing... Units unlock when complete. Set Rally is available now!';
+        } else {
+          note.textContent = 'Constructing... Unlocks when complete!';
+        }
         strip.appendChild(note);
       } else {
         for (const unitId of def.trains || []) {
@@ -3204,6 +3379,7 @@ export class HUDController {
       this._armyLayoutSig = armyLayoutSig;
       this._armyCardRefs.clear();
       const prevArmyScroll = row2.scrollLeft;
+      const prevArmyScrollTop = row2.scrollTop;
       row2.innerHTML = '';
 
       // [ALL ARMY (N)] card
@@ -3221,6 +3397,7 @@ export class HUDController {
       `;
       allCard.addEventListener('click', () => {
         this.callbacks.onUiSound?.('select');
+        this._activateArmyInteraction();
         const snap = this._latestSnapshot;
         const vt = snap?.viewerTeam === 1 ? 1 : 0;
         const curUnits = snap ? this._getFriendlyUnits(snap, vt) : [];
@@ -3282,6 +3459,7 @@ export class HUDController {
         `;
         sqCard.addEventListener('click', () => {
           this.callbacks.onUiSound?.('select');
+          this._activateArmyInteraction();
           if (this.uiState.subsetMode === sqMode) {
             this.uiState.subsetMode = 'all';
             this.uiState.allArmyMode = false;
@@ -3348,6 +3526,7 @@ export class HUDController {
             this.callbacks.onUiSound?.('select');
           }
 
+          this._activateArmyInteraction();
           const next = applyTroopCardSelection(this.uiState, typeId, { isDoubleTap });
           this.uiState.allArmyMode = next.allArmyMode;
           this.uiState.lassoUnitIds = next.lassoUnitIds;
@@ -3375,6 +3554,7 @@ export class HUDController {
         row2.appendChild(card);
       }
       row2.scrollLeft = prevArmyScroll;
+      row2.scrollTop = prevArmyScrollTop;
     }
 
     // Update ALL ARMY + conditional Squad A/B + individual cards in-place
@@ -3511,7 +3691,7 @@ export class HUDController {
         btn.type = 'button';
         btn.className = 'mini-chip chip-ability';
         btn.dataset.unitAbilityId = ab.id;
-        btn.title = `${ab.name} (Hold 1s for info)`;
+        btn.title = `${ab.name} (Hold for info)`;
         this._bindHoldInfo(btn, () => {
           this.callbacks.onUiSound?.('click');
           const cdTxt = ab.cooldown ? `CD ${ab.cooldown}s` : '';
@@ -3632,26 +3812,75 @@ export class HUDController {
     }
 
     // Floating prompt chip
-    if (!el.arenaPromptChip || !el.arenaPromptText) return;
-    if (ta) {
-      el.arenaPromptText.textContent = `Tap map for ${ta.name}`;
-      el.arenaPromptChip.classList.remove('hidden');
-      el.btnPromptCancel?.classList.remove('hidden');
-      return;
+    if (el.arenaPromptChip && el.arenaPromptText) {
+      if (ta) {
+        el.arenaPromptText.textContent = `Tap map for ${ta.name}`;
+        el.arenaPromptChip.classList.remove('hidden');
+        el.btnPromptCancel?.classList.remove('hidden');
+      } else if (this.uiState.settingRally) {
+        const snap = this._latestSnapshot;
+        const selB = (snap?.entities || []).find((e) => e.id === this.uiState.selectedBuildingId);
+        const isLotusWarp = selB?.factionId === 'lotus' && !selB?.isMainBase;
+        el.arenaPromptText.textContent = isLotusWarp
+          ? 'Tap inside Magenta Aura to Warp-In (or map to Rally)'
+          : 'Tap map to set Rally Point';
+        el.arenaPromptChip.classList.remove('hidden');
+        el.btnPromptCancel?.classList.remove('hidden');
+      } else {
+        el.arenaPromptChip.classList.add('hidden');
+      }
+      el.arenaWrap?.classList.toggle(
+        'has-prompt-chip',
+        !el.arenaPromptChip.classList.contains('hidden')
+      );
+    } else {
+      el.arenaWrap?.classList.remove('has-prompt-chip');
     }
-    if (this.uiState.settingRally) {
-      const snap = this._latestSnapshot;
-      const selB = (snap?.entities || []).find((e) => e.id === this.uiState.selectedBuildingId);
-      const isLotusWarp = selB?.factionId === 'lotus' && !selB?.isMainBase;
-      el.arenaPromptText.textContent = isLotusWarp
-        ? 'Tap inside Magenta Aura to Warp-In (or map to Rally)'
-        : 'Tap map to set Rally Point';
-      el.arenaPromptChip.classList.remove('hidden');
-      el.btnPromptCancel?.classList.remove('hidden');
-      return;
+  }
+
+  _updateIdleWorkerButton(snapshot) {
+    const btn = this._el.btnIdleWorkers;
+    if (!btn) return;
+    const viewerTeam = snapshot?.viewerTeam === 1 ? 1 : 0;
+    const idleIds = getIdleWorkerIds(snapshot?.entities, viewerTeam);
+    const shouldShow = idleIds.length > 0 && snapshot?.status === MATCH_STATUS.PLAYING;
+    btn.classList.toggle('hidden', !shouldShow);
+    if (!shouldShow) return;
+
+    if (this._el.idleWorkerCount) {
+      const cntText = String(idleIds.length);
+      if (this._el.idleWorkerCount.textContent !== cntText) {
+        this._el.idleWorkerCount.textContent = cntText;
+      }
     }
 
-    el.arenaPromptChip.classList.add('hidden');
+    const factionId = snapshot?.factionId || this.lobbyConfig.playerFaction || 'vanguard';
+    const workerIconKey =
+      factionId === 'swarm' ? 'drone' : factionId === 'lotus' ? 'initiate' : 'scv';
+    if (this._el.idleWorkerIco && this._el.idleWorkerIco.dataset.icoKey !== workerIconKey) {
+      this._el.idleWorkerIco.dataset.icoKey = workerIconKey;
+      this._el.idleWorkerIco.innerHTML = renderIcon(workerIconKey, 'ico-sm');
+    }
+
+    const ariaLabel = `Select ${idleIds.length} idle worker${idleIds.length === 1 ? '' : 's'}`;
+    if (btn.getAttribute('aria-label') !== ariaLabel) {
+      btn.setAttribute('aria-label', ariaLabel);
+    }
+  }
+
+  selectIdleWorkers() {
+    const snap = this._latestSnapshot;
+    const viewerTeam = snap?.viewerTeam === 1 ? 1 : 0;
+    const idleIds = getIdleWorkerIds(snap?.entities, viewerTeam);
+    if (idleIds.length === 0) {
+      this._updateIdleWorkerButton(snap);
+      return [];
+    }
+    this.cancelTransientModes();
+    this.applyLassoSelection(idleIds);
+    this.callbacks.onUiSound?.('select');
+    this.callbacks.onIdleWorkersSelected?.(idleIds);
+    return idleIds;
   }
 
   // ==================== GUIDE / PAUSE MODAL ====================
@@ -3726,10 +3955,26 @@ export class HUDController {
 
             <div class="settings-row-stack">
               <div class="settings-row-head">
+                <label class="settings-label" for="set-music-vol">Music</label>
+                <span id="set-music-val" class="settings-val">${s.musicVolume}%</span>
+              </div>
+              <input id="set-music-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.musicVolume}" ${s.muted ? 'disabled' : ''}>
+            </div>
+
+            <div class="settings-row-stack">
+              <div class="settings-row-head">
                 <label class="settings-label" for="set-sfx-vol">Battle SFX</label>
                 <span id="set-sfx-val" class="settings-val">${s.sfxVolume}%</span>
               </div>
               <input id="set-sfx-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.sfxVolume}" ${s.muted ? 'disabled' : ''}>
+            </div>
+
+            <div class="settings-row-stack">
+              <div class="settings-row-head">
+                <label class="settings-label" for="set-alerts-vol">Alerts &amp; Stingers</label>
+                <span id="set-alerts-val" class="settings-val">${s.alertsVolume}%</span>
+              </div>
+              <input id="set-alerts-vol" class="settings-slider" type="range" min="0" max="100" step="5" value="${s.alertsVolume}" ${s.muted ? 'disabled' : ''}>
             </div>
 
             <div class="settings-row-stack">
@@ -3760,7 +4005,7 @@ export class HUDController {
         if (!nextMuted) this.callbacks.onUiSound?.('click');
       });
 
-      const bindSlider = (sel, key, previewSound) => {
+      const bindSlider = (sel, key, previewBus, previewSound) => {
         const input = body.querySelector(sel);
         if (!input) return;
         input.addEventListener('input', () => {
@@ -3773,14 +4018,20 @@ export class HUDController {
         });
         input.addEventListener('change', () => {
           if (!this._settings.muted && previewSound) {
-            this.callbacks.onUiSound?.(previewSound);
+            if (typeof this.callbacks.onAudioPreview === 'function') {
+              this.callbacks.onAudioPreview(previewBus, previewSound);
+            } else {
+              this.callbacks.onUiSound?.(previewSound);
+            }
           }
         });
       };
 
-      bindSlider('#set-master-vol', 'masterVolume', 'confirm');
-      bindSlider('#set-sfx-vol', 'sfxVolume', 'confirm');
-      bindSlider('#set-ui-vol', 'uiVolume', 'click');
+      bindSlider('#set-master-vol', 'masterVolume', 'sfx', 'confirm');
+      bindSlider('#set-music-vol', 'musicVolume', null, null);
+      bindSlider('#set-sfx-vol', 'sfxVolume', 'sfx', 'laser');
+      bindSlider('#set-alerts-vol', 'alertsVolume', 'alerts', 'upgrade_complete');
+      bindSlider('#set-ui-vol', 'uiVolume', 'ui', 'click');
 
       body.querySelector('#set-fullscreen-toggle')?.addEventListener('click', () => {
         this.callbacks.onUiSound?.('click');
@@ -3817,9 +4068,9 @@ export class HUDController {
         <div class="guide-box">
           <h4>${renderIcon('vanguard', 'ico-sm')} Faction Signatures</h4>
           <ul>
-            <li><b>Terran Vanguard:</b> <b>Capacity Depots</b> auto-lower for friendly ground units and block enemies. Medics heal bio troops, Siege Tanks fire long-range AoE artillery, and <b>M.U.L.E. Drop</b> super-mines minerals.</li>
-            <li><b>Kryll Swarm:</b> Hatcheries &amp; Bio-Pods spread <b>Bio-Creep</b> (+22% speed &amp; passive HP regen). <b>Buglings</b> hatch in twins (×2), Mutalisks bounce glaives, and <b>Swarm Frenzy</b> supercharges your entire army.</li>
-            <li><b>Lotus Covenant:</b> Every unit &amp; building has regenerating <b>Chi Shields</b> (recharges out of combat). Monasteries &amp; Spirit Shrines project a <b>Magenta Warp Field</b> — tap <b>Set Warp</b> on a Sanctum, Hall, or Pagoda inside that aura to spawn monks directly at the frontline!</li>
+            <li><b>Vanguard Mechs:</b> <b>Capacity Vaults</b> auto-lower for friendly ground units and block enemies. Medics heal bio troops, Mecha Tanks fire long-range AoE artillery in Siege Mode, and <b>Mega Worker Drop</b> super-mines minerals.</li>
+            <li><b>Verdant Mutants:</b> Heart-Trees &amp; Amber Lanterns spread <b>Bio-Roots</b> (+22% speed &amp; passive HP regen). <b>Thorn-Hounds</b> spawn in twins (×2), Canopy-Bats bounce razor leaves, and <b>Wild Overgrowth</b> supercharges your entire army.</li>
+            <li><b>Lotus Monks:</b> Every unit &amp; building has regenerating <b>Chi Shields</b> (recharges out of combat). Monasteries &amp; Spirit Shrines project a <b>Magenta Warp Field</b> — tap <b>Set Warp</b> on a Sanctum, Hall, or Pagoda inside that aura to spawn monks directly at the frontline!</li>
           </ul>
         </div>
       `;
@@ -4063,6 +4314,7 @@ export class HUDController {
     if (this._el.baseContent) this._el.baseContent.innerHTML = '';
     this._lastTroopCardTap = null;
     this._syncArmyRow1Buttons();
+    this._el.btnIdleWorkers?.classList.add('hidden');
   }
 
   setTestSettingsState(state) {

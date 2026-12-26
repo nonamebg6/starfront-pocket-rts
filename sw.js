@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v95';
+const CACHE_NAME = 'starfront-pocket-v127';
 
 const PRECACHE_URLS = [
   '/',
@@ -33,6 +33,7 @@ const PRECACHE_URLS = [
   '/assets/sprites/lotus/skymonk.png',
   '/assets/sprites/lotus/avatar.png',
   '/assets/characters/lotus/monk_lotus_squad_bundle.json',
+  '/assets/characters/lotus/monk_lotus_enemy_squad_bundle.json',
   '/assets/characters/lotus/lotus_apex_squad_bundle.json',
   '/assets/characters/vanguard/vanguard_squad_bundle.json',
   '/assets/characters/swarm/swarm_squad_bundle.json',
@@ -43,6 +44,7 @@ const PRECACHE_URLS = [
   '/balance.js',
   '/src/main.js',
   '/src/data/constants.js',
+  '/src/data/attackTiming.js',
   '/src/data/factions.js',
   '/src/data/maps.js',
   '/src/sim/FogOfWar.js',
@@ -50,12 +52,17 @@ const PRECACHE_URLS = [
   '/src/sim/CombatSystem.js',
   '/src/sim/GameWorld.js',
   '/src/ai/AICommander.js',
+  '/src/audio/AudioManifest.js',
+  '/src/audio/MusicPatterns.js',
+  '/src/audio/SynthVoices.js',
+  '/src/audio/MusicEngine.js',
   '/src/audio/SoundEngine.js',
   '/src/net/NetClient.js',
   '/src/render/ArenaRenderer.js',
   '/src/render/CharacterBundleRenderer.js',
   '/src/input/InputController.js',
   '/src/ui/HUDController.js',
+  '/src/ui/loading-tips.js',
   '/src/ui/Icons.js',
   '/src/ui/TutorialController.js',
   '/src/ui/orbit-art.js',

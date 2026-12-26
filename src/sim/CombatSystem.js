@@ -1,6 +1,53 @@
 import { BALANCE } from '../../balance.js';
-import { ENTITY_KINDS, ORDER_TYPES, TILE_SIZE } from '../data/constants.js';
+import {
+  getProjectileTravelDuration,
+  resolveUnitAttackTiming,
+} from '../data/attackTiming.js';
+import {
+  ENTITY_KINDS,
+  ORDER_TYPES,
+  TILE_SIZE,
+  WORLD_HEIGHT,
+  WORLD_WIDTH,
+} from '../data/constants.js';
 import { getFaction, getUnitDef } from '../data/factions.js';
+
+const MELEE_ATTACK_TYPES = new Set(['melee', 'cleave', 'chi_strike']);
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function getMeleeContactPoint(attacker, target, angle) {
+  if (target.kind === ENTITY_KINDS.BUILDING) {
+    const bx = target.tileX * TILE_SIZE;
+    const by = target.tileY * TILE_SIZE;
+    const bw = target.tileW * TILE_SIZE;
+    const bh = target.tileH * TILE_SIZE;
+    const cx = Math.max(bx, Math.min(attacker.x, bx + bw));
+    const cy = Math.max(by, Math.min(attacker.y, by + bh));
+    return {
+      x: cx + Math.cos(angle) * 2.5,
+      y: cy + Math.sin(angle) * 2.5,
+    };
+  }
+  const inset = Math.min(target.radius || 10, 10) * 0.52;
+  return {
+    x: target.x - Math.cos(angle) * inset,
+    y: target.y - Math.sin(angle) * inset,
+  };
+}
+
+function hashIdUnitOffset(id) {
+  const str = String(id || '');
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const unit = ((h >>> 0) / 4294967295) * 2 - 1;
+  return unit * 0.85;
+}
 
 function distToEntityEdge(attacker, target) {
   if (target.kind === ENTITY_KINDS.BUILDING) {
@@ -160,6 +207,7 @@ export class CombatSystem {
       damage,
       range,
       cooldown: baseAttack.cooldown / rateMult,
+      firstAttackDelay: Math.max(0, Number(baseAttack.firstAttackDelay) || 0) / rateMult,
     };
   }
 
@@ -167,9 +215,23 @@ export class CombatSystem {
     return target.isFlying ? Boolean(effAttack.canTargetAir) : Boolean(effAttack.canTargetGround);
   }
 
-  _findBestTarget(world, attacker, effAttack, maxDist) {
+  _getTargetPriorityPenalty(candidate) {
+    const penalties = BALANCE.combat.targetPriorityPenalties || {};
+    if (candidate.kind === ENTITY_KINDS.BUILDING) {
+      return candidate.isStaticDefense && candidate.isConstructed
+        ? (penalties.defense ?? 400)
+        : (penalties.building ?? 1200);
+    }
+    if (candidate.isWorker) {
+      return penalties.worker ?? 800;
+    }
+    return penalties.combat ?? 0;
+  }
+
+  _findBestTarget(world, attacker, effAttack, maxDist, currentTargetId = attacker.autoTargetId) {
     let best = null;
     let bestScore = Infinity;
+    const stickinessBias = BALANCE.combat.targetStickinessBias ?? 28;
 
     for (const candidate of world.entities) {
       if (candidate.isDead || candidate.hp <= 0) continue;
@@ -180,9 +242,13 @@ export class CombatSystem {
       const d = distToEntityEdge(attacker, candidate);
       if (d > maxDist) continue;
 
-      // Prefer enemy units over buildings, then closer / lower HP targets.
-      const kindPenalty = candidate.kind === ENTITY_KINDS.BUILDING ? 200 : 0;
-      const score = d + kindPenalty + candidate.hp * 0.05;
+      const penalty = this._getTargetPriorityPenalty(candidate);
+      const stickiness =
+        currentTargetId && candidate.id === currentTargetId && d <= effAttack.range
+          ? stickinessBias
+          : 0;
+      const hpTerm = (candidate.hp + (candidate.shield || 0)) * 0.05;
+      const score = d + penalty + hpTerm - stickiness;
       if (score < bestScore) {
         bestScore = score;
         best = candidate;
@@ -191,15 +257,214 @@ export class CombatSystem {
     return best;
   }
 
-  _applyDamage(world, attackerTeam, target, dmg, rawDamage = null) {
+  _revealShooterFromFog(world, shooter, revealToTeam) {
+    if (!shooter || shooter.isDead || shooter.hp <= 0) return;
+    if (revealToTeam !== 0 && revealToTeam !== 1) return;
+    if (shooter.team === revealToTeam) return;
+
+    const radius = BALANCE.combat.firingRevealRadius ?? 48;
+    const duration = BALANCE.combat.firingRevealDurationSec ?? 1.5;
+    if (radius <= 0 || duration <= 0) return;
+
+    const existing = world.firingReveals.find(
+      (fr) => fr.team === revealToTeam && fr.shooterId === shooter.id
+    );
+    if (existing) {
+      existing.x = shooter.x;
+      existing.y = shooter.y;
+      existing.radius = radius;
+      existing.duration = duration;
+      existing.remaining = duration;
+    } else if (!world.fog.isWorldVisibleToTeam(revealToTeam, shooter.x, shooter.y)) {
+      world.firingReveals.push({
+        team: revealToTeam,
+        shooterId: shooter.id,
+        x: shooter.x,
+        y: shooter.y,
+        radius,
+        duration,
+        remaining: duration,
+      });
+    } else {
+      return;
+    }
+
+    if (world.fog.enabled) {
+      world.fog._revealCircle(
+        world.fog.getGridForTeam(revealToTeam),
+        shooter.x,
+        shooter.y,
+        radius
+      );
+      if (shooter.kind === ENTITY_KINDS.BUILDING) {
+        world.fog._updateGhostsForTeam(revealToTeam, world);
+      }
+    }
+  }
+
+  _getMeleeApproachPoint(world, entity, effAttack, target) {
+    const maxMeleeRange = BALANCE.combat.meleeWrapMaxRange ?? 36;
+    if (effAttack.range > maxMeleeRange || entity.isSieged) {
+      return { x: target.x, y: target.y };
+    }
+
+    const baseAngle = Math.atan2(entity.y - target.y, entity.x - target.x);
+    const angle = baseAngle + hashIdUnitOffset(entity.id);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const outDist = Math.min((entity.radius || 8) + effAttack.range * 0.45, effAttack.range * 0.78);
+
+    let wx;
+    let wy;
+    if (target.kind === ENTITY_KINDS.BUILDING) {
+      const halfW = (target.tileW * TILE_SIZE) * 0.5;
+      const halfH = (target.tileH * TILE_SIZE) * 0.5;
+      const tx = Math.abs(dx) > 1e-6 ? halfW / Math.abs(dx) : Infinity;
+      const ty = Math.abs(dy) > 1e-6 ? halfH / Math.abs(dy) : Infinity;
+      const tEdge = Math.min(tx, ty);
+      wx = clamp(target.x + dx * (tEdge + outDist), 12, WORLD_WIDTH - 12);
+      wy = clamp(target.y + dy * (tEdge + outDist), 12, WORLD_HEIGHT - 12);
+    } else {
+      const ringR = (target.radius || 10) + outDist;
+      wx = clamp(target.x + dx * ringR, 12, WORLD_WIDTH - 12);
+      wy = clamp(target.y + dy * ringR, 12, WORLD_HEIGHT - 12);
+    }
+
+    if (!entity.isFlying) {
+      const col = Math.floor(wx / TILE_SIZE);
+      const row = Math.floor(wy / TILE_SIZE);
+      if (!world.pathing.isTileWalkable(entity.team, col, row)) {
+        return { x: target.x, y: target.y };
+      }
+    }
+    return { x: wx, y: wy };
+  }
+
+  _getPassiveTeam(world) {
+    return world.passiveTeam === 0 || world.passiveTeam === 1
+      ? world.passiveTeam
+      : world.passiveEnemy
+        ? 1
+        : null;
+  }
+
+  _broadcastCallForHelp(world, victim, attackerTeam, attackerEntity = null, threatX = null, threatY = null) {
+    if (!victim || (victim.team !== 0 && victim.team !== 1)) return;
+    if (victim.team === attackerTeam) return;
+    if (this._getPassiveTeam(world) === victim.team) return;
+
+    const cooldown = BALANCE.combat.callForHelpCooldownSec ?? 0.75;
+    if (world.time - (victim._lastShoutAt ?? -999) < cooldown) return;
+    victim._lastShoutAt = world.time;
+
+    const baseRadius =
+      victim.kind === ENTITY_KINDS.BUILDING
+        ? (BALANCE.combat.callForHelpBuildingRadius ?? 200)
+        : (BALANCE.combat.callForHelpRadius ?? 175);
+    if (baseRadius <= 0) return;
+
+    const hasVisibleAttacker = Boolean(
+      attackerEntity &&
+        !attackerEntity.isDead &&
+        attackerEntity.hp > 0 &&
+        world.fog.isWorldVisibleToTeam(victim.team, attackerEntity.x, attackerEntity.y)
+    );
+
+    let rx = victim.x;
+    let ry = victim.y;
+    if (hasVisibleAttacker) {
+      rx = attackerEntity.x;
+      ry = attackerEntity.y;
+    } else if (
+      threatX != null &&
+      threatY != null &&
+      world.fog.isWorldVisibleToTeam(victim.team, threatX, threatY)
+    ) {
+      rx = threatX;
+      ry = threatY;
+    }
+
+    const shoutReach = baseRadius + (victim.radius || 0);
+    const shoutReachSq = shoutReach * shoutReach;
+
+    for (const ally of world.entities) {
+      if (
+        ally.kind !== ENTITY_KINDS.UNIT ||
+        ally.isDead ||
+        ally.hp <= 0 ||
+        ally.team !== victim.team
+      ) {
+        continue;
+      }
+      if (
+        ally.order !== ORDER_TYPES.IDLE ||
+        ally.isWorker ||
+        ally.isMule ||
+        ally.isBurrowed ||
+        ally.isSieged ||
+        ally.pendingAbility
+      ) {
+        continue;
+      }
+
+      const dx = ally.x - victim.x;
+      const dy = ally.y - victim.y;
+      if (dx * dx + dy * dy > shoutReachSq) continue;
+
+      if (ally.isHealer && ally.heal) {
+        // Idle Medics rally toward injured biological allies (not the enemy) to start healing
+        if (
+          ally.id === victim.id ||
+          ally.healTargetId != null ||
+          victim.kind !== ENTITY_KINDS.UNIT ||
+          !victim.isBiological ||
+          dx * dx + dy * dy <= ally.heal.range * ally.heal.range
+        ) {
+          continue;
+        }
+        ally.guardPos = { x: ally.x, y: ally.y };
+        ally.order = ORDER_TYPES.ATTACK_MOVE;
+        ally.targetX = victim.x;
+        ally.targetY = victim.y;
+        ally.moveTarget = { x: victim.x, y: victim.y };
+        ally.wantsMove = true;
+        ally._pathGoal = null;
+        ally._repathTimer = 0;
+        continue;
+      }
+
+      const effAttack = this.getEffectiveAttack(world, ally);
+      if (!effAttack) continue;
+      if (hasVisibleAttacker && !this._canHit(effAttack, attackerEntity)) continue;
+
+      // Avoid pointless self-rally when the attacker is hidden in Fog of War
+      if (ally.id === victim.id && Math.hypot(rx - ally.x, ry - ally.y) <= 12) continue;
+
+      // Never pull or stutter-step an ally that already has a valid target in weapon range
+      if (this._findBestTarget(world, ally, effAttack, effAttack.range)) continue;
+
+      ally.guardPos = { x: ally.x, y: ally.y };
+      ally.order = ORDER_TYPES.ATTACK_MOVE;
+      ally.targetX = rx;
+      ally.targetY = ry;
+      ally.moveTarget = { x: rx, y: ry };
+      ally.wantsMove = true;
+      ally._pathGoal = null;
+      ally._repathTimer = 0;
+    }
+  }
+
+  _applyDamage(world, attackerTeam, target, dmg, rawDamage = null, attackerEntity = null, threatX = null, threatY = null) {
     if (target.isDead || target.hp <= 0) return;
     target.lastDamagedAt = world.time;
 
-    const tutScale = world.tutorialMode && attackerTeam === 1 ? 0.35 : 1;
+    const tutScale =
+      world.tutorialMode && attackerTeam === 1 && !attackerEntity?.tutorialFullDamage ? 0.35 : 1;
     let remainingHpDmg = tutScale < 1 ? Math.max(1, Math.round(dmg * tutScale)) : dmg;
     let totalDealt = 0;
 
-    if (target.maxShield > 0 && target.shield > 0) {
+    const hadShield = target.maxShield > 0 && target.shield > 0;
+    if (hadShield) {
       const baseShieldDmg =
         rawDamage != null
           ? Math.max(1, rawDamage - this.getEffectiveShieldArmor(world, target))
@@ -215,6 +480,13 @@ export class CombatSystem {
         const overflowRatio = (scaledShieldDmg - absorbed) / Math.max(1, scaledShieldDmg);
         remainingHpDmg = Math.max(1, Math.round(remainingHpDmg * overflowRatio));
       }
+      if (target.shield <= 0) {
+        target.shield = 0;
+        world.pushAudioForTeam(target.team, 'shield_break', target.x, target.y, false);
+        if (attackerTeam !== undefined && attackerTeam !== target.team) {
+          world.pushAudioForTeam(attackerTeam, 'shield_break', target.x, target.y, true);
+        }
+      }
     }
 
     if (remainingHpDmg > 0) {
@@ -225,6 +497,9 @@ export class CombatSystem {
 
     if (world.teams[attackerTeam] && totalDealt > 0) {
       world.teams[attackerTeam].stats.damageDealt += totalDealt;
+    }
+    if (totalDealt > 0) {
+      this._broadcastCallForHelp(world, target, attackerTeam, attackerEntity, threatX, threatY);
     }
     if (target.hp <= 0) {
       target.hp = 0;
@@ -301,6 +576,7 @@ export class CombatSystem {
     world.stormZones.push({
       id: `storm_${world.nextStormZoneId++}`,
       team: caster.team,
+      casterId: caster.id,
       x: targetX,
       y: targetY,
       radius,
@@ -355,6 +631,7 @@ export class CombatSystem {
     });
     world.pushAudioForAll('yamato', caster.x, caster.y);
 
+    let hitTeam = null;
     for (const enemy of world.entities) {
       if (enemy.isDead || enemy.hp <= 0 || enemy.team === caster.team) continue;
       const dx = enemy.x - targetX;
@@ -363,23 +640,134 @@ export class CombatSystem {
       if (dx * dx + dy * dy <= hitRadius * hitRadius) {
         const armor = this.getEffectiveArmor(world, enemy);
         const dmg = Math.max(1, dmgBase - armor);
-        this._applyDamage(world, caster.team, enemy, dmg, dmgBase);
+        this._applyDamage(world, caster.team, enemy, dmg, dmgBase, caster);
+        hitTeam = enemy.team;
       }
     }
+    if (hitTeam !== null) {
+      this._revealShooterFromFog(world, caster, hitTeam);
+    }
+  }
+
+  _beginAttack(world, attacker, effAttack, target) {
+    facePoint(attacker, target.x, target.y);
+    attacker.attackCooldown = effAttack.cooldown;
+    attacker.lastAttackAt = world.time;
+
+    const timing = resolveUnitAttackTiming(
+      attacker,
+      effAttack.cooldown,
+      effAttack.firstAttackDelay
+    );
+    attacker.attackAnimDuration = timing.animDuration;
+    attacker.attackWindupSec = timing.windupSec;
+    attacker.attackImpactPct = timing.impactPct;
+    attacker.attackStartPhase = timing.startPhase;
+
+    if (timing.windupSec <= 0.001) {
+      attacker.pendingAttack = null;
+      this._executeAttackRelease(world, attacker, effAttack, target, { immediateImpact: false });
+      return;
+    }
+
+    attacker.pendingAttack = {
+      targetId: target.id,
+      targetX: target.x,
+      targetY: target.y,
+      remaining: timing.windupSec,
+      effAttack,
+    };
   }
 
   _fireAttack(world, attacker, effAttack, target) {
     facePoint(attacker, target.x, target.y);
     attacker.attackCooldown = effAttack.cooldown;
     attacker.lastAttackAt = world.time;
+    const timing = resolveUnitAttackTiming(
+      attacker,
+      effAttack.cooldown,
+      effAttack.firstAttackDelay
+    );
+    attacker.attackAnimDuration = timing.animDuration;
+    attacker.attackWindupSec = timing.windupSec;
+    attacker.attackImpactPct = timing.impactPct;
+    attacker.attackStartPhase = timing.startPhase;
+    attacker.pendingAttack = null;
+    this._executeAttackRelease(world, attacker, effAttack, target, { immediateImpact: true });
+  }
+
+  _executeAttackRelease(world, attacker, effAttack, target, { immediateImpact = false } = {}) {
+    facePoint(attacker, target.x, target.y);
 
     const bonus = target.isArmored ? effAttack.bonusVsArmored || 0 : 0;
     const rawDamage = effAttack.damage + bonus;
-    const primaryDmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
-
-    this._applyDamage(world, attacker.team, target, primaryDmg, rawDamage);
-
     const projType = effAttack.projectileType || 'laser';
+    const isMelee = MELEE_ATTACK_TYPES.has(projType);
+
+    if (isMelee) {
+      const primaryDmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
+      const dx = target.x - attacker.x;
+      const dy = target.y - attacker.y;
+      const strikeAngle =
+        dx * dx + dy * dy > 1e-4 ? Math.atan2(dy, dx) : (attacker.facing ?? 0);
+      attacker._meleeSwingFlip = !attacker._meleeSwingFlip;
+
+      target.lastMeleeHitAt = world.time;
+      target.lastMeleeHitAngle = strikeAngle;
+      target.lastMeleeHitHeavy = projType === 'cleave';
+
+      this._applyDamage(world, attacker.team, target, primaryDmg, rawDamage, attacker);
+
+      const contact = getMeleeContactPoint(attacker, target, strikeAngle);
+      const dur = projType === 'cleave' ? 0.28 : projType === 'chi_strike' ? 0.22 : 0.20;
+      const fxRadius =
+        effAttack.splashRadius > 0
+          ? effAttack.splashRadius
+          : Math.max(15, (attacker.radius || 9) * 1.75);
+
+      world.addEffect({
+        team: attacker.team,
+        kind: 'melee_slash',
+        style: projType,
+        x: contact.x,
+        y: contact.y,
+        fromX: attacker.x,
+        fromY: attacker.y,
+        angle: strikeAngle,
+        flip: attacker._meleeSwingFlip ? 1 : -1,
+        radius: fxRadius,
+        duration: dur,
+        remaining: dur,
+      });
+
+      world.pushAudioForTeam(attacker.team, `attack_${projType}`, attacker.x, attacker.y);
+      world.pushAudioForTeam(1 - attacker.team, `attack_${projType}`, target.x, target.y, true);
+
+      if (effAttack.splashRadius > 0) {
+        this._applySplashDamage(world, attacker, attacker.team, effAttack, target.id, target.x, target.y, rawDamage, true, projType);
+      }
+
+      this._revealShooterFromFog(world, attacker, target.team);
+      return;
+    }
+
+    // Ranged attack release (muzzle flash / orb launch / spit / quill / glaive)
+    const dist = Math.hypot(target.x - attacker.x, target.y - attacker.y);
+    const travelDur = getProjectileTravelDuration(projType, dist);
+    const impactPayload = immediateImpact
+      ? null
+      : {
+          attackerId: attacker.id,
+          attackerTeam: attacker.team,
+          targetId: target.id,
+          rawDamage,
+          effAttack,
+          projType,
+          bounceIndex: 0,
+          bounceLeft: effAttack.bounceCount || 0,
+          hitIds: [target.id],
+        };
+
     world.addProjectile({
       team: attacker.team,
       kind: projType,
@@ -389,82 +777,209 @@ export class CombatSystem {
       startY: attacker.y,
       targetX: target.x,
       targetY: target.y,
-      duration: projType === 'artillery' ? 0.26 : 0.16,
-      remaining: projType === 'artillery' ? 0.26 : 0.16,
-    });
-
-    world.addEffect({
-      team: attacker.team,
-      kind: effAttack.splashRadius > 0 ? 'explosion' : 'hit',
-      x: target.x,
-      y: target.y,
-      radius: effAttack.splashRadius > 0 ? effAttack.splashRadius : 12,
-      duration: effAttack.splashRadius > 0 ? 0.35 : 0.18,
-      remaining: effAttack.splashRadius > 0 ? 0.35 : 0.18,
+      targetId: target.id,
+      duration: travelDur,
+      remaining: travelDur,
+      impact: impactPayload,
     });
 
     world.pushAudioForTeam(attacker.team, `attack_${projType}`, attacker.x, attacker.y);
     world.pushAudioForTeam(1 - attacker.team, `attack_${projType}`, target.x, target.y, true);
 
-    // Splash AoE damage
-    if (effAttack.splashRadius > 0) {
-      const splashR = effAttack.splashRadius;
-      for (const other of world.entities) {
-        if (other.id === target.id || other.isDead || other.hp <= 0) continue;
-        if (other.team === attacker.team) continue;
-        if (!this._canHit(effAttack, other)) continue;
-        const d = Math.hypot(other.x - target.x, other.y - target.y);
-        const tol = other.kind === ENTITY_KINDS.UNIT ? (other.radius || 0) * 0.5 : 10;
-        if (d <= splashR + tol) {
-          const splashRaw = Math.round(rawDamage * BALANCE.combat.splashDamageMultiplier);
-          const splashDmg = Math.max(1, splashRaw - this.getEffectiveArmor(world, other));
-          this._applyDamage(world, attacker.team, other, splashDmg, splashRaw);
-        }
-      }
+    if (immediateImpact) {
+      this._resolveRangedImpact(world, {
+        attacker,
+        attackerTeam: attacker.team,
+        target,
+        impactX: target.x,
+        impactY: target.y,
+        rawDamage,
+        effAttack,
+        bounceIndex: 0,
+        bounceLeft: effAttack.bounceCount || 0,
+        hitIds: [target.id],
+        immediateBounce: true,
+      });
     }
 
-    // Mutalisk glaive bounce
-    if (effAttack.bounceCount > 0) {
-      const multipliers = BALANCE.combat.mutaliskBounceMultipliers;
-      const hitIds = new Set([target.id]);
-      let prev = target;
-      for (let b = 0; b < effAttack.bounceCount; b++) {
-        let nextTarget = null;
-        let bestDist = BALANCE.combat.mutaliskBounceRange;
-        for (const candidate of world.entities) {
-          if (hitIds.has(candidate.id) || candidate.isDead || candidate.hp <= 0) continue;
-          if (candidate.team === attacker.team) continue;
-          if (!this._canHit(effAttack, candidate)) continue;
-          if (!world.fog.isWorldVisibleToTeam(attacker.team, candidate.x, candidate.y)) continue;
-          const d = Math.hypot(candidate.x - prev.x, candidate.y - prev.y);
-          if (d <= bestDist) {
-            bestDist = d;
-            nextTarget = candidate;
-          }
-        }
-        if (!nextTarget) break;
+    this._revealShooterFromFog(world, attacker, target.team);
+  }
 
-        hitIds.add(nextTarget.id);
-        const mult = multipliers[b] ?? 0.35;
-        const bounceRaw = Math.round(rawDamage * mult);
-        const bounceDmg = Math.max(1, bounceRaw - this.getEffectiveArmor(world, nextTarget));
-        this._applyDamage(world, attacker.team, nextTarget, bounceDmg, bounceRaw);
+  _applySplashDamage(
+    world,
+    attacker,
+    attackerTeam,
+    effAttack,
+    primaryTargetId,
+    impactX,
+    impactY,
+    rawDamage,
+    isMelee = false,
+    projType = 'laser'
+  ) {
+    const splashR = effAttack.splashRadius || 0;
+    if (splashR <= 0) return;
+    for (const other of world.entities) {
+      if (other.id === primaryTargetId || other.isDead || other.hp <= 0) continue;
+      if (other.team === attackerTeam) continue;
+      if (!this._canHit(effAttack, other)) continue;
+      const d = Math.hypot(other.x - impactX, other.y - impactY);
+      const tol = other.kind === ENTITY_KINDS.UNIT ? (other.radius || 0) * 0.5 : 10;
+      if (d <= splashR + tol) {
+        const splashRaw = Math.round(rawDamage * BALANCE.combat.splashDamageMultiplier);
+        const splashDmg = Math.max(1, splashRaw - this.getEffectiveArmor(world, other));
+        if (isMelee && attacker) {
+          other.lastMeleeHitAt = world.time;
+          other.lastMeleeHitAngle = Math.atan2(other.y - attacker.y, other.x - attacker.x);
+          other.lastMeleeHitHeavy = projType === 'cleave';
+        }
+        this._applyDamage(world, attackerTeam, other, splashDmg, splashRaw, attacker, impactX, impactY);
+      }
+    }
+  }
+
+  _resolveRangedImpact(world, opts) {
+    const {
+      attacker,
+      attackerTeam,
+      target,
+      impactX,
+      impactY,
+      rawDamage,
+      effAttack,
+      bounceIndex = 0,
+      bounceLeft = 0,
+      hitIds = [],
+      immediateBounce = false,
+    } = opts;
+
+    if (target && !target.isDead && target.hp > 0) {
+      const dmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
+      this._applyDamage(world, attackerTeam, target, dmg, rawDamage, attacker, impactX, impactY);
+    }
+
+    const isSplash = (effAttack?.splashRadius || 0) > 0 && bounceIndex === 0;
+    world.addEffect({
+      team: attackerTeam,
+      kind: isSplash ? 'explosion' : 'hit',
+      x: impactX,
+      y: impactY,
+      radius: isSplash ? effAttack.splashRadius : bounceIndex > 0 ? 10 : 12,
+      duration: isSplash ? 0.35 : 0.18,
+      remaining: isSplash ? 0.35 : 0.18,
+    });
+
+    if (isSplash) {
+      this._applySplashDamage(
+        world,
+        attacker,
+        attackerTeam,
+        effAttack,
+        target?.id || null,
+        impactX,
+        impactY,
+        rawDamage,
+        false,
+        effAttack.projectileType
+      );
+    }
+
+    // Mutalisk / Canopy-Bat glaive bounce (chains on projectile arrival!)
+    if (bounceLeft > 0) {
+      const multipliers = BALANCE.combat.mutaliskBounceMultipliers;
+      const visited = new Set(hitIds);
+      let nextTarget = null;
+      let bestDist = BALANCE.combat.mutaliskBounceRange;
+      for (const candidate of world.entities) {
+        if (visited.has(candidate.id) || candidate.isDead || candidate.hp <= 0) continue;
+        if (candidate.team === attackerTeam) continue;
+        if (!this._canHit(effAttack, candidate)) continue;
+        if (!world.fog.isWorldVisibleToTeam(attackerTeam, candidate.x, candidate.y)) continue;
+        const d = Math.hypot(candidate.x - impactX, candidate.y - impactY);
+        if (d <= bestDist) {
+          bestDist = d;
+          nextTarget = candidate;
+        }
+      }
+
+      if (nextTarget) {
+        visited.add(nextTarget.id);
+        const mult = multipliers[bounceIndex] ?? 0.35;
+        const baseRaw = effAttack.damage + (nextTarget.isArmored ? effAttack.bonusVsArmored || 0 : 0);
+        const bounceRaw = Math.round(baseRaw * mult);
+        const bounceDur = getProjectileTravelDuration('glaive_bounce', bestDist);
 
         world.addProjectile({
-          team: attacker.team,
+          team: attackerTeam,
           kind: 'glaive_bounce',
-          x: prev.x,
-          y: prev.y,
-          startX: prev.x,
-          startY: prev.y,
+          x: impactX,
+          y: impactY,
+          startX: impactX,
+          startY: impactY,
           targetX: nextTarget.x,
           targetY: nextTarget.y,
-          duration: 0.14,
-          remaining: 0.14,
+          targetId: nextTarget.id,
+          duration: bounceDur,
+          remaining: bounceDur,
+          impact: immediateBounce
+            ? null
+            : {
+                attackerId: attacker?.id || null,
+                attackerTeam,
+                targetId: nextTarget.id,
+                rawDamage: bounceRaw,
+                effAttack,
+                projType: 'glaive_bounce',
+                bounceIndex: bounceIndex + 1,
+                bounceLeft: bounceLeft - 1,
+                hitIds: Array.from(visited),
+              },
         });
-        prev = nextTarget;
+
+        if (immediateBounce) {
+          this._resolveRangedImpact(world, {
+            attacker,
+            attackerTeam,
+            target: nextTarget,
+            impactX: nextTarget.x,
+            impactY: nextTarget.y,
+            rawDamage: bounceRaw,
+            effAttack,
+            bounceIndex: bounceIndex + 1,
+            bounceLeft: bounceLeft - 1,
+            hitIds: Array.from(visited),
+            immediateBounce: true,
+          });
+        }
       }
     }
+  }
+
+  onProjectileImpact(world, proj) {
+    const imp = proj?.impact;
+    if (!imp) return;
+    proj.impact = null;
+
+    const attacker = imp.attackerId ? world.getEntityById(imp.attackerId) : null;
+    const liveAttacker = attacker && !attacker.isDead && attacker.hp > 0 ? attacker : null;
+    const target = imp.targetId ? world.getEntityById(imp.targetId) : null;
+    const liveTarget = target && !target.isDead && target.hp > 0 ? target : null;
+    const impactX = liveTarget ? liveTarget.x : proj.targetX;
+    const impactY = liveTarget ? liveTarget.y : proj.targetY;
+
+    this._resolveRangedImpact(world, {
+      attacker: liveAttacker,
+      attackerTeam: imp.attackerTeam,
+      target: liveTarget,
+      impactX,
+      impactY,
+      rawDamage: imp.rawDamage,
+      effAttack: imp.effAttack,
+      bounceIndex: imp.bounceIndex || 0,
+      bounceLeft: imp.bounceLeft || 0,
+      hitIds: imp.hitIds || [],
+      immediateBounce: false,
+    });
   }
 
   update(world, dt) {
@@ -476,6 +991,7 @@ export class CombatSystem {
         z.tickTimer -= dt;
         if (z.tickTimer <= 0) {
           z.tickTimer += z.tickInterval;
+          let hitTeam = null;
           for (const enemy of world.entities) {
             if (enemy.isDead || enemy.hp <= 0 || enemy.team === z.team) continue;
             const dx = enemy.x - z.x;
@@ -484,7 +1000,14 @@ export class CombatSystem {
             if (dx * dx + dy * dy <= hitR * hitR) {
               const armor = this.getEffectiveArmor(world, enemy);
               const dmg = Math.max(1, z.dmgPerTick - armor);
-              this._applyDamage(world, z.team, enemy, dmg, z.dmgPerTick);
+              this._applyDamage(world, z.team, enemy, dmg, z.dmgPerTick, null, z.x, z.y);
+              hitTeam = enemy.team;
+            }
+          }
+          if (hitTeam !== null && z.casterId) {
+            const caster = world.getEntityById(z.casterId);
+            if (caster && !caster.isDead && caster.hp > 0) {
+              this._revealShooterFromFog(world, caster, hitTeam);
             }
           }
         }
@@ -533,16 +1056,12 @@ export class CombatSystem {
       }
 
       // Passive team in Testing mode: static team never fires, heals, casts, or chases
-      const passiveTeam =
-        world.passiveTeam === 0 || world.passiveTeam === 1
-          ? world.passiveTeam
-          : world.passiveEnemy
-            ? 1
-            : null;
+      const passiveTeam = this._getPassiveTeam(world);
       if (passiveTeam !== null && entity.team === passiveTeam) {
         if (entity.kind === ENTITY_KINDS.UNIT) {
           entity.healTargetId = null;
           entity.pendingAbility = null;
+          entity.pendingAttack = null;
           if (!entity.isWorker || entity.order !== ORDER_TYPES.HARVEST) {
             entity.wantsMove = false;
             entity.moveTarget = null;
@@ -559,6 +1078,7 @@ export class CombatSystem {
           entity.burrowTimer = Math.max(0, entity.burrowTimer - dt);
           entity.isBurrowed = entity.burrowTimer > 0;
           entity.hp = Math.min(entity.maxHp, entity.hp + healRate * dt);
+          entity.pendingAttack = null;
           entity.wantsMove = false;
           continue;
         } else {
@@ -608,6 +1128,43 @@ export class CombatSystem {
           }
         }
 
+        // Defender Leash check (placed before Medic branch so idle Medics are also leashed)
+        if (entity.guardPos && !entity.pendingAbility) {
+          const leashDist = BALANCE.combat.defenderLeashDistance ?? 230;
+          const arriveRadius = BALANCE.combat.defenderGuardArriveRadius ?? 18;
+          const dGuard = Math.hypot(entity.x - entity.guardPos.x, entity.y - entity.guardPos.y);
+
+          if (entity.order === ORDER_TYPES.RETREAT) {
+            if (dGuard <= arriveRadius || !entity.wantsMove) {
+              entity.guardPos = null;
+              entity.order = ORDER_TYPES.IDLE;
+              entity.wantsMove = false;
+              entity.moveTarget = null;
+              entity.targetX = null;
+              entity.targetY = null;
+            } else {
+              entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+              entity.wantsMove = true;
+            }
+            continue;
+          }
+
+          if (!entity.isSieged && !entity.isBurrowed && dGuard > leashDist) {
+            entity.order = ORDER_TYPES.RETREAT;
+            entity.targetEntityId = null;
+            entity.autoTargetId = null;
+            entity.healTargetId = null;
+            entity.targetX = entity.guardPos.x;
+            entity.targetY = entity.guardPos.y;
+            entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+            entity.wantsMove = true;
+            entity.path = [];
+            entity._pathGoal = null;
+            entity._repathTimer = 0;
+            continue;
+          }
+        }
+
         // Medic healing beam
         if (entity.isHealer && entity.heal) {
           entity.healTargetId = null;
@@ -643,6 +1200,10 @@ export class CombatSystem {
               entity.healTargetId = bestAlly.id;
               entity.wantsMove = false;
               facePoint(entity, bestAlly.x, bestAlly.y);
+              if (world.time - (entity._lastHealAudioAt ?? -999) >= 0.7) {
+                entity._lastHealAudioAt = world.time;
+                world.pushAudioForTeam(entity.team, 'medic_heal', bestAlly.x, bestAlly.y, false);
+              }
             } else if (
               entity.order === ORDER_TYPES.IDLE ||
               entity.order === ORDER_TYPES.ATTACK_MOVE
@@ -672,12 +1233,40 @@ export class CombatSystem {
                 entity.moveTarget = { x: injured.x, y: injured.y };
                 entity.wantsMove = true;
               } else if (entity.order === ORDER_TYPES.ATTACK_MOVE && entity.targetX != null) {
+                const arriveRadius = BALANCE.combat.defenderGuardArriveRadius ?? 18;
                 const dGoal = Math.hypot(entity.targetX - entity.x, entity.targetY - entity.y);
-                if (dGoal > 10) {
+                const returningToGuard =
+                  entity.guardPos &&
+                  entity.targetX === entity.guardPos.x &&
+                  entity.targetY === entity.guardPos.y;
+                const dGuard = entity.guardPos
+                  ? Math.hypot(entity.x - entity.guardPos.x, entity.y - entity.guardPos.y)
+                  : 0;
+                if (dGoal > 10 && !(returningToGuard && dGuard <= arriveRadius)) {
                   entity.moveTarget = { x: entity.targetX, y: entity.targetY };
                   entity.wantsMove = true;
+                } else if (entity.guardPos && dGuard > arriveRadius) {
+                  entity.order = ORDER_TYPES.ATTACK_MOVE;
+                  entity.targetX = entity.guardPos.x;
+                  entity.targetY = entity.guardPos.y;
+                  entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+                  entity.wantsMove = true;
                 } else {
+                  entity.guardPos = null;
                   entity.order = ORDER_TYPES.IDLE;
+                  entity.wantsMove = false;
+                }
+              } else if (entity.guardPos) {
+                const arriveRadius = BALANCE.combat.defenderGuardArriveRadius ?? 18;
+                const dGuard = Math.hypot(entity.x - entity.guardPos.x, entity.y - entity.guardPos.y);
+                if (dGuard > arriveRadius) {
+                  entity.order = ORDER_TYPES.ATTACK_MOVE;
+                  entity.targetX = entity.guardPos.x;
+                  entity.targetY = entity.guardPos.y;
+                  entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+                  entity.wantsMove = true;
+                } else {
+                  entity.guardPos = null;
                   entity.wantsMove = false;
                 }
               }
@@ -693,10 +1282,11 @@ export class CombatSystem {
         const effAttack = this.getEffectiveAttack(world, entity);
         if (!effAttack) continue;
         const target = this._findBestTarget(world, entity, effAttack, effAttack.range);
+        entity.autoTargetId = target ? target.id : null;
         if (target) {
           facePoint(entity, target.x, target.y);
           if (entity.attackCooldown <= 0) {
-            this._fireAttack(world, entity, effAttack, target);
+            this._beginAttack(world, entity, effAttack, target);
           }
         }
         continue;
@@ -704,13 +1294,62 @@ export class CombatSystem {
 
       // Combat units
       const effAttack = this.getEffectiveAttack(world, entity);
-      if (!effAttack) continue;
+      if (!effAttack) {
+        entity.pendingAttack = null;
+        continue;
+      }
 
       if (
         entity.order === ORDER_TYPES.MOVE ||
         entity.order === ORDER_TYPES.RETREAT ||
         entity.order === ORDER_TYPES.HARVEST
       ) {
+        entity.pendingAttack = null;
+        continue;
+      }
+
+      // Advance active attack windup so strike/projectile releases at exact impact keyframe
+      if (entity.pendingAttack) {
+        const pa = entity.pendingAttack;
+        const liveTarget = pa.targetId ? world.getEntityById(pa.targetId) : null;
+        const targetValid =
+          liveTarget &&
+          !liveTarget.isDead &&
+          liveTarget.hp > 0 &&
+          liveTarget.team !== entity.team &&
+          this._canHit(pa.effAttack, liveTarget) &&
+          world.fog.isWorldVisibleToTeam(entity.team, liveTarget.x, liveTarget.y);
+
+        if (targetValid) {
+          pa.targetX = liveTarget.x;
+          pa.targetY = liveTarget.y;
+          facePoint(entity, liveTarget.x, liveTarget.y);
+        } else if (entity.order !== ORDER_TYPES.ATTACK_TARGET) {
+          const freshTarget = this._findBestTarget(world, entity, effAttack, effAttack.range);
+          entity.autoTargetId = freshTarget ? freshTarget.id : null;
+        }
+
+        entity.wantsMove = false;
+        pa.remaining -= dt;
+        if (pa.remaining <= 0) {
+          entity.pendingAttack = null;
+          let resolvedTarget = null;
+          if (targetValid && distToEntityEdge(entity, liveTarget) <= pa.effAttack.range + 28) {
+            resolvedTarget = liveTarget;
+          } else {
+            resolvedTarget = this._findBestTarget(
+              world,
+              entity,
+              pa.effAttack,
+              pa.effAttack.range + 16
+            );
+          }
+          if (resolvedTarget) {
+            this._executeAttackRelease(world, entity, pa.effAttack, resolvedTarget, {
+              immediateImpact: false,
+            });
+          }
+        }
         continue;
       }
 
@@ -729,10 +1368,10 @@ export class CombatSystem {
             entity.wantsMove = false;
             facePoint(entity, target.x, target.y);
             if (entity.attackCooldown <= 0) {
-              this._fireAttack(world, entity, effAttack, target);
+              this._beginAttack(world, entity, effAttack, target);
             }
           } else if (!entity.isSieged) {
-            entity.moveTarget = { x: target.x, y: target.y };
+            entity.moveTarget = this._getMeleeApproachPoint(world, entity, effAttack, target);
             entity.wantsMove = true;
           } else {
             facePoint(entity, target.x, target.y);
@@ -740,6 +1379,7 @@ export class CombatSystem {
         } else {
           // Target died or vanished into Fog of War
           entity.targetEntityId = null;
+          entity.autoTargetId = null;
           entity.order = ORDER_TYPES.ATTACK_MOVE;
         }
         continue;
@@ -748,30 +1388,65 @@ export class CombatSystem {
       // IDLE, HOLD, or ATTACK_MOVE
       const inRangeTarget = this._findBestTarget(world, entity, effAttack, effAttack.range);
       if (inRangeTarget) {
+        entity.autoTargetId = inRangeTarget.id;
         entity.wantsMove = false;
         facePoint(entity, inRangeTarget.x, inRangeTarget.y);
         if (entity.attackCooldown <= 0) {
-          this._fireAttack(world, entity, effAttack, inRangeTarget);
+          this._beginAttack(world, entity, effAttack, inRangeTarget);
         }
-      } else if (entity.order === ORDER_TYPES.HOLD || entity.isSieged) {
-        entity.wantsMove = false;
       } else {
-        const aggroRadius = Math.max(entity.sightRange || 140, effAttack.range + 25);
-        const aggroTarget = this._findBestTarget(world, entity, effAttack, aggroRadius);
-        if (aggroTarget) {
-          entity.moveTarget = { x: aggroTarget.x, y: aggroTarget.y };
-          entity.wantsMove = true;
-        } else if (entity.order === ORDER_TYPES.ATTACK_MOVE && entity.targetX != null) {
-          const dGoal = Math.hypot(entity.targetX - entity.x, entity.targetY - entity.y);
-          if (dGoal > 10) {
-            entity.moveTarget = { x: entity.targetX, y: entity.targetY };
+        entity.autoTargetId = null;
+        if (entity.order === ORDER_TYPES.HOLD || entity.isSieged) {
+          entity.wantsMove = false;
+        } else {
+          const aggroRadius = Math.max(entity.sightRange || 140, effAttack.range + 25);
+          const aggroTarget = this._findBestTarget(world, entity, effAttack, aggroRadius);
+          if (aggroTarget) {
+            if (entity.order === ORDER_TYPES.IDLE && !entity.guardPos && !entity.isWorker) {
+              entity.guardPos = { x: entity.x, y: entity.y };
+            }
+            entity.moveTarget = this._getMeleeApproachPoint(world, entity, effAttack, aggroTarget);
             entity.wantsMove = true;
+          } else if (entity.order === ORDER_TYPES.ATTACK_MOVE && entity.targetX != null) {
+            const arriveRadius = BALANCE.combat.defenderGuardArriveRadius ?? 18;
+            const dGoal = Math.hypot(entity.targetX - entity.x, entity.targetY - entity.y);
+            const returningToGuard =
+              entity.guardPos &&
+              entity.targetX === entity.guardPos.x &&
+              entity.targetY === entity.guardPos.y;
+            const dGuard = entity.guardPos
+              ? Math.hypot(entity.x - entity.guardPos.x, entity.y - entity.guardPos.y)
+              : 0;
+            if (dGoal > 10 && !(returningToGuard && dGuard <= arriveRadius)) {
+              entity.moveTarget = { x: entity.targetX, y: entity.targetY };
+              entity.wantsMove = true;
+            } else if (entity.guardPos && dGuard > arriveRadius) {
+              entity.order = ORDER_TYPES.ATTACK_MOVE;
+              entity.targetX = entity.guardPos.x;
+              entity.targetY = entity.guardPos.y;
+              entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+              entity.wantsMove = true;
+            } else {
+              entity.guardPos = null;
+              entity.order = ORDER_TYPES.IDLE;
+              entity.wantsMove = false;
+            }
+          } else if (entity.guardPos) {
+            const arriveRadius = BALANCE.combat.defenderGuardArriveRadius ?? 18;
+            const dGuard = Math.hypot(entity.x - entity.guardPos.x, entity.y - entity.guardPos.y);
+            if (dGuard > arriveRadius) {
+              entity.order = ORDER_TYPES.ATTACK_MOVE;
+              entity.targetX = entity.guardPos.x;
+              entity.targetY = entity.guardPos.y;
+              entity.moveTarget = { x: entity.guardPos.x, y: entity.guardPos.y };
+              entity.wantsMove = true;
+            } else {
+              entity.guardPos = null;
+              entity.wantsMove = false;
+            }
           } else {
-            entity.order = ORDER_TYPES.IDLE;
             entity.wantsMove = false;
           }
-        } else {
-          entity.wantsMove = false;
         }
       }
     }

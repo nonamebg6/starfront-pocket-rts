@@ -4,7 +4,7 @@
   "exportedAt": "2026-12-20T23:59:00.000Z",
   "squad": {
     "id": "vanguard-squad",
-    "name": "Terran Vanguard",
+    "name": "Vanguard Mechs",
     "color": "#38bdf8"
   },
   "unitCount": 12,
@@ -15,7 +15,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-scv",
-        "name": "SCV",
+        "name": "Worker Bot",
         "factionId": "vanguard",
         "typeId": "scv",
         "category": "mech",
@@ -803,7 +803,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-scv-crystal",
-        "name": "SCV (Crystals)",
+        "name": "Worker Bot (Crystals)",
         "factionId": "vanguard",
         "typeId": "scv_crystal",
         "category": "mech",
@@ -1666,7 +1666,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-scv-gas",
-        "name": "SCV (Gas)",
+        "name": "Worker Bot (Gas)",
         "factionId": "vanguard",
         "typeId": "scv_gas",
         "category": "mech",
@@ -2529,7 +2529,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-mule",
-        "name": "M.U.L.E.",
+        "name": "Mega Worker",
         "factionId": "vanguard",
         "typeId": "mule",
         "category": "mech",
@@ -3285,7 +3285,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-mule-crystal",
-        "name": "M.U.L.E. (Crystals)",
+        "name": "Mega Worker (Crystals)",
         "factionId": "vanguard",
         "typeId": "mule_crystal",
         "category": "mech",
@@ -4076,7 +4076,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-mule-gas",
-        "name": "M.U.L.E. (Gas)",
+        "name": "Mega Worker (Gas)",
         "factionId": "vanguard",
         "typeId": "mule_gas",
         "category": "mech",
@@ -6397,7 +6397,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-tank",
-        "name": "Siege Tank",
+        "name": "Mecha Tank",
         "factionId": "vanguard",
         "typeId": "tank",
         "category": "vehicle",
@@ -7011,7 +7011,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-tank-sieged",
-        "name": "Siege Tank (Sieged)",
+        "name": "Mecha Tank (Sieged)",
         "factionId": "vanguard",
         "typeId": "tank_sieged",
         "category": "vehicle",
@@ -7727,7 +7727,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-wraith",
-        "name": "Wraith",
+        "name": "Interceptor",
         "factionId": "vanguard",
         "typeId": "wraith",
         "category": "aircraft",
@@ -8435,7 +8435,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "vanguard-battlecruiser",
-        "name": "Battlecruiser",
+        "name": "Dreadnought",
         "factionId": "vanguard",
         "typeId": "battlecruiser",
         "category": "aircraft",

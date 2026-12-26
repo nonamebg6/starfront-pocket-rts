@@ -1,5 +1,5 @@
 import { BALANCE } from '../balance.js';
-import { ENTITY_KINDS, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
+import { ENTITY_KINDS, MATCH_PHASE, MATCH_STATUS, ORDER_TYPES, TILE_SIZE } from './data/constants.js';
 import { getBuildingDef, getFaction, getUnitDef, resolveFactionId } from './data/factions.js';
 import { getMap, resolveMapId } from './data/maps.js';
 import { GameWorld } from './sim/GameWorld.js';
@@ -18,14 +18,19 @@ import {
 } from './ui/TutorialController.js';
 
 const AUDIO_KIND_MAP = {
-  building_complete: 'build_complete',
+  building_complete: 'building_complete',
   overtime_start: 'overtime',
   tiebreaker_start: 'tiebreaker',
   ui_queue: 'click',
   ui_cancel: 'cancel',
-  unit_lost: 'warning',
-  enemy_killed: 'boom',
 };
+
+function classifyCommandErrorAudio(reason) {
+  const msg = String(reason || '');
+  if (/mineral|gas|resource/i.test(msg)) return 'error_resources';
+  if (/capacity|supply/i.test(msg)) return 'error_supply';
+  return 'error';
+}
 
 function normalizeAudioEvents(events) {
   if (!Array.isArray(events) || events.length === 0) return [];
@@ -97,6 +102,7 @@ class StarfrontApp {
     this._rafId = null;
     this._lastFrameMs = 0;
     this._lastLobbyConfig = null;
+    this._lastResolvedMatch = null;
     this._tutAutoNextTimer = null;
     this._matchLaunchSeq = 0;
     this._appReady = false;
@@ -105,6 +111,10 @@ class StarfrontApp {
       onUiSound: (kind) => {
         this.sound.unlock();
         this.sound.playUi(kind);
+      },
+      onAudioPreview: (bus, kind) => {
+        this.sound.unlock();
+        this.sound.playPreview(bus, kind, { bypassCooldown: true });
       },
       onToggleMute: () => {
         this.sound.unlock();
@@ -117,13 +127,21 @@ class StarfrontApp {
         if (!settings) return;
         this.sound.unlock();
         this.sound.setMasterVolume((settings.masterVolume ?? 80) / 100);
+        this.sound.setMusicVolume((settings.musicVolume ?? 60) / 100);
         this.sound.setSfxVolume((settings.sfxVolume ?? 100) / 100);
+        this.sound.setAlertsVolume((settings.alertsVolume ?? 100) / 100);
         this.sound.setUiVolume((settings.uiVolume ?? 100) / 100);
         this.sound.setMuted(Boolean(settings.muted));
         this.hud.setMuteUI(this.sound.isMuted());
       },
       onTestSettingsChange: (patch) => this.updateTestSettings(patch),
-      onLobbySelectionChange: () => this._syncIdleWarmupPriority(),
+      onLobbySelectionChange: () => {
+        this._syncIdleWarmupPriority();
+        const pf = this.hud?.lobbyConfig?.playerFaction;
+        if (pf && pf !== 'random') {
+          this.sound.setActiveFaction(pf);
+        }
+      },
       onLaunchAi: (cfg) => this.startAiMatch(cfg),
       onMpCreateRoom: (cfg) => this.mpCreateRoom(cfg),
       onMpJoinRoom: (code, cfg) => this.mpJoinRoom(code, cfg),
@@ -145,6 +163,18 @@ class StarfrontApp {
       onArmyDeselected: () => {
         this.tutorial?.onArmyDeselected?.();
       },
+      onArmyMicroUsed: (kind) => {
+        this.tutorial?.onArmyMicroUsed?.(kind);
+      },
+      onIdleWorkersSelected: (idleIds) => {
+        this.tutorial?.onIdleWorkerButtonClicked?.(idleIds);
+      },
+      onTutorialBack: () => {
+        if (!this.tutorial || !this.world) return;
+        this.sound.playUi('click');
+        const res = this.tutorial.prevStep(this.world, this.hud.uiState);
+        this.hud.updateTutorialBanner(res.state);
+      },
       onTutorialSkip: () => {
         if (!this.tutorial || !this.world) return;
         this.sound.playUi('click');
@@ -152,10 +182,6 @@ class StarfrontApp {
         if (res.partCompleted && res.partId) {
           this.hud.markTutorialPartDone(res.partId);
           if (res.nextPartId) {
-            this.hud.showToast(
-              `Part ${res.state?.partNumber || 1} Complete! Starting Part ${(res.state?.partNumber || 1) + 1}...`,
-              2000
-            );
             this._scheduleTutorialAutoAdvance(res.nextPartId);
           }
         }
@@ -164,9 +190,18 @@ class StarfrontApp {
           this.renderer.resize();
         }
       },
+      onTutorialLobby: () => {
+        this._clearTutorialAutoAdvance();
+        this.sound.playUi('click');
+        const nextPartId = this.tutorial?.getState(this.hud.uiState)?.nextPartId;
+        this._returnToTutorialMenuForPart(nextPartId);
+      },
       onTutorialNextPart: () => {
         const nextPartId = this.tutorial?.getState(this.hud.uiState)?.nextPartId;
-        if (nextPartId) {
+        if (nextPartId && getTutorialPart(nextPartId)?.allowPlayerFactionSelect) {
+          this.sound.playUi('confirm');
+          this._returnToTutorialMenuForPart(nextPartId);
+        } else if (nextPartId) {
           this._launchTutorialPart(nextPartId);
         } else {
           this._clearTutorialAutoAdvance();
@@ -179,7 +214,18 @@ class StarfrontApp {
         this._clearTutorialAutoAdvance();
         this.hud.uiState.tutorialSuppressPostMatch = false;
         this.sound.playUi('cancel');
-        this.hud.updateTutorialBanner(this.tutorial.dismiss());
+        const st = this.tutorial.dismiss();
+        this.hud.updateTutorialBanner(st);
+        this.hud.setTutorialRestoreAvailable(!st.noAssistance && !st.finished);
+        this.renderer.resize();
+      },
+      onTutorialRestore: () => {
+        if (!this.tutorial) return;
+        this.sound.playUi('confirm');
+        const st = this.tutorial.restore(this.hud.uiState);
+        this.hud.uiState.tutorialSuppressPostMatch = Boolean(st.nextPartId);
+        this.hud.setTutorialRestoreAvailable(false);
+        this.hud.updateTutorialBanner(st);
         this.renderer.resize();
       },
     });
@@ -273,6 +319,15 @@ class StarfrontApp {
         this.hud.cancelTransientModes();
       },
       onArmyMapTap: (wx, wy, hitEnemyId, hitResource) => {
+        // In landscape dual-panel, tapping empty map ground also returns the left Base panel to Construction
+        if (
+          hitEnemyId == null &&
+          hitResource == null &&
+          this.hud.isDesktopDualPanel() &&
+          (this.hud.uiState.selectedBuildingId != null || this.hud.uiState.baseSubMode !== 'construct')
+        ) {
+          this.hud.deselectBuildingToConstruct();
+        }
         const unitIds = Array.from(this.hud.uiState.selectedUnitIds);
         if (unitIds.length === 0) return;
 
@@ -413,6 +468,7 @@ class StarfrontApp {
       onSelectBuilding: (buildingId) => {
         this.sound.playUi('select');
         this.hud.selectBuilding(buildingId);
+        this.tutorial?.onBuildingSelected?.(buildingId);
       },
       onLassoChange: (rect) => {
         this.hud.uiState.lassoRect = rect;
@@ -421,6 +477,7 @@ class StarfrontApp {
         if (unitIds?.length) {
           this.sound.playUi('select');
           this.hud.applyLassoSelection(unitIds);
+          this.tutorial?.onUnitSelectedOnMap?.(unitIds, isDrag);
           if (isDrag) {
             this.tutorial?.onLassoSelected?.(unitIds);
           }
@@ -431,9 +488,13 @@ class StarfrontApp {
       onSelectUnitTypeOnly: (typeId) => {
         this.sound.playUi('confirm');
         this.hud.selectOnlyUnitType(typeId);
+        this.tutorial?.onUnitSelectedOnMap?.([typeId], false);
       },
       onMapEmptyTap: () => {
-        if (this.hud.uiState.activeTab === 'base' && this.hud.uiState.selectedBuildingId != null) {
+        if (
+          this.hud.uiState.selectedBuildingId != null ||
+          this.hud.uiState.baseSubMode !== 'construct'
+        ) {
           this.sound.playUi('click');
           this.hud.deselectBuildingToConstruct();
         }
@@ -464,9 +525,15 @@ class StarfrontApp {
     this._startPresenceHeartbeat();
     const initialSettings = this.hud.getSettings();
     this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
+    this.sound.setMusicVolume((initialSettings.musicVolume ?? 60) / 100);
     this.sound.setSfxVolume((initialSettings.sfxVolume ?? 100) / 100);
+    this.sound.setAlertsVolume((initialSettings.alertsVolume ?? 100) / 100);
     this.sound.setUiVolume((initialSettings.uiVolume ?? 100) / 100);
     this.sound.setMuted(Boolean(initialSettings.muted));
+    if (this.hud?.lobbyConfig?.playerFaction && this.hud.lobbyConfig.playerFaction !== 'random') {
+      this.sound.setActiveFaction(this.hud.lobbyConfig.playerFaction);
+    }
+    this.sound.setMusicState('lobby');
     this.hud.setMuteUI(this.sound.isMuted());
     this._bootstrapApp();
   }
@@ -558,6 +625,17 @@ class StarfrontApp {
     const unlockOnce = () => this.sound.unlock();
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        this.sound.suspendForBackground();
+      } else {
+        this.sound.resumeFromBackground();
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      this.sound.suspendForBackground();
+    });
 
     let resizeRaf = null;
     const scheduleViewportSync = () => {
@@ -809,6 +887,9 @@ class StarfrontApp {
         this.hud.hideLoadingScreen();
       }
 
+      this.sound.setActiveFaction(this.mpFactionIds[this.viewerTeam]);
+      this.sound.setPaused(false);
+      this.sound.setMusicState('battle');
       this.sound.playUi('match_start');
     });
 
@@ -830,7 +911,7 @@ class StarfrontApp {
 
     this.net.on('cmd_ack', (msg) => {
       if (msg && msg.ok === false && msg.reason) {
-        this.sound.playUi('error');
+        this.sound.playUi(classifyCommandErrorAudio(msg.reason));
         this.hud.showToast(msg.reason, 1400);
       }
     });
@@ -903,17 +984,31 @@ class StarfrontApp {
     });
   }
 
-  _scheduleTutorialAutoAdvance(nextPartId, delayMs = 2000) {
+  _returnToTutorialMenuForPart(partId) {
+    this._clearTutorialAutoAdvance();
+    this.hud.lobbyConfig.mode = 'tutorial';
+    if (partId) {
+      this.hud.lobbyConfig.tutorialPartId = partId;
+    }
+    this.hud._syncLobbyUI?.();
+    this.returnToLobby();
+  }
+
+  _scheduleTutorialAutoAdvance(nextPartId, delayMs = 4000) {
     this._clearTutorialAutoAdvance();
     if (!nextPartId) return;
     this._tutAutoNextTimer = setTimeout(() => {
       this._tutAutoNextTimer = null;
       if (!this.tutorial || this.mode !== 'ai') return;
-      this._launchTutorialPart(nextPartId);
+      if (getTutorialPart(nextPartId)?.allowPlayerFactionSelect) {
+        this._returnToTutorialMenuForPart(nextPartId);
+      } else {
+        this._launchTutorialPart(nextPartId);
+      }
     }, delayMs);
   }
 
-  async startAiMatch(cfg) {
+  async startAiMatch(cfg, { isRematch = false } = {}) {
     const launchSeq = ++this._matchLaunchSeq;
     this._clearTutorialAutoAdvance();
     this._stopLoop();
@@ -921,12 +1016,21 @@ class StarfrontApp {
 
     const isTesting = cfg.mode === 'test';
     const isTutorial = cfg.mode === 'tutorial';
+    const prevResolved = isRematch ? this._lastResolvedMatch : null;
     const tutPart = isTutorial
-      ? getTutorialPart(cfg.tutorialPartId || this.hud.lobbyConfig.tutorialPartId || 'part1_building')
+      ? getTutorialPart(cfg.tutorialPartId || this.hud.lobbyConfig.tutorialPartId || 'part0_orientation')
       : null;
-    const playerFaction = isTutorial ? tutPart.faction : resolveFactionId(cfg.playerFaction);
-    const aiFaction = isTutorial ? tutPart.enemyFaction : resolveFactionId(cfg.aiFaction);
-    const chosenMapId = isTutorial ? 'twin_bridges' : resolveMapId(cfg.mapId);
+    const isUnassistedTutorialBot = Boolean(isTutorial && tutPart?.noAssistance);
+    const playerFaction =
+      isTutorial && !tutPart?.allowPlayerFactionSelect
+        ? tutPart.faction
+        : resolveFactionId(cfg.playerFaction, Math.random, prevResolved?.playerFaction ?? null);
+    const aiFaction = isTutorial
+      ? tutPart.enemyFaction
+      : resolveFactionId(cfg.aiFaction, Math.random, prevResolved?.aiFaction ?? null);
+    const chosenMapId = isTutorial
+      ? 'twin_bridges'
+      : resolveMapId(cfg.mapId, Math.random, prevResolved?.mapId ?? null);
     const matchFactions = [playerFaction, aiFaction];
     const mapObj = getMap(chosenMapId);
 
@@ -967,7 +1071,8 @@ class StarfrontApp {
 
     this._lastLobbyConfig = {
       ...cfg,
-      playerFaction: isTutorial ? tutPart.faction : cfg.playerFaction,
+      playerFaction:
+        isTutorial && !tutPart?.allowPlayerFactionSelect ? tutPart.faction : cfg.playerFaction,
       aiFaction: isTutorial ? tutPart.enemyFaction : cfg.aiFaction,
       tutorialPartId: tutPart?.id || cfg.tutorialPartId,
     };
@@ -982,9 +1087,9 @@ class StarfrontApp {
       passiveEnemy: isTesting,
       testingMode: isTesting,
       passiveTeam: isTesting ? 1 : null,
-      tutorialMode: isTutorial,
+      tutorialMode: isTutorial && !isUnassistedTutorialBot,
     });
-    if (isTutorial && tutPart) {
+    if (isTutorial && tutPart && !isUnassistedTutorialBot) {
       setupTutorialWorld(this.world, tutPart.id);
     }
     this.testSettings = isTesting
@@ -1001,14 +1106,30 @@ class StarfrontApp {
           team1Faction: aiFaction,
         }
       : null;
-    this.ai =
-      isTesting || isTutorial
-        ? null
+    this.ai = isTesting
+      ? null
+      : isTutorial
+        ? isUnassistedTutorialBot
+          ? new AICommander(this.world, {
+              team: 1,
+              difficulty: tutPart.botDifficulty || 'tutorial_easy',
+              personality: tutPart.botPersonality || 'balanced',
+            })
+          : null
         : new AICommander(this.world, {
             team: 1,
             difficulty: cfg.difficulty,
             personality: cfg.aiPersonality || 'random',
+            excludeDifficulty: prevResolved?.difficulty ?? null,
+            excludePersonality: prevResolved?.personality ?? null,
           });
+    this._lastResolvedMatch = {
+      playerFaction,
+      aiFaction,
+      mapId: chosenMapId,
+      difficulty: this.ai?.difficulty || null,
+      personality: this.ai?.personality || null,
+    };
     this.hud.setAiMatchInfo(
       this.ai
         ? {
@@ -1024,13 +1145,21 @@ class StarfrontApp {
     this.hud.cancelTransientModes();
     this.hud.openConstructMenu();
     this.hud.showGameScreen();
+    this.hud.setTutorialRestoreAvailable(false);
     this.hud.setTestSettingsState(this.testSettings);
     this.hud.uiState.tutorialSuppressPostMatch = Boolean(
       isTutorial && tutPart && getNextTutorialPartId(tutPart.id)
     );
     if (this.tutorial && tutPart) {
       this.hud.updateTutorialBanner(this.tutorial.getState(this.hud.uiState));
-      this.hud.showToast(`${tutPart.title} — Follow the gold beacon!`, 2500);
+      if (isUnassistedTutorialBot) {
+        this.hud.showCenterBanner(
+          'SOLO BATTLE — ON YOUR OWN!',
+          'Use everything you learned to defeat the Easy Bot — no hints, no boosts!',
+          'solo',
+          5200
+        );
+      }
     } else if (isTesting) {
       const mapLabel = cfg.mapId === 'random' ? ` (${mapObj?.name || chosenMapId})` : '';
       this.hud.showToast(`Testing Mode${mapLabel} — Enemy will not attack!`, 2600);
@@ -1050,6 +1179,9 @@ class StarfrontApp {
     }
 
     this.input.attach();
+    this.sound.setActiveFaction(playerFaction);
+    this.sound.setPaused(false);
+    this.sound.setMusicState('battle');
     this.sound.playUi('match_start');
     this._startLoop();
   }
@@ -1084,6 +1216,7 @@ class StarfrontApp {
     const nextTeam = this.testSettings.viewerTeam;
     if (nextTeam !== prevTeam) {
       this.viewerTeam = nextTeam;
+      this.sound.setActiveFaction(this.world.teamFactions[this.viewerTeam]);
       this.hud.resetForTeamSwitch();
     }
 
@@ -1095,7 +1228,7 @@ class StarfrontApp {
       const needsNewAi =
         !this.ai ||
         this.ai.team !== opponentTeam ||
-        this.ai.difficulty !== this.testSettings.botDifficulty ||
+        this.ai.requestedDifficulty !== this.testSettings.botDifficulty ||
         this.ai.requestedPersonality !== this.testSettings.botPersonality;
       if (needsNewAi) {
         this.ai = new AICommander(this.world, {
@@ -1150,7 +1283,7 @@ class StarfrontApp {
   confirmPlacement(buildingTypeId, tileX, tileY) {
     const check = this.validatePlacement(buildingTypeId, tileX, tileY);
     if (!check.ok) {
-      this.sound.playUi('error');
+      this.sound.playUi(classifyCommandErrorAudio(check.reason));
       this.hud.showToast(check.reason || 'Cannot place here');
       return;
     }
@@ -1173,7 +1306,7 @@ class StarfrontApp {
     if (this.mode === 'ai' && this.world) {
       const res = this.world.applyPlayerCommand(this.viewerTeam, cmd);
       if (res && res.ok === false && res.reason) {
-        this.sound.playUi('error');
+        this.sound.playUi(classifyCommandErrorAudio(res.reason));
         this.hud.showToast(res.reason, 1500);
       }
     } else if (this.mode === 'mp') {
@@ -1183,7 +1316,7 @@ class StarfrontApp {
 
   handleRematch() {
     if (this.mode === 'ai' && this._lastLobbyConfig) {
-      this.startAiMatch(this._lastLobbyConfig);
+      this.startAiMatch(this._lastLobbyConfig, { isRematch: true });
     } else if (this.mode === 'mp') {
       this.net.requestRematch();
       this.hud.setPostMatchMpStatus('Voted for Rematch! Waiting for opponent...', true);
@@ -1235,12 +1368,20 @@ class StarfrontApp {
     this.tutorial = null;
     this.testSettings = null;
     this.mode = null;
+    this._lastResolvedMatch = null;
     this.currentSnapshot = null;
     this.hud.hideLoadingScreen({ immediate: true });
     this.hud.updateTutorialBanner(null);
+    this.hud.setTutorialRestoreAvailable(false);
     this.hud.setTestSettingsState(null);
     this.hud.setMpRoomState({ visible: false });
     this.hud.showLobbyScreen();
+    this.sound.setPaused(false);
+    const pf = this.hud?.lobbyConfig?.playerFaction;
+    if (pf && pf !== 'random') {
+      this.sound.setActiveFaction(pf);
+    }
+    this.sound.setMusicState('lobby');
     this._syncIdleWarmupPriority();
     this.renderer.startIdleWarmup();
   }
@@ -1253,11 +1394,13 @@ class StarfrontApp {
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
       let snap = null;
+      const guideOpen = !document.getElementById('guide-modal')?.classList.contains('hidden');
+      const testSettingsOpen = !document
+        .getElementById('test-settings-modal')
+        ?.classList.contains('hidden');
+      this.sound.setPaused(guideOpen || testSettingsOpen);
+
       if (this.mode === 'ai' && this.world) {
-        const guideOpen = !document.getElementById('guide-modal')?.classList.contains('hidden');
-        const testSettingsOpen = !document
-          .getElementById('test-settings-modal')
-          ?.classList.contains('hidden');
         if (!guideOpen && !testSettingsOpen && this.world.status === MATCH_STATUS.PLAYING) {
           this.world.update(dt);
           this.ai?.update(dt);
@@ -1265,23 +1408,15 @@ class StarfrontApp {
         if (this.tutorial) {
           const tutRes = this.tutorial.update(this.world, this.hud.uiState);
           if (tutRes.advanced) {
-            this.sound.playUi('confirm');
+            if (!tutRes.state?.noAssistance) {
+              this.sound.playUi('confirm');
+            }
             if (tutRes.partCompleted && tutRes.partId) {
               this.hud.markTutorialPartDone(tutRes.partId);
+              this.hud.setTutorialRestoreAvailable(false);
               if (tutRes.nextPartId) {
-                this.hud.showToast(
-                  `Part ${tutRes.state?.partNumber || 1} Complete! Starting Part ${(tutRes.state?.partNumber || 1) + 1}...`,
-                  2000
-                );
                 this._scheduleTutorialAutoAdvance(tutRes.nextPartId);
-              } else {
-                this.hud.showToast(
-                  `Academy Complete! All ${tutRes.state?.totalParts || 5} Parts Mastered!`,
-                  2600
-                );
               }
-            } else {
-              this.hud.showToast(`${tutRes.completedTitle} Complete!`, 2000);
             }
           }
           const wasBeaconHidden = document.getElementById('tutorial-banner')?.classList.contains('hidden');
@@ -1298,6 +1433,15 @@ class StarfrontApp {
       if (snap) {
         const adapted = adaptSnapshotForRenderer(snap);
         this.currentSnapshot = adapted;
+        if (adapted.status === MATCH_STATUS.ENDED) {
+          this.sound.setMusicState('none');
+        } else if (adapted.phase === MATCH_PHASE.TIEBREAKER) {
+          this.sound.setMusicState('tiebreaker');
+        } else if (adapted.phase === MATCH_PHASE.OVERTIME) {
+          this.sound.setMusicState('overtime');
+        } else {
+          this.sound.setMusicState('battle');
+        }
         if (adapted.audioEvents?.length) {
           this.sound.processEvents(normalizeAudioEvents(adapted.audioEvents));
         }

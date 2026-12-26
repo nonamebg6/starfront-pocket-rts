@@ -163,8 +163,15 @@ function makeBaseMap({
   expansionSpots,
   goldMinerals,
   goldGases,
+  watchtower,
+  stagingPoints,
   theme,
 }) {
+  const wt = watchtower || { x: 270, y: 480 };
+  const stages = stagingPoints || {
+    0: { x: 270, y: 605 },
+    1: { x: 270, y: 355 },
+  };
   return Object.freeze({
     id,
     name,
@@ -187,11 +194,11 @@ function makeBaseMap({
     blockedTiles: makeSymmetricBlocked(blockedRects),
     bridges: Object.freeze(bridges.map((b) => Object.freeze({ ...b }))),
     watchtower: Object.freeze({
-      x: 270,
-      y: 480,
-      radius: BALANCE.match.watchtowerRadius,
-      visionRadius: BALANCE.match.watchtowerVisionRadius,
-      energyBonusPerSec: BALANCE.match.watchtowerEnergyBonusPerSec,
+      x: wt.x,
+      y: wt.y,
+      radius: wt.radius ?? BALANCE.match.watchtowerRadius,
+      visionRadius: wt.visionRadius ?? BALANCE.match.watchtowerVisionRadius,
+      energyBonusPerSec: wt.energyBonusPerSec ?? BALANCE.match.watchtowerEnergyBonusPerSec,
     }),
     expansionHints: makeExpansionHints(expansionSpots),
     resources: makeStandardResources({
@@ -199,8 +206,8 @@ function makeBaseMap({
       gases: goldGases,
     }),
     stagingPoints: Object.freeze({
-      0: Object.freeze({ x: 270, y: 605 }),
-      1: Object.freeze({ x: 270, y: 355 }),
+      0: Object.freeze({ x: stages[0].x, y: stages[0].y }),
+      1: Object.freeze({ x: stages[1].x, y: stages[1].y }),
     }),
     theme: Object.freeze({
       outlineColor: '#14111f',
@@ -259,37 +266,54 @@ const twin_bridges = makeBaseMap({
 const volcano_basin = makeBaseMap({
   id: 'volcano_basin',
   name: 'Crater Basalt Basin',
-  subtitle: 'Magma Flank Arena',
-  description: 'Bubbling lava trenches and chunky basalt pillars guard outer bridges and rich flank gold.',
+  subtitle: 'Volcano Ring Arena',
+  description: 'A central volcano ringed by gold crystals splits the arena into two choke passes — a Watchtower on the left and a dark flank on the right.',
   blockedRects: [
-    { col: 0, row: 23, w: 1, h: 2, kind: 'chasm' },
-    { col: 5, row: 23, w: 5, h: 2, kind: 'chasm' },
-    { col: 17, row: 23, w: 5, h: 2, kind: 'chasm' },
-    { col: 26, row: 23, w: 1, h: 2, kind: 'chasm' },
-    { col: 0, row: 34, w: 3, h: 2, kind: 'rock' },
-    { col: 24, row: 34, w: 3, h: 2, kind: 'rock' },
-    { col: 7, row: 29, w: 3, h: 2, kind: 'rock' },
-    { col: 17, row: 29, w: 3, h: 2, kind: 'rock' },
+    // Central ~7x7 rounded volcano (7 cols wide x 8 rows tall with shaved corners for exact vertical symmetry)
+    { col: 12, row: 20, w: 3, h: 1, kind: 'volcano' },
+    { col: 11, row: 21, w: 5, h: 1, kind: 'volcano' },
+    { col: 10, row: 22, w: 7, h: 4, kind: 'volcano' },
+    // Outer left & right magma moats + basalt cliff abutments carving two 5-tile choke passes
+    { col: 0, row: 23, w: 3, h: 2, kind: 'chasm' },
+    { col: 24, row: 23, w: 3, h: 2, kind: 'chasm' },
+    { col: 3, row: 23, w: 1, h: 2, kind: 'rock' },
+    { col: 23, row: 23, w: 1, h: 2, kind: 'rock' },
+    { col: 0, row: 21, w: 3, h: 2, kind: 'rock' },
+    { col: 24, row: 21, w: 3, h: 2, kind: 'rock' },
   ],
   bridges: [
-    { col: 1, row: 23, w: 4, h: 2 },
-    { col: 22, row: 23, w: 4, h: 2 },
+    { col: 4, row: 23, w: 5, h: 2 },
+    { col: 18, row: 23, w: 5, h: 2 },
   ],
+  watchtower: {
+    x: 130,
+    y: 480,
+  },
+  stagingPoints: {
+    0: { x: 270, y: 630 },
+    1: { x: 270, y: 330 },
+  },
   expansionSpots: [
-    [2, 25],
-    [22, 25],
+    [7, 29],
+    [17, 29],
   ],
+  // Full 22-crystal gold circle hugging the central volcano (11 south nodes mirrored to 11 north nodes)
   goldMinerals: [
-    [0, 25],
-    [0, 26],
-    [0, 27],
-    [26, 25],
-    [26, 26],
-    [26, 27],
+    [9, 24],
+    [9, 25],
+    [10, 26],
+    [11, 27],
+    [12, 28],
+    [13, 28],
+    [14, 28],
+    [15, 27],
+    [16, 26],
+    [17, 25],
+    [17, 24],
   ],
   goldGases: [
-    [5, 27],
-    [20, 27],
+    [3, 30],
+    [22, 30],
   ],
   theme: {
     groundBase: '#fb923c',
@@ -308,44 +332,60 @@ const volcano_basin = makeBaseMap({
 const astro_deck = makeBaseMap({
   id: 'astro_deck',
   name: 'Astro-Deck Station',
-  subtitle: 'Orbital Star-Platform',
-  description: 'Neon sky-bridges span deep space voids around a glowing orbital command spire.',
+  subtitle: 'Orbital Star-Hub',
+  description: 'Twin orbital flight decks span a wide outer-space gulf linked by one grand octagonal Star-Hub bridge.',
   blockedRects: [
-    { col: 0, row: 23, w: 2, h: 2, kind: 'chasm' },
-    { col: 7, row: 23, w: 4, h: 2, kind: 'chasm' },
-    { col: 16, row: 23, w: 4, h: 2, kind: 'chasm' },
-    { col: 25, row: 23, w: 2, h: 2, kind: 'chasm' },
-    { col: 10, row: 31, w: 2, h: 2, kind: 'rock' },
-    { col: 15, row: 31, w: 2, h: 2, kind: 'rock' },
-    { col: 2, row: 36, w: 2, h: 2, kind: 'rock' },
-    { col: 23, row: 36, w: 2, h: 2, kind: 'rock' },
+    // Wide outer-space gulf (y=400..560) with sleek 45-degree chamfered outer deck corners (col 0 & 26 at row 19 & 28)
+    { col: 0, row: 19, w: 1, h: 1, kind: 'chasm' },
+    { col: 26, row: 19, w: 1, h: 1, kind: 'chasm' },
+    { col: 0, row: 20, w: 9, h: 1, kind: 'chasm' },
+    { col: 18, row: 20, w: 9, h: 1, kind: 'chasm' },
+    { col: 0, row: 21, w: 8, h: 1, kind: 'chasm' },
+    { col: 19, row: 21, w: 8, h: 1, kind: 'chasm' },
+    { col: 0, row: 22, w: 7, h: 4, kind: 'chasm' },
+    { col: 20, row: 22, w: 7, h: 4, kind: 'chasm' },
+    // Orbital crystal cover pylons flanking the central Star-Hub approaches
+    { col: 9, row: 31, w: 2, h: 2, kind: 'rock' },
+    { col: 16, row: 31, w: 2, h: 2, kind: 'rock' },
   ],
   bridges: [
-    { col: 2, row: 23, w: 5, h: 2 },
-    { col: 20, row: 23, w: 5, h: 2 },
+    // One grand octagonal central Star-Hub bridge (9-tile necks flaring to 13-tile center hub across y=400..560)
+    { col: 9, row: 20, w: 9, h: 8 },
   ],
+  watchtower: {
+    x: 270,
+    y: 480,
+  },
+  stagingPoints: {
+    0: { x: 270, y: 590 },
+    1: { x: 270, y: 370 },
+  },
   expansionSpots: [
-    [2, 25],
-    [22, 25],
+    [2, 30],
+    [22, 30],
   ],
   goldMinerals: [
-    [0, 25],
-    [0, 26],
-    [0, 27],
-    [26, 25],
-    [26, 26],
-    [26, 27],
+    [0, 29],
+    [0, 30],
+    [0, 31],
+    [0, 32],
+    [0, 33],
+    [26, 29],
+    [26, 30],
+    [26, 31],
+    [26, 32],
+    [26, 33],
   ],
   goldGases: [
-    [5, 27],
-    [20, 27],
+    [5, 33],
+    [20, 33],
   ],
   theme: {
     groundBase: '#60a5fa',
     groundAlt: '#3b82f6',
     groundEdge: '#1e3a8a',
-    chasmColor: '#311042',
-    chasmAccent: '#c084fc',
+    chasmColor: '#050816',
+    chasmAccent: '#6366f1',
     rockColor: '#a855f7',
     rockHighlight: '#e9d5ff',
     bridgeColor: '#22d3ee',
@@ -366,17 +406,22 @@ export function getMap(mapId) {
   return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? MAPS[mapId] : null;
 }
 
-export function getRandomMapId(rng = Math.random) {
-  const n = MAP_LIST.length;
+export function getRandomMapId(rng = Math.random, excludeId = null) {
+  const pool =
+    excludeId && MAP_LIST.length > 1
+      ? MAP_LIST.filter((m) => m.id !== excludeId)
+      : MAP_LIST;
+  const list = pool.length > 0 ? pool : MAP_LIST;
+  const n = list.length;
   if (n <= 0) return 'twin_bridges';
   const r = Number(rng());
   const idx = Number.isFinite(r) ? Math.abs(Math.floor(r * n)) % n : 0;
-  return MAP_LIST[idx]?.id || 'twin_bridges';
+  return list[idx]?.id || 'twin_bridges';
 }
 
-export function resolveMapId(mapId, rng = Math.random) {
+export function resolveMapId(mapId, rng = Math.random, excludeId = null) {
   if (mapId === 'random') {
-    return getRandomMapId(rng);
+    return getRandomMapId(rng, excludeId);
   }
   return typeof mapId === 'string' && Object.hasOwn(MAPS, mapId) ? mapId : 'twin_bridges';
 }

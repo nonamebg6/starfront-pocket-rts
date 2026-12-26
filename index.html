@@ -66,6 +66,7 @@
                 <span class="ico-slot" data-ico="chevron_right" data-ico-class="ico-xs"></span>
               </button>
             </div>
+            <div id="player-race-hint" class="ship-race-hint hidden" aria-live="polite">SWIPE OR ARROWS TO PICK RACE</div>
           </div>
 
           <!-- CENTER: SWIPEABLE DIAGONAL PLANET ORBIT -->
@@ -133,7 +134,8 @@
         <div id="tutorial-panel-label"></div>
         <div id="ai-opponent-row"></div>
         <div id="tutorial-part-list">
-          <button type="button" class="active" data-tut-part="part1_building"><span id="tut-done-part1_building" class="tut-part-done hidden"></span></button>
+          <button type="button" class="active" data-tut-part="part0_orientation"><span id="tut-done-part0_orientation" class="tut-part-done hidden"></span></button>
+          <button type="button" data-tut-part="part1_building"><span id="tut-done-part1_building" class="tut-part-done hidden"></span></button>
           <button type="button" data-tut-part="part2_army"><span id="tut-done-part2_army" class="tut-part-done hidden"></span></button>
           <button type="button" data-tut-part="part3_battling"><span id="tut-done-part3_battling" class="tut-part-done hidden"></span></button>
           <button type="button" data-tut-part="part4_factions"><span id="tut-done-part4_factions" class="tut-part-done hidden"></span></button>
@@ -166,6 +168,7 @@
         </div>
         <div id="ai-style-pills">
           <button type="button" class="active" data-ai-style="random"></button>
+          <button type="button" data-ai-style="faction"></button>
           <button type="button" data-ai-style="aggressive"></button>
           <button type="button" data-ai-style="balanced"></button>
           <button type="button" data-ai-style="macro"></button>
@@ -241,8 +244,8 @@
 
             <!-- Tutorial Chapter Brief (1 compact row inside unified console) -->
             <div id="tutorial-mode-note" class="orbit-tut-slot hidden">
-              <span id="orbit-academy-progress" class="orbit-tut-progress">0 / 6</span>
-              <span id="orbit-tut-brief" class="orbit-tut-brief">SCVs, Blue/Gold Crystals, Gas &amp; Barracks</span>
+              <span id="orbit-academy-progress" class="orbit-tut-progress">0 / 7</span>
+              <span id="orbit-tut-brief" class="orbit-tut-brief">HUD Bar, Map, Hold-Info, Tabs &amp; Unit Controls</span>
             </div>
           </div>
 
@@ -305,16 +308,16 @@
         </div>
       </header>
 
-      <div id="hud-info-popover" class="hud-info-popover hidden" role="dialog" aria-live="polite">
-        <div class="hud-info-head">
-          <span id="hud-info-title" class="hud-info-title">Minerals</span>
-          <button id="btn-hud-info-close" class="hud-info-close" type="button" aria-label="Close info"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
-        </div>
-        <div id="hud-info-body" class="hud-info-body"></div>
-      </div>
-
       <main id="arena-wrap" class="arena-wrap">
         <canvas id="battle-canvas" class="battle-canvas"></canvas>
+
+        <div id="hud-info-popover" class="hud-info-popover hidden" role="dialog" aria-live="polite">
+          <div class="hud-info-head">
+            <span id="hud-info-title" class="hud-info-title">Minerals</span>
+            <button id="btn-hud-info-close" class="hud-info-close" type="button" aria-label="Close info"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
+          </div>
+          <div id="hud-info-body" class="hud-info-body"></div>
+        </div>
 
         <div id="tutorial-banner" class="tutorial-banner pos-top hidden" role="status" aria-live="polite">
           <div class="tut-top">
@@ -324,7 +327,9 @@
               <div id="tutorial-progress-fill" class="tut-progress-fill" style="width:12%"></div>
             </div>
             <div class="tut-actions">
+              <button id="btn-tutorial-lobby" class="tut-btn tut-lobby hidden" type="button" title="Return to Lobby"><span>Lobby</span></button>
               <button id="btn-tutorial-next" class="tut-btn tut-next hidden" type="button" title="Continue to Next Part"><span>Next Part</span><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span></button>
+              <button id="btn-tutorial-back" class="tut-btn tut-back hidden" type="button" title="Previous step"><span class="ico-slot" data-ico="chevron_left" data-ico-class="ico-xs"></span><span>Back</span></button>
               <button id="btn-tutorial-skip" class="tut-btn tut-skip" type="button" title="Skip this step"><span>Skip</span><span class="ico-slot" data-ico="skip" data-ico-class="ico-sm"></span></button>
               <button id="btn-tutorial-close" class="tut-btn tut-close" type="button" title="Hide tutorial"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
             </div>
@@ -341,6 +346,12 @@
           <span id="arena-prompt-text"></span>
           <button id="btn-prompt-cancel" class="chip-cancel-btn hidden" type="button"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span><span>Cancel</span></button>
         </div>
+
+        <button id="btn-idle-workers" class="idle-worker-btn hidden" type="button" aria-label="Select Idle Workers" title="Select all idle workers">
+          <span id="idle-worker-ico" class="idle-worker-ico" data-ico="scv" data-ico-class="ico-sm"></span>
+          <span id="idle-worker-count" class="idle-worker-count">0</span>
+          <span class="idle-worker-label">IDLE</span>
+        </button>
 
         <div id="test-settings-dock" class="test-settings-dock is-contracted hidden">
           <button id="btn-test-settings" class="test-settings-btn" type="button" aria-label="Testing Game Settings" title="Game Settings">
@@ -434,19 +445,20 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="settings"></span><span>SETTINGS &amp; TECH</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.11 · Build 34</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.17 · Build 40</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
         <div id="inmatch-pause-bar" class="inmatch-pause-bar hidden">
           <button id="btn-pause-resume" class="chunky-btn btn-lime btn-sm" type="button"><span class="ico-slot" data-ico="play" data-ico-class="ico-sm"></span><span>Resume</span></button>
+          <button id="btn-pause-tutorial" class="chunky-btn btn-yellow btn-sm hidden" type="button"><span class="ico-slot" data-ico="mode_tutorial" data-ico-class="ico-sm"></span><span>Show Tutorial</span></button>
           <button id="btn-pause-quit" class="chunky-btn btn-coral btn-sm" type="button"><span class="ico-slot" data-ico="surrender" data-ico-class="ico-sm"></span><span>Surrender</span></button>
         </div>
 
         <div class="guide-tabs">
           <button class="guide-tab active" type="button" data-gtab="settings"><span class="ico-slot" data-ico="settings" data-ico-class="ico-md"></span><span>Settings</span></button>
           <button class="guide-tab" type="button" data-gtab="vanguard"><span class="ico-slot" data-ico="vanguard" data-ico-class="ico-md"></span><span>Vanguard</span></button>
-          <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-md"></span><span>Swarm</span></button>
+          <button class="guide-tab" type="button" data-gtab="swarm"><span class="ico-slot" data-ico="swarm" data-ico-class="ico-md"></span><span>Verdant</span></button>
           <button class="guide-tab" type="button" data-gtab="lotus"><span class="ico-slot" data-ico="lotus" data-ico-class="ico-md"></span><span>Lotus</span></button>
         </div>
 
@@ -472,14 +484,14 @@
                   <span id="test-side-0-ico" class="test-choice-ico"></span>
                   <span class="test-choice-title">Player Side</span>
                 </span>
-                <span id="test-side-0-sub" class="test-choice-sub">Terran Vanguard</span>
+                <span id="test-side-0-sub" class="test-choice-sub">Vanguard Mechs</span>
               </button>
               <button id="btn-test-side-1" class="test-choice-btn" type="button" data-test-side="1">
                 <span class="test-choice-head">
                   <span id="test-side-1-ico" class="test-choice-ico"></span>
                   <span class="test-choice-title">Enemy Side</span>
                 </span>
-                <span id="test-side-1-sub" class="test-choice-sub">Kryll Swarm</span>
+                <span id="test-side-1-sub" class="test-choice-sub">Verdant Mutants</span>
               </button>
             </div>
           </div>
@@ -518,6 +530,7 @@
                 <span class="sub-label">BOT STYLE</span>
                 <div class="mini-pills" id="test-bot-style-pills">
                   <button class="pill-btn active" type="button" data-test-style="random">Random</button>
+                  <button class="pill-btn" type="button" data-test-style="faction">By Race</button>
                   <button class="pill-btn" type="button" data-test-style="aggressive">Rusher</button>
                   <button class="pill-btn" type="button" data-test-style="balanced">Tactician</button>
                   <button class="pill-btn" type="button" data-test-style="macro">Expand</button>
@@ -600,12 +613,12 @@
         <div id="loading-matchup" class="loading-matchup hidden">
           <div class="loading-side">
             <span id="loading-f0-ico" class="loading-faction-ico"></span>
-            <span id="loading-f0-name" class="loading-faction-name">Terran Vanguard</span>
+            <span id="loading-f0-name" class="loading-faction-name">Vanguard Mechs</span>
           </div>
           <span class="loading-vs-pill">VS</span>
           <div class="loading-side">
             <span id="loading-f1-ico" class="loading-faction-ico"></span>
-            <span id="loading-f1-name" class="loading-faction-name">Kryll Swarm</span>
+            <span id="loading-f1-name" class="loading-faction-name">Verdant Mutants</span>
           </div>
         </div>
 
@@ -621,7 +634,8 @@
           </div>
         </div>
 
-        <p id="loading-tip" class="loading-tip">Tip: Capture the center Watchtower to spot enemy pushes early.</p>
+        <p id="loading-tip" class="loading-tip"></p>
+        <script src="/src/ui/loading-tips.js"></script>
       </div>
     </div>
 

@@ -1,6 +1,5 @@
 import { ENTITY_KINDS, GRID_COLS, GRID_ROWS, TILE_SIZE } from '../data/constants.js';
 
-const TOUCH_PLACEMENT_OFFSET_PX = 48;
 const TAP_THRESHOLD_PX = 14;
 const ARMY_TOUCH_TAP_THRESHOLD_PX = 20;
 
@@ -126,20 +125,9 @@ export class InputController {
     return false;
   }
 
-  _clientToWorld(clientX, clientY, { applyTouchPlacementOffset = false, pointerType = 'mouse' } = {}) {
+  _clientToWorld(clientX, clientY) {
     const viewerTeam = this._getViewerTeam();
-    let yOffset = 0;
-    if (applyTouchPlacementOffset && pointerType === 'touch') {
-      const rect = this.canvas?.getBoundingClientRect?.();
-      if (rect && rect.height > 0) {
-        const distFromBottom = rect.bottom - clientY;
-        const factor = clamp((distFromBottom - 24) / 86, 0, 1);
-        yOffset = -TOUCH_PLACEMENT_OFFSET_PX * factor;
-      } else {
-        yOffset = -TOUCH_PLACEMENT_OFFSET_PX;
-      }
-    }
-    return this.renderer.screenToWorld(clientX, clientY + yOffset, viewerTeam);
+    return this.renderer.screenToWorld(clientX, clientY, viewerTeam);
   }
 
   _snapTile(wx, wy, placementMode) {
@@ -360,24 +348,18 @@ export class InputController {
     return entities.some((ent) => selectedIds.has(ent.id) && Boolean(ent.isWorker));
   }
 
-  previewPlacementAtClientPoint(clientX, clientY, pointerType = 'mouse') {
+  previewPlacementAtClientPoint(clientX, clientY) {
     const uiState = this._getUiState();
     if (!uiState.placementMode) return;
-    const pt = this._clientToWorld(clientX, clientY, {
-      applyTouchPlacementOffset: true,
-      pointerType,
-    });
+    const pt = this._clientToWorld(clientX, clientY);
     const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
     this.callbacks.onPlacePreview?.(tileX, tileY, pt.wx, pt.wy);
   }
 
-  confirmPlacementAtClientPoint(clientX, clientY, pointerType = 'mouse') {
+  confirmPlacementAtClientPoint(clientX, clientY) {
     const uiState = this._getUiState();
     if (!uiState.placementMode) return;
-    const pt = this._clientToWorld(clientX, clientY, {
-      applyTouchPlacementOffset: true,
-      pointerType,
-    });
+    const pt = this._clientToWorld(clientX, clientY);
     const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
     this.callbacks.onPlaceConfirm?.(tileX, tileY, pt.wx, pt.wy);
   }
@@ -402,11 +384,8 @@ export class InputController {
     if (uiState.placementMode) {
       this._isDraggingPlacement = true;
       this.callbacks.onPlacementDragChange?.(true);
-      this._downWorld = this._clientToWorld(e.clientX, e.clientY, {
-        applyTouchPlacementOffset: true,
-        pointerType: this._pointerType,
-      });
-      this.previewPlacementAtClientPoint(e.clientX, e.clientY, this._pointerType);
+      this._downWorld = this._clientToWorld(e.clientX, e.clientY);
+      this.previewPlacementAtClientPoint(e.clientX, e.clientY);
       return;
     }
 
@@ -427,6 +406,8 @@ export class InputController {
             : null;
         const overCancel = Boolean(
           cancelRect &&
+            cancelRect.width > 0 &&
+            cancelRect.height > 0 &&
             e.clientX >= cancelRect.left &&
             e.clientX <= cancelRect.right &&
             e.clientY >= cancelRect.top &&
@@ -481,14 +462,32 @@ export class InputController {
         typeof document !== 'undefined'
           ? document.getElementById('command-deck')?.getBoundingClientRect?.()
           : null;
+      const canvasRect = this.canvas?.getBoundingClientRect?.() || null;
       const droppedOnCancel = Boolean(
         cancelRect &&
+          cancelRect.width > 0 &&
+          cancelRect.height > 0 &&
           e.clientX >= cancelRect.left &&
           e.clientX <= cancelRect.right &&
           e.clientY >= cancelRect.top &&
           e.clientY <= cancelRect.bottom
       );
-      if (droppedOnCancel || (deckRect && e.clientY >= deckRect.top)) {
+      const droppedOnDeck = Boolean(
+        deckRect &&
+          deckRect.width > 0 &&
+          deckRect.height > 0 &&
+          e.clientY >= deckRect.top
+      );
+      const droppedOutsideCanvas = Boolean(
+        canvasRect &&
+          canvasRect.width > 0 &&
+          canvasRect.height > 0 &&
+          (e.clientX < canvasRect.left ||
+            e.clientX > canvasRect.right ||
+            e.clientY < canvasRect.top ||
+            e.clientY > canvasRect.bottom)
+      );
+      if (droppedOnCancel || droppedOnDeck || droppedOutsideCanvas) {
         this.callbacks.onCancelMode?.();
         this._resetPointer();
         return;
@@ -529,6 +528,14 @@ export class InputController {
       const unitIds = this._findFriendlyUnitsInRect(rect);
       this.callbacks.onLassoChange?.(null);
       this.callbacks.onLassoSelect?.(unitIds, true);
+      this._resetPointer();
+      return;
+    }
+
+    // Tapping outside the playable arena (e.g. wide landscape backdrop margins) treats as empty tap
+    if (pt.inBounds === false) {
+      this._lastUnitTap = null;
+      this.callbacks.onMapEmptyTap?.(pt.wx, pt.wy, null);
       this._resetPointer();
       return;
     }

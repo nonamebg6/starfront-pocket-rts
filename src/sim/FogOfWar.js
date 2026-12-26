@@ -115,6 +115,15 @@ export class FogOfWar {
         }
       }
 
+      // Active brief shooter reveals when units fire from Fog of War.
+      if (world.firingReveals) {
+        for (const fr of world.firingReveals) {
+          if (fr.team === team && fr.remaining > 0) {
+            this._revealCircle(grid, fr.x, fr.y, fr.radius);
+          }
+        }
+      }
+
       // Update ghost buildings for this team.
       this._updateGhostsForTeam(team, world);
     }

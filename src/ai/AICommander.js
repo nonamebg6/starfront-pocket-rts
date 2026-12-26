@@ -13,9 +13,24 @@ import {
 import { getFaction, getBuildingDef, getUnitDef } from '../data/factions.js';
 
 const DIFFICULTY_PRESETS = BALANCE.ai.difficulties;
+const SPECIAL_DIFFICULTY_PRESETS = BALANCE.ai.tutorialEasy
+  ? { tutorial_easy: BALANCE.ai.tutorialEasy }
+  : {};
 const PERSONALITY_MODIFIERS = BALANCE.ai.personalities;
+const FACTION_PROFILES = BALANCE.ai.factionProfiles || {};
 
+export const AI_DIFFICULTY_IDS = Object.freeze(Object.keys(DIFFICULTY_PRESETS));
 export const AI_PERSONALITY_IDS = Object.freeze(Object.keys(PERSONALITY_MODIFIERS));
+
+function getDifficultyPreset(difficultyId) {
+  if (difficultyId && Object.hasOwn(DIFFICULTY_PRESETS, difficultyId)) {
+    return DIFFICULTY_PRESETS[difficultyId];
+  }
+  if (difficultyId && Object.hasOwn(SPECIAL_DIFFICULTY_PRESETS, difficultyId)) {
+    return SPECIAL_DIFFICULTY_PRESETS[difficultyId];
+  }
+  return DIFFICULTY_PRESETS.veteran;
+}
 
 const AIR_TECH_BUILDINGS = new Set(['starport', 'spire', 'pagoda']);
 const STATIC_DEFENSE_BUILDINGS = new Set(['turret', 'spore', 'obelisk']);
@@ -33,11 +48,36 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export function resolvePersonality(requested, rng = Math.random) {
+export function resolveDifficulty(requested, rng = Math.random, excludeId = null) {
   if (requested === 'random') {
+    const pool =
+      excludeId && AI_DIFFICULTY_IDS.length > 1
+        ? AI_DIFFICULTY_IDS.filter((id) => id !== excludeId)
+        : AI_DIFFICULTY_IDS;
+    const list = pool.length > 0 ? pool : AI_DIFFICULTY_IDS;
     const r = typeof rng === 'function' ? rng() : Math.random();
-    const idx = clamp(Math.floor(r * AI_PERSONALITY_IDS.length), 0, AI_PERSONALITY_IDS.length - 1);
-    return AI_PERSONALITY_IDS[idx] || 'balanced';
+    const idx = clamp(Math.floor(r * list.length), 0, list.length - 1);
+    return list[idx] || 'veteran';
+  }
+  if (requested && Object.hasOwn(DIFFICULTY_PRESETS, requested)) {
+    return requested;
+  }
+  if (requested && Object.hasOwn(SPECIAL_DIFFICULTY_PRESETS, requested)) {
+    return requested;
+  }
+  return 'veteran';
+}
+
+export function resolvePersonality(requested, rng = Math.random, excludeId = null) {
+  if (requested === 'random') {
+    const pool =
+      excludeId && AI_PERSONALITY_IDS.length > 1
+        ? AI_PERSONALITY_IDS.filter((id) => id !== excludeId)
+        : AI_PERSONALITY_IDS;
+    const list = pool.length > 0 ? pool : AI_PERSONALITY_IDS;
+    const r = typeof rng === 'function' ? rng() : Math.random();
+    const idx = clamp(Math.floor(r * list.length), 0, list.length - 1);
+    return list[idx] || 'balanced';
   }
   if (requested && Object.hasOwn(PERSONALITY_MODIFIERS, requested)) {
     return requested;
@@ -45,29 +85,48 @@ export function resolvePersonality(requested, rng = Math.random) {
   return 'balanced';
 }
 
-export function getPersonalityLabel(personalityId) {
+export function getPersonalityLabel(personalityId, factionId = null) {
   if (personalityId === 'random') return 'Random';
+  if (personalityId === 'faction' && factionId && Object.hasOwn(FACTION_PROFILES, factionId)) {
+    return FACTION_PROFILES[factionId].label || 'By Race';
+  }
   return PERSONALITY_MODIFIERS[personalityId]?.label || 'Tactician';
 }
 
 export function getDifficultyLabel(difficultyId) {
-  return DIFFICULTY_PRESETS[difficultyId]?.label || 'Veteran';
+  if (difficultyId === 'random') return 'Random';
+  return getDifficultyPreset(difficultyId)?.label || 'Veteran';
 }
 
 export class AICommander {
   constructor(
     world,
-    { team = 1, difficulty = 'veteran', personality = 'balanced', rng = Math.random } = {}
+    {
+      team = 1,
+      difficulty = 'veteran',
+      personality = 'balanced',
+      rng = Math.random,
+      excludeDifficulty = null,
+      excludePersonality = null,
+    } = {}
   ) {
     this.world = world;
     this.team = team === 1 ? 1 : 0;
     this.enemyTeam = 1 - this.team;
-    this.difficulty = Object.hasOwn(DIFFICULTY_PRESETS, difficulty) ? difficulty : 'veteran';
+    this.requestedDifficulty = difficulty || 'veteran';
+    this.difficulty = resolveDifficulty(this.requestedDifficulty, rng, excludeDifficulty);
     this.requestedPersonality = personality || 'balanced';
-    this.personality = resolvePersonality(this.requestedPersonality, rng);
+    this.personality = resolvePersonality(this.requestedPersonality, rng, excludePersonality);
 
-    this.preset = DIFFICULTY_PRESETS[this.difficulty];
-    this.persMod = PERSONALITY_MODIFIERS[this.personality];
+    this.preset = getDifficultyPreset(this.difficulty);
+    const basePers = PERSONALITY_MODIFIERS[this.personality];
+    const initFactionId = this._getFactionId();
+    const factionOverride =
+      this.personality === 'faction' && Object.hasOwn(FACTION_PROFILES, initFactionId)
+        ? FACTION_PROFILES[initFactionId]
+        : null;
+    this.persMod = factionOverride ? { ...basePers, ...factionOverride } : basePers;
+    this.factionSignature = this.persMod.signature || null;
 
     // Timers
     this._decisionTimer = 0.2;
@@ -126,7 +185,7 @@ export class AICommander {
   }
 
   getPersonalityLabel() {
-    return getPersonalityLabel(this.personality);
+    return this.persMod?.label || getPersonalityLabel(this.personality, this._getFactionId());
   }
 
   getDifficultyLabel() {
@@ -534,10 +593,20 @@ export class AICommander {
           this._tryBuildNearFront(factionId, supplyId, completedTypes);
       } else if (
         factionId === 'lotus' &&
-        this.preset.allowForwardWarp &&
+        (this.preset.allowForwardWarp ||
+          (this.factionSignature === 'lotus_warp' && this.preset.useAbilities)) &&
         existingSupply >= 1 &&
-        (this.personality === 'aggressive' || this.personality === 'balanced' || matchTime >= 55)
+        (this.factionSignature === 'lotus_warp' ||
+          this.personality === 'aggressive' ||
+          this.personality === 'balanced' ||
+          matchTime >= 55)
       ) {
+        built =
+          this._tryBuildForwardWarpShrine(factionId, supplyId, completedTypes) ||
+          this._tryBuildNearFront(factionId, supplyId, completedTypes) ||
+          this._tryBuildNearHome(factionId, supplyId, completedTypes);
+      } else if (factionId === 'swarm' && this.factionSignature === 'swarm_overrun' && existingSupply >= 1) {
+        // Stretch Bio-Creep toward staging/bridges so Swarm moves faster & heals near mid-map
         built =
           this._tryBuildForwardWarpShrine(factionId, supplyId, completedTypes) ||
           this._tryBuildNearFront(factionId, supplyId, completedTypes) ||
@@ -746,12 +815,12 @@ export class AICommander {
       }
     }
 
-    // 4. Expand ("macro") early Gold Expansion priority!
+    // 4. Expand ("macro" & Swarm Overrun) early Gold Expansion priority!
     const maxExpansions = this.preset.allowExpansion ? (this.preset.maxExpansions ?? 1) : 0;
     const rawExpansionTime = this.preset.expansionTime + (pers.expansionOffset || 0);
     const expansionTime = Math.max(32, rawExpansionTime);
     const wantFastExpand =
-      this.personality === 'macro' &&
+      (this.personality === 'macro' || this.factionSignature === 'swarm_overrun') &&
       this.preset.allowExpansion &&
       mainBases.length < 1 + maxExpansions &&
       !reactive.underEarlyPressure &&
@@ -767,14 +836,18 @@ export class AICommander {
       }
     }
 
-    // 5. First Gas Extractor (respects personality gasDelaySec, bypassed if rushed/anti-air needed)
+    // 5. First Gas Extractor (skip if bot cannot use Gas for Tier-2, Tier-3, or Upgrades)
+    const needsGas = Boolean(
+      this.preset.allowTier2 || this.preset.allowTier3 || this.preset.allowUpgrades
+    );
     const gasDelay = !this.preset.allowExpansion ? 42 : (pers.gasDelaySec ?? 10);
     const readyForFirstGas =
       matchTime >= gasDelay ||
       combatSupply >= 4 ||
       reactive.needAntiAir ||
+      reactive.needSiegeBreaker ||
       this.personality === 'tech';
-    if (countOf(gasId) === 0 && workerCount >= 5 && readyForFirstGas) {
+    if (needsGas && countOf(gasId) === 0 && workerCount >= 5 && readyForFirstGas) {
       trySpend(() => this._tryBuildGasExtractor(factionId, gasId, mainBases));
     }
 
@@ -794,7 +867,11 @@ export class AICommander {
       this.preset.allowTier2 &&
       completedTypes.has(prod1) &&
       countOf(prod2) === 0 &&
-      (!pers.rushProd1First || countOf(prod1) >= 2 || matchTime >= 35 || reactive.needAntiAir);
+      (!pers.rushProd1First ||
+        countOf(prod1) >= 2 ||
+        matchTime >= 35 ||
+        reactive.needAntiAir ||
+        reactive.needSiegeBreaker);
     if (allowTier2Now) {
       trySpend(() => this._tryBuildNearHome(factionId, prod2, completedTypes));
     }
@@ -817,9 +894,19 @@ export class AICommander {
     // 10. Second Gas Extractor — only build when actually gas-hungry & mineral line is saturated!
     const maxGasExtractors = !this.preset.allowExpansion
       ? 1
-      : Math.min(mainBases.length * 2, this.personality === 'tech' || this.personality === 'macro' ? 3 : 2);
-    const minWorkersGas2 = this.personality === 'tech' ? 7 : 9;
-    const gasHungryThresh = this.personality === 'tech' ? 95 : 65;
+      : Math.min(
+          mainBases.length * 2,
+          this.personality === 'tech' ||
+            this.personality === 'macro' ||
+            this.factionSignature === 'lotus_warp' ||
+            this.factionSignature === 'swarm_overrun'
+            ? 3
+            : 2
+        );
+    const minWorkersGas2 =
+      this.personality === 'tech' || this.factionSignature === 'lotus_warp' ? 7 : 9;
+    const gasHungryThresh =
+      this.personality === 'tech' || this.factionSignature === 'lotus_warp' ? 95 : 65;
     if (
       countOf(gasId) < maxGasExtractors &&
       teamState.gas < gasHungryThresh &&
@@ -852,20 +939,25 @@ export class AICommander {
     // 12. Standard Mid/Late-game Gold Expansion (only expand when safe or floating minerals!)
     const safeToExpand =
       !this._intel.underAttack &&
-      (combatSupply >= 9 || this.personality === 'macro' || this.personality === 'turtle' || teamState.minerals >= 400);
+      (combatSupply >= 9 ||
+        reactive.needSiegeBreaker ||
+        this.personality === 'macro' ||
+        this.personality === 'turtle' ||
+        this.factionSignature === 'swarm_overrun' ||
+        teamState.minerals >= 400);
     if (
       this.preset.allowExpansion &&
       safeToExpand &&
       mainBases.length < 1 + maxExpansions &&
       (matchTime >= expansionTime ||
         teamState.minerals >= 360 ||
-        (reactive.needSiegeBreaker && matchTime >= 55 && teamState.minerals >= 300))
+        (reactive.needSiegeBreaker && matchTime >= 35 && teamState.minerals >= 300))
     ) {
       trySpend(() => this._tryBuildGoldExpansion(factionId, hqId, mainBases, completedTypes));
     }
 
     // 13. Extra Production Scaling when floating minerals/gas (GM scales earlier!)
-    const targetP1 = pers.targetProd1 || 2;
+    const targetP1 = Math.min(pers.targetProd1 || 2, this.preset.maxProd1 || 99);
     const targetP2 = pers.targetProd2 || 2;
     const gmDiscount = this.difficulty === 'grandmaster' ? 40 : 0;
     const prod1MineralThresh = (this.personality === 'aggressive' ? 165 : 230) - gmDiscount;
@@ -921,7 +1013,11 @@ export class AICommander {
 
     let upgrades;
     if (factionId === 'vanguard') {
-      if (this.personality === 'turtle' && hasTank) {
+      if (this.factionSignature === 'vanguard_siege') {
+        upgrades = hasTank
+          ? ['siege_calibrators', 'combat_shields', 'gauss_weapons']
+          : ['combat_shields', 'gauss_weapons', 'siege_calibrators'];
+      } else if (this.personality === 'turtle' && hasTank) {
         upgrades = ['siege_calibrators', 'gauss_weapons', 'combat_shields'];
       } else if (this.personality === 'aggressive') {
         upgrades = ['combat_shields', 'gauss_weapons', 'siege_calibrators'];
@@ -929,13 +1025,19 @@ export class AICommander {
         upgrades = ['gauss_weapons', 'combat_shields', 'siege_calibrators'];
       }
     } else if (factionId === 'lotus') {
-      if (this.personality === 'turtle' || this.personality === 'tech') {
+      if (
+        this.personality === 'turtle' ||
+        this.personality === 'tech' ||
+        this.factionSignature === 'lotus_warp'
+      ) {
         upgrades = ['harmonic_barrier', 'astral_resonance', 'focused_chi'];
       } else {
         upgrades = ['focused_chi', 'harmonic_barrier', 'astral_resonance'];
       }
     } else {
-      if (this.personality === 'turtle' || this.personality === 'tech') {
+      if (this.factionSignature === 'swarm_overrun') {
+        upgrades = ['razor_claws', 'acid_spines', 'carapace_armor'];
+      } else if (this.personality === 'turtle' || this.personality === 'tech') {
         upgrades = ['acid_spines', 'carapace_armor', 'razor_claws'];
       } else if (this.personality === 'aggressive') {
         upgrades = ['razor_claws', 'carapace_armor', 'acid_spines'];
@@ -997,9 +1099,13 @@ export class AICommander {
     const hasProd2Bld = sIds ? ownBuildings.some((ob) => ob.typeId === sIds.prod2) : true;
     const wantsTechSave =
       !this._intel.underAttack &&
-      currentArmySupply >= 3 &&
-      ((this.preset.allowUpgrades && !hasTechBld && teamState.gas >= 25 && teamState.minerals < 105) ||
+      ((this.preset.allowUpgrades &&
+        currentArmySupply >= 2 &&
+        !hasTechBld &&
+        teamState.gas >= 25 &&
+        teamState.minerals < 105) ||
         (this.preset.allowTier2 &&
+          currentArmySupply >= 3 &&
           this.personality !== 'aggressive' &&
           !hasProd2Bld &&
           teamState.gas >= 65 &&
@@ -1023,14 +1129,24 @@ export class AICommander {
           const wantMoreWraiths =
             (this.personality === 'tech' && wraiths < 3) ||
             (reactive.needAntiAir && wraiths < 3);
+          const saveForBcSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && bcs < 2;
           if (
             !wantMoreWraiths &&
             teamState.minerals >= 240 &&
             teamState.gas >= 160 &&
-            (bcs < 2 || wraiths >= 2 || this.personality === 'turtle' || reactive.needSiegeBreaker)
+            (bcs < 2 ||
+              wraiths >= 2 ||
+              this.personality === 'turtle' ||
+              this.factionSignature === 'vanguard_siege' ||
+              reactive.needSiegeBreaker)
           ) {
             chosenUnit = 'battlecruiser';
-          } else if (teamState.minerals >= 120 && teamState.gas >= 60) {
+          } else if (
+            !saveForBcSiege &&
+            teamState.minerals >= 120 &&
+            teamState.gas >= 60 &&
+            (this.factionSignature !== 'vanguard_siege' || reactive.needAntiAir || teamState.minerals >= 260)
+          ) {
             chosenUnit = 'wraith';
           }
         } else if (b.typeId === 'factory') {
@@ -1065,7 +1181,15 @@ export class AICommander {
             matchTime >= 35 &&
             teamState.minerals < 310;
 
-          if (!saveForTech && !saveForExpand) {
+          const saveForTank =
+            (this.factionSignature === 'vanguard_siege' || reactive.needSiegeBreaker) &&
+            completedTypes.has('factory') &&
+            (unitCounts.get('tank') || 0) < 2 &&
+            marines >= 5 &&
+            teamState.gas >= 85 &&
+            teamState.minerals < 145;
+
+          if (!saveForTech && !saveForExpand && !saveForTank) {
             const medicRatio = this.personality === 'aggressive' ? 5 : 3;
             if (
               marines >= 3 &&
@@ -1084,8 +1208,9 @@ export class AICommander {
           const avatars = unitCounts.get('avatar') || 0;
           const skymonks = unitCounts.get('skymonk') || 0;
           const wantMoreSkymonks =
-            (this.personality === 'tech' && skymonks < 3) ||
+            ((this.personality === 'tech' || this.factionSignature === 'lotus_warp') && skymonks < 3) ||
             (reactive.needAntiAir && skymonks < 3);
+          const saveForAvatarSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && avatars < 2;
           if (
             !wantMoreSkymonks &&
             teamState.minerals >= 250 &&
@@ -1093,7 +1218,7 @@ export class AICommander {
             (avatars < 2 || skymonks >= 2 || this.personality === 'turtle' || reactive.needSiegeBreaker)
           ) {
             chosenUnit = 'avatar';
-          } else if (teamState.minerals >= 130 && teamState.gas >= 70) {
+          } else if (!saveForAvatarSiege && teamState.minerals >= 130 && teamState.gas >= 70) {
             chosenUnit = 'skymonk';
           }
         } else if (b.typeId === 'astralhall') {
@@ -1122,7 +1247,15 @@ export class AICommander {
             !completedTypes.has('pagoda') &&
             teamState.minerals < 210;
 
-          if (!saveForTech) {
+          const saveForSage =
+            this.factionSignature === 'lotus_warp' &&
+            completedTypes.has('astralhall') &&
+            (unitCounts.get('sage') || 0) < 2 &&
+            acolytes + channelers >= 4 &&
+            teamState.gas >= 80 &&
+            teamState.minerals < 145;
+
+          if (!saveForTech && !saveForSage) {
             const wantChanneler =
               reactive.needAntiAir ||
               reactive.needAntiArmor ||
@@ -1143,8 +1276,9 @@ export class AICommander {
           const ultras = unitCounts.get('ultralisk') || 0;
           const mutas = unitCounts.get('mutalisk') || 0;
           const wantMoreMutas =
-            (this.personality === 'tech' && mutas < 4) ||
+            ((this.personality === 'tech' || this.factionSignature === 'swarm_overrun') && mutas < 4) ||
             (reactive.needAntiAir && mutas < 3);
+          const saveForUltraSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && ultras < 2;
           if (
             !wantMoreMutas &&
             teamState.minerals >= 230 &&
@@ -1152,7 +1286,7 @@ export class AICommander {
             (ultras < 2 || mutas >= 3 || this.personality === 'turtle' || reactive.needSiegeBreaker)
           ) {
             chosenUnit = 'ultralisk';
-          } else if (teamState.minerals >= 115 && teamState.gas >= 75) {
+          } else if (!saveForUltraSiege && teamState.minerals >= 115 && teamState.gas >= 75) {
             chosenUnit = 'mutalisk';
           }
         } else if (b.typeId === 'hydraden') {
@@ -1182,10 +1316,11 @@ export class AICommander {
         } else if (b.typeId === 'pool') {
           const buglings = unitCounts.get('bugling') || 0;
           const isRusher = this.personality === 'aggressive';
-          const mineralDumpThresh = isRusher ? 50 : pers.preferTier === 't3_air' ? 210 : 155;
+          const isSwarmSig = this.factionSignature === 'swarm_overrun';
+          const mineralDumpThresh = isRusher ? 50 : isSwarmSig ? 120 : pers.preferTier === 't3_air' ? 210 : 155;
           if (
             teamState.minerals >= 50 &&
-            ((!completedTypes.has('warren') && (isRusher || buglings < 6)) ||
+            ((!completedTypes.has('warren') && (isRusher || buglings < (isSwarmSig ? 8 : 6))) ||
               teamState.minerals >= mineralDumpThresh)
           ) {
             chosenUnit = 'bugling';
@@ -1213,6 +1348,12 @@ export class AICommander {
       typeId === 'hydraden' ||
       typeId === 'warren' ||
       typeId === 'astralhall';
+    if (this.factionSignature === 'vanguard_siege') {
+      return typeId === 'factory' ? 4 : tier3 ? 3 : 2;
+    }
+    if (this.factionSignature === 'lotus_warp') {
+      return tier3 ? 4 : tier2 ? 3 : 1;
+    }
     if (this.personality === 'aggressive') {
       return tier3 ? 1 : tier2 ? 2 : 3;
     }
@@ -1579,7 +1720,29 @@ export class AICommander {
           matchTime - this._lastPushEndTime >= effectiveCooldown &&
           matchTime - this._lastAttackOrderTime >= effectiveCooldown;
 
-        if (matchTime >= minPushTime && mainSupply >= pushSupplyThreshold && cooldownReady) {
+        const reactive = this._getReactiveNeeds();
+        const sageCount = mainArmy.filter((u) => u.typeId === 'sage').length;
+        const hasSiegeBreaker =
+          mainArmy.some(
+            (u) =>
+              u.typeId === 'tank' ||
+              u.typeId === 'battlecruiser' ||
+              u.typeId === 'ultralisk' ||
+              u.typeId === 'avatar'
+          ) || sageCount >= 2;
+        const waitForSiegeBreaker =
+          reactive.needSiegeBreaker &&
+          !isOvertime &&
+          this.preset.allowTier2 &&
+          matchTime < 165 &&
+          !hasSiegeBreaker;
+
+        if (
+          matchTime >= minPushTime &&
+          mainSupply >= pushSupplyThreshold &&
+          cooldownReady &&
+          !waitForSiegeBreaker
+        ) {
           this._launchPush(mainArmy, visibleEnemies, matchTime, isTiebreaker, 'PUSH');
         } else {
           this._runMidMapOrStaging(mainArmy, mainSupply, visibleEnemies, ownBuildings, matchTime);
@@ -1588,7 +1751,12 @@ export class AICommander {
     }
 
     // 4. Lotus Forward Warp-In Rally Management
-    if (factionId === 'lotus' && this.preset.allowForwardWarp && matchTime - this._lastRallyUpdate >= 4) {
+    if (
+      factionId === 'lotus' &&
+      (this.preset.allowForwardWarp ||
+        (this.factionSignature === 'lotus_warp' && this.preset.useAbilities)) &&
+      matchTime - this._lastRallyUpdate >= 4
+    ) {
       this._updateLotusWarpRally(ownBuildings, matchTime);
     }
 
@@ -1660,9 +1828,13 @@ export class AICommander {
       );
       if (hasTechSpike) return Math.min(baseMin, 70);
     }
-    if (this.personality === 'macro') {
+    if (this.personality === 'macro' || this.factionSignature === 'swarm_overrun') {
       const hasExpansion = ownBuildings.filter((b) => b.isMainBase && b.isConstructed).length >= 2;
       if (hasExpansion) return Math.min(baseMin, 70);
+    }
+    if (this.factionSignature === 'vanguard_siege') {
+      const hasTank = ownUnits.some((u) => u.typeId === 'tank');
+      if (hasTank) return Math.min(baseMin, 68);
     }
     return baseMin;
   }
@@ -1705,8 +1877,9 @@ export class AICommander {
       threshold = Math.max(6, threshold * 0.65);
     }
 
-    const maxPossible = Math.max(5, Math.floor((this.preset.maxArmySupply || 60) * 0.85));
-    return clamp(Math.round(threshold), 5, maxPossible);
+    const minThresh = Math.min(5, Math.max(2, Math.floor((this.preset.maxArmySupply || 60) * 0.75)));
+    const maxPossible = Math.max(minThresh, Math.floor((this.preset.maxArmySupply || 60) * 0.85));
+    return clamp(Math.round(threshold), minThresh, maxPossible);
   }
 
   _launchPush(mainArmy, visibleEnemies, matchTime, isTiebreaker, postureName) {
@@ -1958,9 +2131,14 @@ export class AICommander {
         y: wt.y + (this.team === 1 ? -45 : 45),
       };
     }
-    // Guard Gold Expansion if Macro/Fortress owns one
+    // Guard Gold Expansion if Macro/Fortress/Swarm Overrun owns one
     const expBase = this._getExpansionBase(ownBuildings);
-    if (expBase && (this.personality === 'macro' || this.personality === 'turtle')) {
+    if (
+      expBase &&
+      (this.personality === 'macro' ||
+        this.personality === 'turtle' ||
+        this.factionSignature === 'swarm_overrun')
+    ) {
       return {
         x: expBase.x * 0.55 + defaultStage.x * 0.45,
         y: expBase.y * 0.55 + defaultStage.y * 0.45,
@@ -1999,12 +2177,16 @@ export class AICommander {
     if (activeSquad.length === 0) {
       this._harassStage = 'idle';
       // Try forming a new air flank harass squad (Wraiths / Mutalisks / Sky Monks)
-      const cooldown = this.personality === 'tech' ? 18 : 28;
+      const isAirSpecialist =
+        this.personality === 'tech' ||
+        this.factionSignature === 'swarm_overrun' ||
+        this.factionSignature === 'lotus_warp';
+      const cooldown = isAirSpecialist ? 18 : 28;
       if (matchTime - this._harassLastLaunchTime < cooldown) return;
       if ((this.persMod.airHarassBias || 0) < 0.35) return;
 
       const flyers = allCombatUnits.filter((u) => FAST_AIR_RAIDERS.has(u.typeId));
-      const minFlyers = this.personality === 'tech' ? 2 : 3;
+      const minFlyers = isAirSpecialist ? 2 : 3;
       if (flyers.length < minFlyers) return;
 
       const squadSize = Math.min(4, flyers.length);
@@ -2225,9 +2407,14 @@ export class AICommander {
         }
       } else if (u.typeId === 'tank') {
         const nearestDistSq = this._nearestEnemyDistSq(u, visibleEnemies, true);
+        const proactiveSiegeRange =
+          this.factionSignature === 'vanguard_siege' &&
+          (this.posture === 'CONTEST_MID' || this.posture === 'DEFEND')
+            ? siegeMaxRange + 20
+            : siegeMaxRange;
         if (
           !u.isSieged &&
-          nearestDistSq <= siegeMaxRange * siegeMaxRange &&
+          nearestDistSq <= proactiveSiegeRange * proactiveSiegeRange &&
           nearestDistSq >= 72 * 72
         ) {
           this._applyCmd({
@@ -2237,7 +2424,7 @@ export class AICommander {
           });
         } else if (
           u.isSieged &&
-          (nearestDistSq > (siegeMaxRange + 25) * (siegeMaxRange + 25) ||
+          (nearestDistSq > (proactiveSiegeRange + 25) * (proactiveSiegeRange + 25) ||
             (nearestDistSq < 52 * 52 && (this.preset.reactivity || 0) >= 0.8))
         ) {
           this._applyCmd({
@@ -2287,8 +2474,10 @@ export class AICommander {
         const shieldFrac = (u.shield || 0) / Math.max(1, u.maxShield || 65);
         const hpFrac = u.hp / Math.max(1, u.maxHp || 85);
 
-        // Defensive blink back to recharge Chi Shields on Commander/GM!
-        if ((this.preset.reactivity || 0) >= 0.8 && shieldFrac < 0.1 && hpFrac < 0.55) {
+        // Defensive blink back to recharge Chi Shields on Commander/GM (and Lotus Ascendant)!
+        const allowDefBlink =
+          (this.preset.reactivity || 0) >= 0.8 || this.factionSignature === 'lotus_warp';
+        if (allowDefBlink && shieldFrac < 0.1 && hpFrac < 0.55) {
           const nearDanger = visibleEnemies.some((e) => distSq(u.x, u.y, e.x, e.y) <= 130 * 130);
           if (nearDanger) {
             const dx = home.x - u.x;
@@ -2548,7 +2737,8 @@ export class AICommander {
       const engagedCount = combatUnits.filter((u) =>
         visibleEnemies.some((e) => distSq(u.x, u.y, e.x, e.y) <= 155 * 155)
       ).length;
-      if ((cooldowns.swarm_frenzy || 0) <= 0 && engagedCount >= 4 && energy >= 55) {
+      const frenzyMin = this.factionSignature === 'swarm_overrun' ? 3 : 4;
+      if ((cooldowns.swarm_frenzy || 0) <= 0 && engagedCount >= frenzyMin && energy >= 55) {
         const res = this._applyCmd({
           type: 'command_ability',
           abilityId: 'swarm_frenzy',

@@ -26,6 +26,9 @@
 }
 
 .orbit-brand-row {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   background: #075985;
   padding: 6px 8px;
   gap: 8px;
@@ -40,11 +43,14 @@
 
 .orbit-brand-title {
   font-family: var(--font-display);
-  font-size: 16.5px;
+  font-size: clamp(12.5px, 4vw, 17px);
   font-weight: 400;
   letter-spacing: 0.04em;
   line-height: 1.05;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .orbit-brand-sub {
@@ -97,6 +103,7 @@
   flex: 1;
   min-height: 0;
   position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   overflow: clip;
@@ -107,6 +114,8 @@
   flex: 1;
   min-height: 0;
   width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
   overflow: clip;
   container-type: size;
   padding: 0 !important;
@@ -192,6 +201,7 @@
   gap: 5px;
   padding: 0 5px;
   white-space: nowrap;
+  overflow: hidden;
 }
 
 /* Uniform fixed-width ship selector pills so arrows never jump when switching ships */
@@ -212,7 +222,7 @@
 .ship-dock {
   position: absolute;
   z-index: 6;
-  width: clamp(176px, 50%, 212px);
+  width: clamp(176px, 46%, 300px);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -235,7 +245,7 @@
 
 .ship-viewport {
   width: 100%;
-  height: clamp(68px, 21cqh, 108px);
+  height: clamp(68px, 22cqh, 165px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -304,8 +314,8 @@
 }
 
 .warship-img[data-ship="swarm"] {
-  --ship-scale-x: 1.15;
-  --ship-scale-y: 1.15;
+  --ship-scale-x: 1.05;
+  --ship-scale-y: 1.05;
 }
 
 .warship-img[data-ship="lotus"] {
@@ -314,9 +324,9 @@
 }
 
 .warship-img[data-ship="random"] {
-  --ship-scale-x: 1.54;
-  --ship-scale-y: 1.54;
-  --ship-y: -2%;
+  --ship-scale-x: 1.36;
+  --ship-scale-y: 1.36;
+  --ship-y: -4%;
 }
 
 /* Pre-mirrored 1v1 holographic blueprint ship (upright '?' reticle, taller Y proportion without X stretch) */
@@ -338,6 +348,9 @@
   letter-spacing: 0.05em;
   color: #ffffff;
   line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .ship-role-tag {
@@ -445,6 +458,44 @@
   color: var(--ink);
 }
 
+/* Part 7 Tutorial: highlight Player Warship race selector with crisp dark arrows on yellow */
+.ship-dock-player.is-choose-race .ship-stepper {
+  border: 2.5px solid #facc15;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.ship-dock-player.is-choose-race .stepper-btn {
+  background: #facc15;
+  color: var(--ink);
+}
+
+.ship-dock-player.is-choose-race .stepper-btn .ui-ico polyline {
+  stroke: #14111f;
+}
+
+.ship-dock-player.is-choose-race .stepper-btn:hover {
+  background: #fde047;
+}
+
+.ship-race-hint {
+  margin-top: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: #facc15;
+  color: var(--ink);
+  font-family: var(--font-main);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--ink);
+  z-index: 9;
+  pointer-events: none;
+}
+
 .ship-dock-enemy.is-scanning .ship-stepper {
   background: #facc15;
 }
@@ -482,10 +533,10 @@
 .planet-active-art {
   position: relative;
   z-index: 4;
-  width: clamp(140px, 38cqh, 212px);
-  height: clamp(140px, 38cqh, 212px);
-  max-width: 52vw;
-  max-height: 52vw;
+  width: clamp(140px, 40cqh, 320px);
+  height: clamp(140px, 40cqh, 320px);
+  max-width: 52cqw;
+  max-height: 52cqw;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -573,8 +624,8 @@
 /* Peeking Previous (bottom-left) & Next (top-right) Planets along Diagonal Orbit */
 .planet-peek {
   position: absolute;
-  width: clamp(82px, 23vw, 108px);
-  height: clamp(82px, 23vw, 108px);
+  width: clamp(82px, 22cqw, 160px);
+  height: clamp(82px, 22cqw, 160px);
   border: none;
   background: transparent;
   padding: 0;
@@ -659,6 +710,8 @@
 
 .orbit-command-console {
   width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
   background: #1c1638;
   border: var(--border);
   border-radius: 18px;
@@ -940,6 +993,13 @@
   background: #2b2254;
   color: #f1f5f9;
   box-shadow: 0 3px 0 var(--ink);
+  overflow: hidden;
+}
+
+.orbit-mode-bar .seg-btn > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .orbit-mode-bar .seg-btn:hover:not(.active) {
@@ -975,8 +1035,10 @@
 
 #guide-modal .modal-header,
 #test-settings-modal .modal-header {
-  gap: 8px;
+  gap: 6px;
   padding-bottom: 2px;
+  min-width: 0;
+  width: 100%;
 }
 
 #guide-modal .guide-body,
@@ -1008,9 +1070,12 @@
 #guide-modal .modal-title,
 #test-settings-modal .modal-title {
   color: #ffffff;
-  font-size: 16.5px;
+  font-size: clamp(13px, 3.8vw, 16.5px);
   line-height: 1.1;
   white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 #guide-modal .modal-title .ui-ico path[stroke="#334155"],
@@ -1023,15 +1088,22 @@
   background: #130e29;
   color: #cbd5e1;
   border: 1.5px solid rgba(255, 255, 255, 0.14);
-  font-size: 11.5px;
+  font-size: clamp(10px, 2.7vw, 11.5px);
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 3px 7px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #guide-modal .modal-header .icon-btn,
 #test-settings-modal .modal-header .icon-btn {
   width: 34px;
   height: 34px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
   border-radius: 10px;
   background: #2b2254;
   border: 2px solid var(--ink);
@@ -1075,6 +1147,14 @@
   padding: 7px 4px;
   line-height: 1.1;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#guide-modal .guide-tab > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #guide-modal .guide-tab:hover:not(.active) {
@@ -1334,12 +1414,12 @@
   background: #130e29;
 }
 
-/* Top HUD Bar — fluid height (44–54px) to maximize battlefield size on shorter mobile viewports */
+/* Top HUD Bar — fluid height (44–62px) across phones, tablets & desktops */
 #game-screen .top-hud {
-  height: clamp(44px, calc(var(--app-height, 100dvh) * 0.068), 54px);
+  height: clamp(44px, calc(var(--app-height, 100dvh) * 0.065), 62px);
   background: #1c1638;
   border-bottom: 3px solid var(--ink);
-  padding: 3px 6px;
+  padding: 3px max(6px, calc((100% - 760px) / 2));
   gap: 5px;
 }
 
@@ -1416,7 +1496,7 @@
 
 #game-screen .power-btn {
   height: 100%;
-  max-height: 44px;
+  max-height: 50px;
   min-height: 34px;
   min-width: 50px;
   padding: 2px 6px;
@@ -1433,13 +1513,13 @@
 }
 
 #game-screen .power-btn.swarm-pwr {
-  background: #251e4a;
-  border-color: #c084fc;
+  background: #17332a;
+  border-color: #4ade80;
   color: #f8fafc;
 }
 
 #game-screen .power-btn.swarm-pwr:hover:not(:disabled):not(.targeting) {
-  background: #30275e;
+  background: #1f4538;
 }
 
 #game-screen .power-btn.lotus-pwr {
@@ -1528,7 +1608,7 @@
   color: var(--ink);
   min-width: 64px;
   height: 100%;
-  max-height: 44px;
+  max-height: 50px;
   min-height: 34px;
   padding: 0 7px;
   display: inline-flex;
@@ -1579,7 +1659,7 @@
 #game-screen .hud-mini-btn {
   width: 38px;
   height: 100%;
-  max-height: 44px;
+  max-height: 50px;
   min-height: 34px;
   border-radius: 10px;
   border: 2.5px solid var(--ink);
@@ -1597,9 +1677,10 @@
   background: #382c6b;
 }
 
-/* Top Hold-to-Inspect Info Popover */
+/* Bottom-of-Map Hold-to-Inspect Info Popover (above the bottom HUD) */
 #game-screen .hud-info-popover {
-  top: calc(clamp(44px, calc(var(--app-height, 100dvh) * 0.068), 54px) + 4px);
+  top: auto;
+  bottom: 8px;
   background: #1c1638;
   border: 2.5px solid var(--ink);
   border-radius: 14px;
@@ -1642,6 +1723,24 @@
   font-size: 12px;
   font-weight: 600;
   color: #7dd3fc;
+}
+
+#game-screen .hud-info-section + .hud-info-section {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+#game-screen .hud-info-label {
+  color: #7dd3fc;
+}
+
+#game-screen .hud-info-text {
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+
+#game-screen .hud-info-text strong {
+  color: #fef08a;
+  font-weight: 700;
 }
 
 /* Floating In-Map Controls (Tutorial Banner, Prompt Chip, Testing Dock) */
@@ -1698,6 +1797,30 @@
   padding: 5px 12px;
 }
 
+#game-screen .idle-worker-btn {
+  background: rgba(28, 22, 56, 0.94);
+  border: 2.5px solid #facc15;
+  color: #fef08a;
+  box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--font-main);
+  font-weight: 500;
+}
+
+#game-screen .idle-worker-btn:hover {
+  background: #2b2254;
+}
+
+#game-screen .idle-worker-count {
+  background: #facc15;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+#game-screen .idle-worker-label {
+  color: #f8fafc;
+  font-weight: 500;
+}
+
 #game-screen .test-settings-dock {
   background: #1c1638;
   border: 2.5px solid var(--ink);
@@ -1719,9 +1842,9 @@
   stroke: #e2e8f0;
 }
 
-/* Bottom Command Deck — Fluid 150–186px Dark Cosmic Console so the battlefield stays generous on all phones */
+/* Bottom Command Deck — Fluid 150–204px Dark Cosmic Console so the battlefield stays generous on all screens */
 #game-screen .command-deck {
-  height: clamp(150px, calc(var(--app-height, 100dvh) * 0.24), 186px);
+  height: clamp(150px, calc(var(--app-height, 100dvh) * 0.22), 204px);
   background-color: #1c1638;
   background-image: none;
   border-top: 3px solid var(--ink);
@@ -1731,7 +1854,7 @@
 #game-screen .deck-tabs {
   background: #140f2b;
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.1);
-  padding: 4px 7px;
+  padding: 4px max(7px, calc((100% - 760px) / 2));
   gap: 7px;
 }
 
@@ -1777,7 +1900,7 @@
 }
 
 #game-screen .deck-panel {
-  padding: 4px 7px 4px;
+  padding: 4px max(7px, calc((100% - 760px) / 2)) 4px;
   gap: 4px;
 }
 
@@ -1906,14 +2029,29 @@
 }
 
 #game-screen .build-card.locked {
-  background: #171230;
-  border-color: #3d3661;
-  opacity: 0.72;
+  background: #141028;
+  border-color: #352e54;
+  opacity: 0.68;
+}
+
+#game-screen .build-card.locked .bc-ico .ui-ico {
+  filter: grayscale(0.75) brightness(0.72);
 }
 
 #game-screen .build-card.is-unaffordable:not(.locked):not(.armed),
 #game-screen .train-card.is-unaffordable:not(:disabled) {
-  opacity: 0.9;
+  background: #5f687d;
+  opacity: 1;
+}
+
+#game-screen .build-card.is-unaffordable:not(.locked):not(.armed):hover,
+#game-screen .train-card.is-unaffordable:not(:disabled):hover {
+  background: #6b758c;
+}
+
+#game-screen .build-card.is-unaffordable:not(.locked):not(.armed) .bc-ico .ui-ico,
+#game-screen .train-card.is-unaffordable:not(:disabled) .bc-ico .ui-ico {
+  filter: grayscale(0.32) drop-shadow(0 2px 0 rgba(12, 8, 28, 0.72));
 }
 
 #game-screen .build-card.armed {
@@ -2033,9 +2171,9 @@
 }
 
 #game-screen .bc-cost.cost-unaffordable {
-  background: #3d1424;
-  border-color: rgba(251, 113, 133, 0.55);
-  color: #fda4af;
+  background: #2b3142;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #fecdd3;
 }
 
 #game-screen .bc-cost.cost-done {
@@ -2528,7 +2666,7 @@
 /* Compact phone tuning so the battlefield stays generous on shorter screens */
 @media (max-height: 700px) {
   #game-screen .top-hud {
-    padding: 2px 5px;
+    padding-block: 2px;
   }
 
   #game-screen .hud-resources {
@@ -2614,7 +2752,7 @@
 /* Short-viewport mobile browsers (e.g. Xiaomi/Android with Firefox toolbar pinned, <= 640px CSS height) */
 @media (max-height: 640px) {
   #game-screen .top-hud {
-    padding: 2px 5px;
+    padding-block: 2px;
     gap: 4px;
   }
 
@@ -2650,7 +2788,7 @@
   }
 
   #game-screen .deck-tabs {
-    padding: 3px 6px;
+    padding-block: 3px;
     gap: 6px;
   }
 
@@ -2661,7 +2799,7 @@
   }
 
   #game-screen .deck-panel {
-    padding: 3px 6px 3px;
+    padding-block: 3px;
     gap: 3px;
   }
 
@@ -3197,5 +3335,589 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==================== WIDE SCREEN: UNCHOPPED PLANETS (>= 760px) ==================== */
+@media (min-width: 760px) {
+  .orbit-solar-stage {
+    overflow: visible;
+  }
+
+  .orbit-track-svg {
+    overflow: hidden;
+  }
+
+  .planet-peek-prev {
+    left: 12px;
+    bottom: 18px;
+  }
+
+  .planet-peek-next {
+    right: 12px;
+    top: 14px;
+  }
+}
+
+/* ==================== DESKTOP LANDSCAPE EXPERIENCE (>= 960px & WIDE) ==================== */
+/* Strictly scoped to desktop/wide landscape so phones & portrait tablets remain 100% unchanged */
+@media (min-width: 960px) and (min-aspect-ratio: 11 / 10) {
+  /* 1. Seamless Expanded Lobby Background (crisp un-zoomed 9:16 center art feathered into crisp vector space) */
+  .orbit-lobby {
+    background-color: #100b24;
+    background-image:
+      radial-gradient(ellipse 64% 48% at 15% 24%, rgba(36, 46, 112, 0.36) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 52% at 85% 76%, rgba(62, 32, 106, 0.38) 0%, transparent 70%),
+      linear-gradient(148deg, rgba(16, 11, 36, 0.25) 0%, rgba(24, 24, 64, 0.22) 45%, rgba(36, 24, 74, 0.28) 100%),
+      url('/assets/bg-space-desktop.svg');
+    background-size: cover, cover, cover, cover;
+    background-position: center;
+  }
+
+  .orbit-lobby::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url('/assets/lobby/bg-space-orbit.jpg');
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: auto 100%;
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent calc(50% - 28.5dvh),
+      #000 calc(50% - 17dvh),
+      #000 calc(50% + 17dvh),
+      transparent calc(50% + 28.5dvh),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent calc(50% - 28.5dvh),
+      #000 calc(50% - 17dvh),
+      #000 calc(50% + 17dvh),
+      transparent calc(50% + 28.5dvh),
+      transparent 100%
+    );
+  }
+
+  /* 2. Desktop In-Game 3-Column RTS Command Layout (Left: HUD + Base/Build, Center: Full-Height Map, Right: Army) */
+  #game-screen {
+    display: grid;
+    grid-template-columns: clamp(248px, 23vw, 336px) minmax(0, 1fr) clamp(248px, 23vw, 336px);
+    grid-template-rows: 52px auto 50px minmax(0, 1fr);
+    background: #130e29;
+  }
+
+  /* Center Battlefield fills 100% of vertical screen height */
+  #game-screen .arena-wrap {
+    grid-column: 2;
+    grid-row: 1 / 5;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Flatten footer & tab bar into grid so Base sits left and Army sits right without touching mobile DOM */
+  #game-screen .command-deck,
+  #game-screen .deck-tabs {
+    display: contents;
+  }
+
+  /* Left Sidebar — Top Command Header (Clock/Pause + 2x2 Resources + 2 Commander Powers) */
+  #game-screen .top-hud {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 10px 10px;
+    background: #1c1638;
+    border-bottom: 3px solid var(--ink);
+    border-right: 3px solid var(--ink);
+  }
+
+  #game-screen .hud-right {
+    order: 1;
+    height: auto;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+  }
+
+  #game-screen .hud-clock {
+    width: 100%;
+    height: 42px;
+    max-height: none;
+    min-width: 0;
+  }
+
+  #game-screen .hud-mini-btn {
+    width: 44px;
+    height: 42px;
+    max-height: none;
+  }
+
+  #game-screen .hud-resources {
+    order: 2;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  #game-screen .res-pill {
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 8px;
+    justify-content: center;
+    font-size: 13.5px;
+    border-radius: 9px;
+  }
+
+  #game-screen .res-pill .ui-ico {
+    width: 15px;
+    height: 15px;
+  }
+
+  #game-screen .hud-powers {
+    order: 3;
+    height: auto;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  #game-screen .power-btn {
+    width: 100%;
+    height: 48px;
+    max-height: none;
+    min-width: 0;
+    flex-direction: row;
+    gap: 7px;
+    padding: 4px 8px;
+  }
+
+  #game-screen .power-btn .pwr-ico .ui-ico {
+    width: 22px;
+    height: 22px;
+  }
+
+  #game-screen .power-btn .pwr-cost {
+    font-size: 12px;
+    padding: 2px 6px;
+  }
+
+  /* Float hold-to-inspect popover cleanly at bottom-center over the battlefield */
+  #game-screen .hud-info-popover {
+    top: auto;
+    bottom: 12px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(340px, 42vw);
+    margin: 0;
+  }
+
+  /* Left & Right Mode Buttons (chunky rounded buttons matching mobile deck tabs) */
+  #game-screen #tab-base {
+    grid-column: 1;
+    grid-row: 3;
+    margin: 7px 10px 6px;
+    border-radius: 11px;
+    border: 2.5px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+    background: #2b2254;
+    color: #e2e8f0;
+    font-size: 13px;
+    min-height: 36px;
+    padding: 5px 10px;
+    justify-content: flex-start;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+  }
+
+  #game-screen #tab-army {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 8px 10px 6px;
+    border-radius: 11px;
+    border: 2.5px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+    background: #2b2254;
+    color: #e2e8f0;
+    font-size: 13px;
+    min-height: 36px;
+    padding: 5px 10px;
+    justify-content: flex-start;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+  }
+
+  #game-screen #tab-base:hover:not(.active),
+  #game-screen #tab-army:hover:not(.active) {
+    background: #382c6b;
+    color: #ffffff;
+  }
+
+  #game-screen #tab-base:active,
+  #game-screen #tab-army:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+
+  #game-screen #tab-base .ui-ico [stroke],
+  #game-screen #tab-army .ui-ico [stroke] {
+    stroke: #e2e8f0;
+  }
+
+  /* Active Landscape Tab Button — bright yellow with dark ink matching mobile tabs */
+  #game-screen #tab-base.active,
+  #game-screen #tab-army.active {
+    background: var(--yellow);
+    color: var(--ink);
+    border: 2.5px solid var(--ink);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  #game-screen #tab-base.active .ui-ico [stroke],
+  #game-screen #tab-army.active .ui-ico [stroke] {
+    stroke: var(--ink);
+  }
+
+  #game-screen #tab-base.active::after,
+  #game-screen #tab-army.active::after {
+    content: 'ACTIVE';
+    margin-left: auto;
+    font-family: var(--font-main);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--yellow);
+    line-height: 1.1;
+  }
+
+  /* Show BOTH Base & Build (left) and Army (right) simultaneously on desktop, with clear active vs inactive state */
+  #game-screen #panel-base,
+  #game-screen #panel-base.hidden {
+    display: flex !important;
+    grid-column: 1;
+    grid-row: 4;
+    min-height: 0;
+    background: #201940;
+    border-top: 2px solid var(--ink);
+    border-right: 3px solid var(--ink);
+    padding: 8px 10px 10px;
+    gap: 8px;
+    overflow: hidden;
+    transition: opacity 0.14s ease, filter 0.14s ease, background-color 0.14s ease;
+  }
+
+  #game-screen #panel-army,
+  #game-screen #panel-army.hidden {
+    display: flex !important;
+    grid-column: 3;
+    grid-row: 2 / 5;
+    min-height: 0;
+    background: #201940;
+    border-top: 2px solid var(--ink);
+    border-left: 3px solid var(--ink);
+    padding: 10px 10px 10px;
+    gap: 10px;
+    overflow: hidden;
+    transition: opacity 0.14s ease, filter 0.14s ease, background-color 0.14s ease;
+  }
+
+  #game-screen #panel-base.hidden,
+  #game-screen #panel-army.hidden {
+    background: #130e27;
+    opacity: 0.72;
+    filter: saturate(0.72);
+  }
+
+  #game-screen #panel-base.hidden:hover,
+  #game-screen #panel-army.hidden:hover {
+    opacity: 0.94;
+    filter: saturate(0.92);
+  }
+
+  /* Left Panel: Wrap all category filter pills & show ALL buildings/train cards in a 2-col grid */
+  #game-screen .build-filter-bar {
+    flex-wrap: wrap;
+    overflow: visible;
+    min-height: 0;
+    gap: 5px;
+    padding: 0;
+  }
+
+  #game-screen .filter-pill {
+    font-size: 11.5px;
+    padding: 3px 8px;
+  }
+
+  #game-screen .base-content {
+    flex: 1 1 0;
+    min-height: 0;
+    gap: 7px;
+  }
+
+  #game-screen .construct-grid,
+  #game-screen .train-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 2px 2px 6px;
+  }
+
+  #game-screen .build-card,
+  #game-screen .train-card {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    min-height: 86px;
+    padding: 6px 6px 5px;
+    gap: 4px;
+    touch-action: pan-y;
+  }
+
+  #game-screen .build-card .bc-top,
+  #game-screen .train-card .bc-top {
+    min-height: 36px;
+  }
+
+  #game-screen .build-card .bc-ico,
+  #game-screen .train-card .bc-ico {
+    width: 34px;
+    height: 34px;
+  }
+
+  #game-screen .build-card .bc-ico .ui-ico,
+  #game-screen .train-card .bc-ico .ui-ico {
+    width: 32px;
+    height: 32px;
+  }
+
+  #game-screen .build-card .bc-name,
+  #game-screen .train-card .bc-name {
+    font-size: 12px;
+  }
+
+  #game-screen .build-card .bc-cost,
+  #game-screen .train-card .bc-cost {
+    font-size: 12px;
+    padding: 2px 5px;
+  }
+
+  #game-screen .inspector-head {
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 0;
+    padding-bottom: 4px;
+    border-bottom: 1.5px solid rgba(255, 255, 255, 0.1);
+  }
+
+  #game-screen .inspector-info {
+    flex: 1 1 100%;
+  }
+
+  #game-screen .inspector-actions {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+
+  #game-screen .inspector-actions .btn-xs {
+    flex: 1;
+    min-height: 28px;
+    font-size: 11.5px;
+    justify-content: center;
+  }
+
+  #game-screen .queue-strip {
+    flex-wrap: wrap;
+    gap: 5px;
+    min-height: 24px;
+  }
+
+  #game-screen .queue-slot {
+    padding: 2px 7px;
+    font-size: 11.5px;
+  }
+
+  /* Right Panel: All Army Tactical Controls + Abilities + Deselect + 2-Col Troop Grid */
+  #game-screen .army-row-1 {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #game-screen .army-controls-col {
+    gap: 6px;
+  }
+
+  #game-screen .army-subset-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+
+  #game-screen .army-order-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
+  }
+
+  #game-screen .mini-chip {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 4px 6px;
+    text-align: center;
+    justify-content: center;
+  }
+
+  #game-screen .unit-abilities-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  #game-screen .unit-abilities-group .chip-ability,
+  #game-screen .unit-abilities-group[data-count="3"] .chip-ability {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    min-height: 50px;
+    font-size: 11.5px;
+    padding: 4px 6px;
+  }
+
+  #game-screen .army-deck-bottom {
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  #game-screen .army-deselect-btn {
+    flex: 0 0 auto;
+    width: 100%;
+    flex-direction: row;
+    gap: 7px;
+    padding: 7px 10px;
+    margin-bottom: 0;
+    border-radius: 10px;
+  }
+
+  #game-screen .army-deselect-btn .ui-ico {
+    width: 16px;
+    height: 16px;
+  }
+
+  #game-screen .army-deselect-btn .deselect-lbl {
+    font-size: 12px;
+  }
+
+  #game-screen .army-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: stretch;
+    gap: 8px;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 2px 2px 6px;
+  }
+
+  #game-screen .troop-card {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    min-height: 82px;
+    padding: 6px 6px 5px;
+    gap: 4px;
+    touch-action: pan-y;
+  }
+
+  #game-screen .troop-card .tc-ico {
+    width: 34px;
+    height: 34px;
+  }
+
+  #game-screen .troop-card .tc-ico .ui-ico {
+    width: 32px;
+    height: 32px;
+  }
+
+  #game-screen .troop-card .tc-name {
+    font-size: 12px;
+  }
+}
+
+/* Compact short landscape windows / tablets so left & right sidebars leave generous scroll space */
+@media (min-width: 960px) and (min-aspect-ratio: 11 / 10) and (max-height: 620px) {
+  #game-screen {
+    grid-template-rows: 44px auto 42px minmax(0, 1fr);
+  }
+
+  #game-screen .top-hud {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  #game-screen .hud-clock,
+  #game-screen .hud-mini-btn {
+    height: 34px;
+  }
+
+  #game-screen .res-pill {
+    min-height: 24px;
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+
+  #game-screen .power-btn {
+    height: 38px;
+  }
+
+  #game-screen #tab-base,
+  #game-screen #tab-army {
+    margin: 5px 8px 4px;
+    min-height: 30px;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  #game-screen #panel-base,
+  #game-screen #panel-base.hidden,
+  #game-screen #panel-army,
+  #game-screen #panel-army.hidden {
+    padding: 6px 8px 8px;
+    gap: 6px;
   }
 }

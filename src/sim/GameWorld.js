@@ -112,6 +112,7 @@ export class GameWorld {
     this.projectiles = [];
     this.effects = [];
     this.visionZones = [];
+    this.firingReveals = [];
     this.stormZones = [];
 
     this.watchtower = {
@@ -151,6 +152,7 @@ export class GameWorld {
     this.teamAlertQueues = [[], []];
     this.armyValueHistory = [];
     this._nextHistorySampleTime = 0;
+    this._lastCountdownTickSec = null;
 
     this.fog = new FogOfWar(GRID_COLS, GRID_ROWS);
     this.pathing = new Pathing(this.map);
@@ -304,11 +306,16 @@ export class GameWorld {
     }
   }
 
-  spawnTutorialPatrol() {
+  spawnTutorialPatrol(includeAir = false) {
     const enemyFactionId = this.teamFactions[1];
     const staging = this.map.stagingPoints?.[1] || { x: WORLD_WIDTH * 0.5, y: 355 };
-    const patrolTypes =
-      enemyFactionId === 'vanguard'
+    const patrolTypes = includeAir
+      ? enemyFactionId === 'vanguard'
+        ? ['marine', 'marine', 'wraith']
+        : enemyFactionId === 'lotus'
+          ? ['acolyte', 'channeler', 'skymonk']
+          : ['bugling', 'bugling', 'mutalisk']
+      : enemyFactionId === 'vanguard'
         ? ['marine', 'marine']
         : enemyFactionId === 'lotus'
           ? ['acolyte', 'channeler']
@@ -318,7 +325,7 @@ export class GameWorld {
       const dx = clamp(staging.x + (i - (patrolTypes.length - 1) / 2) * 32, 24, WORLD_WIDTH - 24);
       const dy = clamp(staging.y, 24, WORLD_HEIGHT - 24);
       const unit = this._createUnitEntity(1, patrolTypes[i], dx, dy);
-      unit.hp = Math.max(15, Math.round(unit.maxHp * 0.6));
+      unit.hp = Math.max(15, Math.round(unit.maxHp * (unit.isFlying ? 0.5 : 0.6)));
       unit.order = ORDER_TYPES.HOLD;
       unit.wantsMove = false;
       spawnedIds.push(unit.id);
@@ -347,9 +354,9 @@ export class GameWorld {
       x,
       y,
       radius: Math.max(def.tileW, def.tileH) * TILE_SIZE * 0.45,
-      hp: constructed ? def.hp : Math.max(1, Math.round(def.hp * 0.25)),
+      hp: constructed ? def.hp : Math.max(1, Math.round(def.hp * 0.1)),
       maxHp: def.hp,
-      shield: def.shield ? (constructed ? def.shield : Math.round(def.shield * 0.25)) : 0,
+      shield: def.shield ? (constructed ? def.shield : Math.round(def.shield * 0.1)) : 0,
       maxShield: def.shield || 0,
       lastDamagedAt: -999,
       lastAttackAt: -999,
@@ -371,6 +378,7 @@ export class GameWorld {
       attack: def.attack ? { ...def.attack } : null,
       attackCooldown: 0,
       abilityCooldown: 0,
+      autoTargetId: null,
       facing: team === 0 ? -Math.PI / 2 : Math.PI / 2,
       rallyPoint: {
         x,
@@ -448,6 +456,8 @@ export class GameWorld {
       isSieged: false,
       isBurrowed: false,
       healTargetId: null,
+      autoTargetId: null,
+      guardPos: null,
       pendingAbility: null,
       order: ORDER_TYPES.IDLE,
       targetX: null,
@@ -512,6 +522,8 @@ export class GameWorld {
       isSieged: false,
       isBurrowed: false,
       healTargetId: null,
+      autoTargetId: null,
+      guardPos: null,
       pendingAbility: null,
       order: ORDER_TYPES.IDLE,
       targetX: null,
@@ -580,19 +592,23 @@ export class GameWorld {
     });
   }
 
-  pushAudioForTeam(team, kind, x = null, y = null, checkVisibility = false) {
+  pushAudioForTeam(team, kind, x = null, y = null, checkVisibility = false, extra = null) {
     const t = team === 1 ? 1 : 0;
     if (checkVisibility && x != null && y != null && !this.fog.isWorldVisibleToTeam(t, x, y)) {
       return;
     }
     if (this.teamAudioQueues[t].length < 24) {
-      this.teamAudioQueues[t].push({ kind, x, y, time: this.time });
+      this.teamAudioQueues[t].push(
+        extra && typeof extra === 'object'
+          ? { kind, x, y, time: this.time, ...extra }
+          : { kind, x, y, time: this.time }
+      );
     }
   }
 
-  pushAudioForAll(kind, x = null, y = null) {
-    this.pushAudioForTeam(0, kind, x, y, false);
-    this.pushAudioForTeam(1, kind, x, y, false);
+  pushAudioForAll(kind, x = null, y = null, extra = null) {
+    this.pushAudioForTeam(0, kind, x, y, false, extra);
+    this.pushAudioForTeam(1, kind, x, y, false, extra);
   }
 
   pushAlertForTeam(team, kind, message, x = null, y = null) {
@@ -600,6 +616,13 @@ export class GameWorld {
     if (this.teamAlertQueues[t].length < 16) {
       this.teamAlertQueues[t].push({ kind, message, x, y, time: this.time });
     }
+  }
+
+  _getEntityAudioMaterial(entity) {
+    if (!entity) return 'mech';
+    if (entity.factionId === 'lotus') return 'lotus';
+    if (entity.factionId === 'swarm' || entity.isBiological) return 'bio';
+    return 'mech';
   }
 
   onEntityDied(entity, killerTeam) {
@@ -615,9 +638,17 @@ export class GameWorld {
       duration: 0.45,
       remaining: 0.45,
     });
-    this.pushAudioForTeam(entity.team, 'unit_lost', entity.x, entity.y, false);
-    if (killerTeam !== undefined && killerTeam !== entity.team) {
-      this.pushAudioForTeam(killerTeam, 'enemy_killed', entity.x, entity.y, true);
+    const mat = this._getEntityAudioMaterial(entity);
+    if (entity.kind === ENTITY_KINDS.BUILDING) {
+      this.pushAudioForTeam(entity.team, `building_destroyed_${mat}`, entity.x, entity.y, false);
+      if (killerTeam !== undefined && killerTeam !== entity.team) {
+        this.pushAudioForTeam(killerTeam, `building_destroyed_${mat}`, entity.x, entity.y, true);
+      }
+    } else {
+      this.pushAudioForTeam(entity.team, `unit_lost_${mat}`, entity.x, entity.y, false);
+      if (killerTeam !== undefined && killerTeam !== entity.team) {
+        this.pushAudioForTeam(killerTeam, `enemy_killed_${mat}`, entity.x, entity.y, true);
+      }
     }
   }
 
@@ -967,8 +998,11 @@ export class GameWorld {
     const bDef = getBuildingDef(building.factionId, building.typeId);
     if (bDef && !this._isZeroCostForTeam(t)) {
       const ratio = BALANCE.economy.salvageRefundRatio;
-      this.teams[t].minerals += Math.round((bDef.mineralCost || 0) * ratio);
-      this.teams[t].gas += Math.round((bDef.gasCost || 0) * ratio);
+      const totalMax = Math.max(1, (building.maxHp || 0) + (building.maxShield || 0));
+      const totalCur = Math.max(0, (building.hp || 0) + (building.shield || 0));
+      const hpRatio = clamp(totalCur / totalMax, 0, 1);
+      this.teams[t].minerals += Math.round((bDef.mineralCost || 0) * ratio * hpRatio);
+      this.teams[t].gas += Math.round((bDef.gasCost || 0) * ratio * hpRatio);
     }
 
     building.hp = 0;
@@ -1033,6 +1067,23 @@ export class GameWorld {
     return best;
   }
 
+  _isFormationSegmentWalkable(team, x0, y0, x1, y1) {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const stepSize = TILE_SIZE * 0.5;
+    const steps = Math.max(1, Math.ceil(dist / stepSize));
+    for (let s = 0; s <= steps; s++) {
+      const frac = s / steps;
+      const sx = x0 + (x1 - x0) * frac;
+      const sy = y0 + (y1 - y0) * frac;
+      const col = Math.floor(sx / TILE_SIZE);
+      const row = Math.floor(sy / TILE_SIZE);
+      if (!this.pathing.isTileWalkable(team, col, row)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   commandUnits(team, unitIds, order) {
     const t = team === 1 ? 1 : 0;
     const ids = normalizeIdList(unitIds, 200);
@@ -1041,6 +1092,8 @@ export class GameWorld {
     }
 
     let count = 0;
+    const moveGroup = [];
+
     for (const id of ids) {
       const u = this.getEntityById(id);
       if (!u || u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0 || u.team !== t) {
@@ -1049,6 +1102,8 @@ export class GameWorld {
 
       u.pendingAbility = null;
       u.healTargetId = null;
+      u.autoTargetId = null;
+      u.guardPos = null;
       u._pathGoal = null;
       u._repathTimer = 0;
 
@@ -1121,7 +1176,12 @@ export class GameWorld {
         continue;
       }
 
-      // MOVE, ATTACK_MOVE, RETREAT
+      // Collect MOVE, ATTACK_MOVE, RETREAT for group formation spread
+      moveGroup.push(u);
+    }
+
+    if (moveGroup.length === 1) {
+      const u = moveGroup[0];
       const tx = safeCoord(order.x, u.x, 10, WORLD_WIDTH - 10);
       const ty = safeCoord(order.y, u.y, 10, WORLD_HEIGHT - 10);
       u.order = order.type;
@@ -1133,6 +1193,159 @@ export class GameWorld {
       u.path = [];
       u._repathTimer = 0;
       count += 1;
+    } else if (moveGroup.length > 1) {
+      let cx = 0;
+      let cy = 0;
+      for (const u of moveGroup) {
+        cx += u.x;
+        cy += u.y;
+      }
+      cx /= moveGroup.length;
+      cy /= moveGroup.length;
+
+      const tx = safeCoord(order.x, cx, 12, WORLD_WIDTH - 12);
+      const ty = safeCoord(order.y, cy, 12, WORLD_HEIGHT - 12);
+
+      const dx = tx - cx;
+      const dy = ty - cy;
+      const dist = Math.hypot(dx, dy);
+      const fx = dist > 1 ? dx / dist : 0;
+      const fy = dist > 1 ? dy / dist : (t === 0 ? -1 : 1);
+      const px = -fy;
+      const py = fx;
+
+      const getRoleTier = (u) => (u.isHealer ? 2 : u.isWorker ? 1 : 0);
+      const getRange = (u) => {
+        const eff = this.combat.getEffectiveAttack(this, u);
+        return eff ? eff.range : 0;
+      };
+
+      const sorted = [...moveGroup].sort((a, b) => {
+        const tierDiff = getRoleTier(a) - getRoleTier(b);
+        if (tierDiff !== 0) return tierDiff;
+        const rangeDiff = getRange(a) - getRange(b);
+        if (rangeDiff !== 0) return rangeDiff;
+        const radDiff = (a.radius || 9) - (b.radius || 9);
+        if (radDiff !== 0) return radDiff;
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      });
+
+      const spacing = BALANCE.combat.formationSpacing ?? 22;
+      const rowSpacing = BALANCE.combat.formationRowSpacing ?? 22;
+      const curve = BALANCE.combat.formationConcaveCurve ?? 0.25;
+      const maxPerRow = Math.max(1, BALANCE.combat.formationMaxPerRow ?? 5);
+
+      // Build formation ranks, starting a new rank whenever roleTier changes so
+      // non-combat workers/healers always form behind armed combat units.
+      const rows = [];
+      let currentRow = [];
+      let currentTier = null;
+      for (const u of sorted) {
+        const tier = getRoleTier(u);
+        if (currentRow.length >= maxPerRow || (currentTier !== null && tier !== currentTier)) {
+          rows.push(currentRow);
+          currentRow = [];
+        }
+        currentRow.push(u);
+        currentTier = tier;
+      }
+      if (currentRow.length > 0) {
+        rows.push(currentRow);
+      }
+      const totalRows = rows.length;
+
+      const rawCol = clamp(Math.floor(tx / TILE_SIZE), 0, GRID_COLS - 1);
+      const rawRow = clamp(Math.floor(ty / TILE_SIZE), 0, GRID_ROWS - 1);
+      let ax = tx;
+      let ay = ty;
+      if (!this.pathing.isTileWalkable(t, rawCol, rawRow)) {
+        const grid = this.pathing.teamGrids[t];
+        const [wc, wr] = this.pathing._findNearestWalkableTile(grid, rawCol, rawRow);
+        ax = clamp((wc + 0.5) * TILE_SIZE, 12, WORLD_WIDTH - 12);
+        ay = clamp((wr + 0.5) * TILE_SIZE, 12, WORLD_HEIGHT - 12);
+      }
+
+      const usedGroundSlots = [];
+      const isNearUsed = (x, y) =>
+        usedGroundSlots.some((s) => Math.hypot(s.x - x, s.y - y) < 6);
+
+      for (let rowIdx = 0; rowIdx < totalRows; rowIdx++) {
+        const rowUnits = rows[rowIdx];
+        const rowLen = rowUnits.length;
+
+        let meanRowCurve = 0;
+        const lats = new Array(rowLen);
+        const rawCurves = new Array(rowLen);
+        for (let colIdx = 0; colIdx < rowLen; colIdx++) {
+          const lat = (colIdx - (rowLen - 1) / 2) * spacing;
+          const rc = Math.abs(lat) * curve;
+          lats[colIdx] = lat;
+          rawCurves[colIdx] = rc;
+          meanRowCurve += rc;
+        }
+        meanRowCurve /= rowLen;
+
+        for (let colIdx = 0; colIdx < rowLen; colIdx++) {
+          const u = rowUnits[colIdx];
+          const lat = lats[colIdx];
+          const along = ((totalRows - 1) / 2 - rowIdx) * rowSpacing + (rawCurves[colIdx] - meanRowCurve);
+
+          const baseX = u.isFlying ? tx : ax;
+          const baseY = u.isFlying ? ty : ay;
+          const rawX = clamp(baseX + px * lat + fx * along, 12, WORLD_WIDTH - 12);
+          const rawY = clamp(baseY + py * lat + fy * along, 12, WORLD_HEIGHT - 12);
+
+          let ux = rawX;
+          let uy = rawY;
+
+          if (!u.isFlying) {
+            const alphas = [1.0, 0.75, 0.5, 0.25, 0];
+            for (const alpha of alphas) {
+              const candX = clamp(ax + (rawX - ax) * alpha, 12, WORLD_WIDTH - 12);
+              const candY = clamp(ay + (rawY - ay) * alpha, 12, WORLD_HEIGHT - 12);
+              if (this._isFormationSegmentWalkable(t, ax, ay, candX, candY)) {
+                ux = candX;
+                uy = candY;
+                break;
+              }
+            }
+
+            if (isNearUsed(ux, uy)) {
+              let foundAlt = false;
+              const radii = [12, 22];
+              for (const rad of radii) {
+                for (let k = 0; k < 8; k++) {
+                  const ang = (k * Math.PI) / 4;
+                  const altX = clamp(ax + Math.cos(ang) * rad, 12, WORLD_WIDTH - 12);
+                  const altY = clamp(ay + Math.sin(ang) * rad, 12, WORLD_HEIGHT - 12);
+                  if (
+                    !isNearUsed(altX, altY) &&
+                    this._isFormationSegmentWalkable(t, ax, ay, altX, altY)
+                  ) {
+                    ux = altX;
+                    uy = altY;
+                    foundAlt = true;
+                    break;
+                  }
+                }
+                if (foundAlt) break;
+              }
+            }
+
+            usedGroundSlots.push({ x: ux, y: uy });
+          }
+
+          u.order = order.type;
+          u.targetEntityId = null;
+          u.targetX = ux;
+          u.targetY = uy;
+          u.moveTarget = { x: ux, y: uy };
+          u.wantsMove = true;
+          u.path = [];
+          u._repathTimer = 0;
+          count += 1;
+        }
+      }
     }
 
     return { ok: count > 0, count };
@@ -1313,7 +1526,16 @@ export class GameWorld {
         remaining: 0.7,
       });
       this.fog.update(this);
-      this.pushAudioForTeam(t, abilityId === 'third_eye' ? 'third_eye' : 'scan', tx, ty);
+      this.pushAudioForTeam(
+        t,
+        abilityId === 'third_eye'
+          ? 'third_eye'
+          : abilityId === 'watcher_spore'
+            ? 'watcher_spore'
+            : 'scan',
+        tx,
+        ty
+      );
     } else if (abilityId === 'mule_drop') {
       const mule = this._createMuleEntity(t, tx, ty, def.duration || 25);
       this.pathing._pushOutOfObstacles(this, mule);
@@ -1366,7 +1588,7 @@ export class GameWorld {
         remaining: 0.6,
       });
       this.pushAudioForTeam(t, 'swarm_frenzy');
-      this.pushAlertForTeam(t, 'buff', 'Swarm Frenzy Active!');
+      this.pushAlertForTeam(t, 'buff', 'Wild Overgrowth Active!');
     } else if (abilityId === 'chrono_meditation') {
       teamState.buffs.chronoMeditationTimer = def.duration || 12;
       this.addEffect({
@@ -1840,7 +2062,7 @@ export class GameWorld {
   _updateBuildings(dt) {
     for (const b of this.entities) {
       if (b.kind !== ENTITY_KINDS.BUILDING || b.isDead || b.hp <= 0) continue;
-      const tutRate = this.tutorialMode && b.team === 0 ? 1.75 : 1;
+      const tutRate = this.tutorialMode && b.team === 0 ? 2.5 : 1;
 
       if (!b.isConstructed) {
         if (this._isInstantBuildForTeam(b.team)) {
@@ -1849,9 +2071,9 @@ export class GameWorld {
         }
         const dur = Math.max(0.1, b.buildTime || 1);
         b.buildProgress = Math.min(1, b.buildProgress + (dt * tutRate) / dur);
-        b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.75 * dt * tutRate) / dur);
+        b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.9 * dt * tutRate) / dur);
         if (b.maxShield > 0) {
-          b.shield = Math.min(b.maxShield, b.shield + (b.maxShield * 0.75 * dt * tutRate) / dur);
+          b.shield = Math.min(b.maxShield, b.shield + (b.maxShield * 0.9 * dt * tutRate) / dur);
         }
         if (b.buildProgress >= 1) {
           this._completeBuildingConstruction(b);
@@ -2073,6 +2295,7 @@ export class GameWorld {
     }
 
     if (this.phase !== prevPhase) {
+      this._lastCountdownTickSec = null;
       if (this.phase === MATCH_PHASE.OVERTIME) {
         const otDurSec = Math.max(0, Math.round(MATCH_TIMING.OVERTIME_END_SEC - MATCH_TIMING.REGULATION_SEC));
         const otM = Math.floor(otDurSec / 60);
@@ -2101,6 +2324,13 @@ export class GameWorld {
           this.pushAlertForTeam(0, 'overtime_warn', '2X OVERTIME IN 10s|Prepare for Sudden Death');
           this.pushAlertForTeam(1, 'overtime_warn', '2X OVERTIME IN 10s|Prepare for Sudden Death');
         }
+        if (remToOvertime <= 10 && remToOvertime > 0) {
+          const tickSec = Math.ceil(remToOvertime);
+          if (tickSec !== this._lastCountdownTickSec) {
+            this._lastCountdownTickSec = tickSec;
+            this.pushAudioForAll('countdown_tick', null, null, { urgent: tickSec <= 3 });
+          }
+        }
       } else if (this.phase === MATCH_PHASE.OVERTIME) {
         const remToTiebreaker = MATCH_TIMING.OVERTIME_END_SEC - this.time;
         if (!this._warnedTiebreaker60 && remToTiebreaker <= 60 && remToTiebreaker > 30) {
@@ -2112,6 +2342,13 @@ export class GameWorld {
           this._warnedTiebreaker60 = true;
           this.pushAlertForTeam(0, 'tiebreaker_warn', 'TIEBREAKER IN 30s|Base HP Drain Approaching');
           this.pushAlertForTeam(1, 'tiebreaker_warn', 'TIEBREAKER IN 30s|Base HP Drain Approaching');
+        }
+        if (remToTiebreaker <= 15 && remToTiebreaker > 0) {
+          const tickSec = Math.ceil(remToTiebreaker);
+          if (tickSec !== this._lastCountdownTickSec) {
+            this._lastCountdownTickSec = tickSec;
+            this.pushAudioForAll('countdown_tick', null, null, { urgent: tickSec <= 3 });
+          }
         }
       }
     }
@@ -2145,12 +2382,30 @@ export class GameWorld {
       }
     }
 
-    // Projectiles & effects
+    // Firing reveals (brief shooter reveal when firing from Fog of War)
+    for (let i = this.firingReveals.length - 1; i >= 0; i--) {
+      this.firingReveals[i].remaining -= dt;
+      if (this.firingReveals[i].remaining <= 1e-6) {
+        this.firingReveals.splice(i, 1);
+      }
+    }
+
+    // Projectiles & effects (homing projectiles resolve damage & impact flash on arrival)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      if (p.targetId) {
+        const liveTarget = this.getEntityById(p.targetId);
+        if (liveTarget && !liveTarget.isDead && liveTarget.hp > 0) {
+          p.targetX = liveTarget.x;
+          p.targetY = liveTarget.y;
+        }
+      }
       p.remaining -= dt;
       if (p.remaining <= 0) {
         this.projectiles.splice(i, 1);
+        if (p.impact) {
+          this.combat.onProjectileImpact(this, p);
+        }
       } else {
         const progress = 1 - p.remaining / Math.max(0.001, p.duration);
         p.x = p.startX + (p.targetX - p.startX) * progress;
@@ -2183,6 +2438,9 @@ export class GameWorld {
         !e.wantsMove &&
         (e.order === ORDER_TYPES.MOVE || e.order === ORDER_TYPES.RETREAT)
       ) {
+        if (e.order === ORDER_TYPES.RETREAT) {
+          e.guardPos = null;
+        }
         e.order = ORDER_TYPES.IDLE;
       }
     }
@@ -2267,6 +2525,9 @@ export class GameWorld {
         buildProgress: e.buildProgress,
         isLowered: e.isLowered,
         facing: e.facing ?? (e.team === 0 ? -Math.PI / 2 : Math.PI / 2),
+        lastMeleeHitAt: e.lastMeleeHitAt ?? -999,
+        lastMeleeHitAngle: e.lastMeleeHitAngle ?? 0,
+        lastMeleeHitHeavy: Boolean(e.lastMeleeHitHeavy),
         resourceId: e.resourceId ?? null,
         rallyPoint: isFriendly ? { ...e.rallyPoint } : null,
         queue: isFriendly ? e.queue.map((q) => ({ ...q })) : [],
@@ -2307,7 +2568,14 @@ export class GameWorld {
       cargoKind: e.cargoKind,
       harvestState: e.isWorker ? e.harvestState : null,
       lastAttackAt: e.lastAttackAt ?? -999,
+      attackAnimDuration: e.attackAnimDuration ?? 0,
+      attackWindupSec: e.attackWindupSec ?? 0,
+      attackImpactPct: e.attackImpactPct ?? 0,
+      attackStartPhase: e.attackStartPhase ?? 0,
       lastDamagedAt: e.lastDamagedAt ?? -999,
+      lastMeleeHitAt: e.lastMeleeHitAt ?? -999,
+      lastMeleeHitAngle: e.lastMeleeHitAngle ?? 0,
+      lastMeleeHitHeavy: Boolean(e.lastMeleeHitHeavy),
       order: isFriendly ? e.order : null,
       targetX: isFriendly ? e.targetX : null,
       targetY: isFriendly ? e.targetY : null,
@@ -2344,7 +2612,20 @@ export class GameWorld {
           this.fog.isWorldVisibleToTeam(team, p.x, p.y) ||
           this.fog.isWorldVisibleToTeam(team, p.targetX, p.targetY)
       )
-      .map((p) => ({ ...p }));
+      .map((p) => ({
+        id: p.id,
+        team: p.team,
+        kind: p.kind,
+        x: p.x,
+        y: p.y,
+        startX: p.startX,
+        startY: p.startY,
+        targetX: p.targetX,
+        targetY: p.targetY,
+        duration: p.duration,
+        remaining: p.remaining,
+        ...(p.color ? { color: p.color } : {}),
+      }));
 
     const effects = this.effects
       .filter((ef) => ef.team === team || this.fog.isWorldVisibleToTeam(team, ef.x, ef.y))
@@ -2353,6 +2634,10 @@ export class GameWorld {
     const visionZones = this.visionZones
       .filter((vz) => vz.team === team || this.fog.isWorldVisibleToTeam(team, vz.x, vz.y))
       .map((vz) => ({ ...vz }));
+
+    const firingReveals = this.firingReveals
+      .filter((fr) => fr.team === team && fr.remaining > 0)
+      .map((fr) => ({ ...fr }));
 
     const ts = this.teams[team];
     const teamState = {
@@ -2394,6 +2679,7 @@ export class GameWorld {
       projectiles,
       effects,
       visionZones,
+      firingReveals,
       watchtower: { ...this.watchtower },
       audioEvents,
       alerts,

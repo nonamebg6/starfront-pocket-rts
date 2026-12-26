@@ -1,15 +1,27 @@
 # Starfront: Pocket Cartoon RTS
 
-Mobile-first real-time strategy game combining **StarCraft macro, free tile-grid building, and 3-state Fog of War** with a **Clash Royale-style single-screen `9:16` portrait arena** and **live 1v1 WebSocket multiplayer**. Zero external npm dependencies.
+Mobile-first real-time strategy game combining **StarCraft-style macro, free tile-grid building, and 3-state Fog of War** with a **Clash Royale-style single-screen `9:16` portrait arena** and **live 1v1 WebSocket multiplayer**. Zero external npm dependencies.
 
 ## Features
-- **Modes**:
-  - `🤖 vs Bots` (Recruit → Grandmaster across 3 arenas)
-  - `⚡ 1v1 Live` (4-letter Room Codes + Quick Match via `/ws`)
-  - `🎓 Tutorial` (9-step guided interactive mission)
-  - `🧪 Testing` (sandbox mode where enemies never attack)
-- **2 Asymmetric Factions**: **Terran Vanguard** and **Kryll Swarm**
-- **Single-File Balance Config**: Edit [`balance.js`](./balance.js) to tune match timing, economy, unit/building stats, and AI pacing.
+- **3 Asymmetric Factions**:
+  - **Vanguard Mechs** — armored mech legions with auto-lowering Capacity Vaults, M.U.L.E. extraction, Medics, Siege Tanks, and heavy firepower.
+  - **Verdant Mutants** — wild jungle mutants and glowing plantations that spread living Bio-Roots for speed/regen, swarm with twin Thorn-Hounds, and overrun foes with Overgrowth.
+  - **Lotus Monks** — mystic warrior monks with regenerating Chi Shields, Spirit Warp-In, Chi Blink, Astral Storm, and Chrono Focus.
+- **3 Distinct Arenas** *(plus Random shuffle)*:
+  - **Twin Bridges** (*Sky-River Crossings*) — two wide canyon bridges flanking a central Watchtower ford and dual gold plateaus.
+  - **Crater Basalt Basin** (*Volcano Ring Arena*) — central volcano ringed by gold crystals splitting the map into two choke passes (Watchtower left, dark flank right).
+  - **Astro-Deck Station** (*Orbital Star-Hub*) — twin orbital flight decks linked by one grand octagonal Star-Hub bridge.
+- **4 Game Modes**:
+  - **vs Bots** — Recruit → Grandmaster AI across 5 distinct personalities, with explicit or random faction/map picks.
+  - **1v1 Live** — 4-letter Room Codes, Quick Match via `/ws`, strict server-side Fog of War, and a live online player counter.
+  - **Tutorial** — 7-part Starfront Academy covering screen/controls, workers & building, army & tech, combat & expanding, Verdant Mutants, Lotus Monks, and a solo Easy Bot skirmish.
+  - **Testing (Sandbox)** — practice mode with passive or bot opponents and live side-switching.
+- **Mobile-First Controls & Visuals**:
+  - Orbit Lobby UI, responsive portrait & desktop landscape layouts, animated unit/building bundles with mirror-matchup enemy recoloring, single-unit tap & lasso selection, drag-and-drop building, smart Attack-Move, and hold-to-inspect cards.
+- **Hybrid 5-Bus Web Audio Engine**:
+  - Faction-specific procedural sound synthesis, spatial stereo panning, match-phase adaptive music (`lobby`, `battle`, `overtime`, `tiebreaker`) with drop-in `.ogg`/`.mp3` support, and a built-in dev soundboard.
+- **Single-File Balance Config**:
+  - Edit [`balance.js`](./balance.js) to tune match timing, economy, combat, unit/building stats, and AI pacing. See [`plan.md`](./plan.md) for the codebase map and roadmap.
 
 ---
 
@@ -28,6 +40,12 @@ Run automated tests:
 
 ```bash
 npm test
+```
+
+Open the local audio dev soundboard (audition faction SFX, stereo pan, and music phases):
+
+```bash
+npm run soundboard
 ```
 
 ---

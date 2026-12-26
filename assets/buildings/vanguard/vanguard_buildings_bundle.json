@@ -4,7 +4,7 @@
   "exportedAt": "2026-12-20T23:59:00.000Z",
   "squad": {
     "id": "vanguard-buildings",
-    "name": "Terran Vanguard Buildings",
+    "name": "Vanguard Mechs Buildings",
     "color": "#38bdf8"
   },
   "unitCount": 9,
@@ -15,7 +15,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-cc",
-        "name": "Command Center",
+        "name": "Citadel Core",
         "factionId": "vanguard",
         "typeId": "cc",
         "category": "building",
@@ -263,7 +263,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-depot",
-        "name": "Capacity Depot",
+        "name": "Capacity Vault",
         "factionId": "vanguard",
         "typeId": "depot",
         "category": "building",
@@ -426,7 +426,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-depot_lowered",
-        "name": "Capacity Depot (Lowered)",
+        "name": "Capacity Vault (Lowered)",
         "factionId": "vanguard",
         "typeId": "depot_lowered",
         "category": "building",
@@ -586,7 +586,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-refinery",
-        "name": "Refinery",
+        "name": "Gas Rig",
         "factionId": "vanguard",
         "typeId": "refinery",
         "category": "building",
@@ -1411,7 +1411,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-starport",
-        "name": "Starport",
+        "name": "Sky Hangar",
         "factionId": "vanguard",
         "typeId": "starport",
         "category": "building",
@@ -1609,7 +1609,7 @@
       "exportedAt": "2026-12-20T23:59:00.000Z",
       "meta": {
         "id": "bldg-vanguard-turret",
-        "name": "Missile Turret",
+        "name": "Rocket Sentry",
         "factionId": "vanguard",
         "typeId": "turret",
         "category": "building",

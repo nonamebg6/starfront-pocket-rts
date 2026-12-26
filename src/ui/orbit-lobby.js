@@ -18,9 +18,10 @@ const DIFF_LABELS = {
   grandmaster: 'GM',
 };
 
-const STYLE_ORDER = ['random', 'aggressive', 'balanced', 'macro', 'tech', 'turtle'];
+const STYLE_ORDER = ['random', 'faction', 'aggressive', 'balanced', 'macro', 'tech', 'turtle'];
 const STYLE_LABELS = {
   random: 'RANDOM',
+  faction: 'BY RACE',
   aggressive: 'RUSHER',
   balanced: 'TACTICIAN',
   macro: 'EXPAND',
@@ -244,6 +245,7 @@ function initOrbitLobby() {
   const playerShipName = $('player-ship-name');
   const playerShipViewport = $('player-ship-viewport');
   const playerShipSlot = $('player-ship-slot');
+  const playerRaceHint = $('player-race-hint');
   const btnPlayerPrev = $('btn-player-ship-prev');
   const btnPlayerNext = $('btn-player-ship-next');
 
@@ -285,7 +287,7 @@ function initOrbitLobby() {
   const guideModalTitle = $('guide-modal-title');
   const guideBody = $('guide-body');
 
-  // Pre-mounted GPU sprite swappers for ALL ships, arena planets, AND 6 tutorial chapter planets
+  // Pre-mounted GPU sprite swappers for ALL ships, arena planets, AND 7 tutorial chapter planets
   const ALL_ORBIT_KEYS = [...MAP_ORDER, ...TUTORIAL_ORDER];
   const playerSwapper = createSpriteSwapper(playerShipSlot, FACTION_ORDER, renderWarshipHtml);
   const enemySwapper = createSpriteSwapper(
@@ -317,6 +319,12 @@ function initOrbitLobby() {
     return 'ai';
   }
 
+  function canPickPlayerFaction() {
+    if (getMode() !== 'tutorial') return true;
+    const activeTutId = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part0_orientation');
+    return Boolean(TUTORIAL_META[activeTutId]?.allowPlayerFactionSelect);
+  }
+
   function isTutPartCompleted(partId) {
     const badge = document.getElementById(`tut-done-${partId}`);
     return Boolean(badge && !badge.classList.contains('hidden'));
@@ -343,16 +351,20 @@ function initOrbitLobby() {
     lobbyEl.dataset.orbitMode = mode;
     mpPanel?.classList.toggle('is-room-active', isRoomActive);
 
-    const activeTutId = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part1_building');
-    const tutMeta = TUTORIAL_META[activeTutId] || TUTORIAL_META.part1_building;
+    const activeTutId = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part0_orientation');
+    const tutMeta = TUTORIAL_META[activeTutId] || TUTORIAL_META.part0_orientation;
     const tutDone = isTutPartCompleted(activeTutId);
 
-    // 1. Player Warship (Top-Left) — auto-shows chapter faction & locks arrows in Tutorial mode
-    const playerFaction = isTut
-      ? tutMeta.faction
-      : getActiveDataset(playerCards, '[data-faction]', 'faction', 'vanguard');
+    // 1. Player Warship (Top-Left) — locked to chapter faction on drills, unlocked with hint on Part 7 Solo Battle!
+    const allowPlayerRacePick = !isTut || Boolean(tutMeta.allowPlayerFactionSelect);
+    const showRacePickHint = isTut && Boolean(tutMeta.allowPlayerFactionSelect);
+    const playerFaction = allowPlayerRacePick
+      ? getActiveDataset(playerCards, '[data-faction]', 'faction', 'vanguard')
+      : tutMeta.faction;
     lobbyEl.dataset.playerFaction = playerFaction;
-    playerShipDock?.classList.toggle('is-locked', isTut);
+    playerShipDock?.classList.toggle('is-locked', !allowPlayerRacePick);
+    playerShipDock?.classList.toggle('is-choose-race', showRacePickHint);
+    playerRaceHint?.classList.toggle('hidden', !showRacePickHint);
     const pMeta = FACTION_META[playerFaction] || FACTION_META.vanguard;
     if (playerShipName) playerShipName.textContent = pMeta.short;
     const pFromX = pendingPlayerDir > 0 ? 22 : -22;
@@ -383,7 +395,7 @@ function initOrbitLobby() {
     const eFromX = pendingEnemyDir > 0 ? 22 : -22;
     enemySwapper.show(enemyKey, `translate3d(${eFromX}px, 0, 0) scale(0.93)`, 220);
 
-    // 3. Solar System Planet Orbit (Maps in Battle modes, 6 Chapters in Tutorial mode)
+    // 3. Solar System Planet Orbit (Maps in Battle modes, 7 Chapters in Tutorial mode)
     const order = isTut ? TUTORIAL_ORDER : MAP_ORDER;
     const activeOrbitId = isTut
       ? activeTutId
@@ -394,7 +406,7 @@ function initOrbitLobby() {
     const prevOrbitId = order[(orbitIdx - 1 + order.length) % order.length];
     const nextOrbitId = order[(orbitIdx + 1) % order.length];
     const metaMap = isTut ? TUTORIAL_META : MAP_META;
-    const activeMeta = metaMap[activeOrbitId] || (isTut ? TUTORIAL_META.part1_building : MAP_META.twin_bridges);
+    const activeMeta = metaMap[activeOrbitId] || (isTut ? TUTORIAL_META.part0_orientation : MAP_META.twin_bridges);
 
     if (planetActiveName) planetActiveName.textContent = activeMeta.name.toUpperCase();
     planetTutDoneBadge?.classList.toggle('hidden', !(isTut && tutDone));
@@ -510,7 +522,7 @@ function initOrbitLobby() {
   );
 
   function stepPlayerFaction(delta) {
-    if (getMode() === 'tutorial') return;
+    if (!canPickPlayerFaction()) return;
     pendingPlayerDir = delta;
     const current = getActiveDataset(playerCards, '[data-faction]', 'faction', 'vanguard');
     const idx = Math.max(0, FACTION_ORDER.indexOf(current));
@@ -533,7 +545,7 @@ function initOrbitLobby() {
     if (getMode() === 'tutorial') {
       pendingPlayerDir = delta;
       pendingEnemyDir = delta;
-      const current = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part1_building');
+      const current = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part0_orientation');
       const idx = Math.max(0, TUTORIAL_ORDER.indexOf(current));
       const nextId = TUTORIAL_ORDER[(idx + delta + TUTORIAL_ORDER.length) % TUTORIAL_ORDER.length];
       triggerProxy(tutList, `[data-tut-part="${nextId}"]`);
@@ -576,7 +588,7 @@ function initOrbitLobby() {
   bindSwipe(playerShipDock, {
     onPrev: () => stepPlayerFaction(-1),
     onNext: () => stepPlayerFaction(1),
-    canSwipe: () => getMode() !== 'tutorial',
+    canSwipe: () => canPickPlayerFaction(),
     threshold: 22,
     diagonal: false,
     isolate: true,

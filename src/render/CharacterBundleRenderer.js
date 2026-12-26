@@ -1,3 +1,5 @@
+import { sampleAttackAnimProgress } from '../data/attackTiming.js';
+
 const DEFAULT_VIEWBOX = Object.freeze({ x: -6, y: -6, w: 36, h: 36 });
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 const FILL_ATTR_RE = /\bfill=(["'])(?!none\b|transparent\b)[^"']*\1/gi;
@@ -19,6 +21,7 @@ const NEUTRAL_STATE = Object.freeze({
 });
 
 const SQUAD_BUNDLE_PATH = '/assets/characters/lotus/monk_lotus_squad_bundle.json';
+const LOTUS_ENEMY_BUNDLE_PATH = '/assets/characters/lotus/monk_lotus_enemy_squad_bundle.json';
 const LOTUS_APEX_BUNDLE_PATH = '/assets/characters/lotus/lotus_apex_squad_bundle.json';
 const VANGUARD_BUNDLE_PATH = '/assets/characters/vanguard/vanguard_squad_bundle.json';
 const SWARM_BUNDLE_PATH = '/assets/characters/swarm/swarm_squad_bundle.json';
@@ -60,11 +63,13 @@ function yieldToMainThread() {
  * `bundleType: "squad"` JSONs (matching by `characterId`, `typeId`, or `characterName`).
  */
 export const CHARACTER_BUNDLES = Object.freeze({
-  // ---- Lotus Covenant Baseline (preserved 96px / 16 frames) ----
+  // ---- Lotus Monks Baseline (preserved 96px / 16 frames) ----
   initiate: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'initiate',
     characterId: 'unit-mxw4ei09-iuf',
+    enemyCharacterId: 'unit-my3kxoxj-7-ab9',
     characterName: 'Worker Monk Empty',
     worldSize: 52,
     frameSize: 96,
@@ -73,8 +78,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   initiate_crystal: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'initiate_crystal',
     characterId: 'ai-mxutd6jp',
+    enemyCharacterId: 'unit-my3kxoxj-5-c8g',
     characterName: 'Worker Monk Full Crystals',
     worldSize: 52,
     frameSize: 96,
@@ -83,8 +90,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   initiate_gas: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'initiate_gas',
     characterId: 'unit-mxw671e6-oe0',
+    enemyCharacterId: 'unit-my3kxoxj-6-e3o',
     characterName: 'Worker Monk Full Gas',
     worldSize: 52,
     frameSize: 96,
@@ -93,8 +102,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   acolyte: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'acolyte',
     characterId: 'ai-mxw6pbs7',
+    enemyCharacterId: 'unit-my3kxoxj-4-5ri',
     characterName: 'Monk Acolyte',
     worldSize: 52,
     frameSize: 96,
@@ -103,8 +114,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   channeler: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'channeler',
     characterId: 'ai-mxw9p8on',
+    enemyCharacterId: 'unit-my3kxoxj-3-yug',
     characterName: 'Monk Channeler',
     worldSize: 56,
     frameSize: 96,
@@ -112,11 +125,13 @@ export const CHARACTER_BUNDLES = Object.freeze({
     bob: false,
   }),
 
-  // ---- Lotus Covenant Apex (from unified 8-unit Monk Lotus squad bundle) ----
+  // ---- Lotus Monks Apex (from unified 8-unit Monk Lotus squad bundle) ----
   sage: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'sage',
     characterId: 'ai-mxwh8juv',
+    enemyCharacterId: 'unit-my3kxoxj-2-v4g',
     characterName: 'Lotus Monk',
     worldSize: 60,
     frameSize: 96,
@@ -125,8 +140,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   skymonk: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'skymonk',
     characterId: 'ai-mxwitdu7',
+    enemyCharacterId: 'unit-my3kxoxj-1-qz1',
     characterName: 'Sky Monk',
     worldSize: 60,
     frameSize: 96,
@@ -135,8 +152,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
   }),
   avatar: Object.freeze({
     src: SQUAD_BUNDLE_PATH,
+    enemySrc: LOTUS_ENEMY_BUNDLE_PATH,
     typeId: 'avatar',
     characterId: 'ai-mxwkck6d',
+    enemyCharacterId: 'unit-my3kxoxj-0-p8o',
     characterName: 'Astral Avatar',
     worldSize: 78,
     frameSize: 96,
@@ -144,11 +163,11 @@ export const CHARACTER_BUNDLES = Object.freeze({
     bob: true,
   }),
 
-  // ---- Terran Vanguard (80px / 10 frames) ----
+  // ---- Vanguard Mechs (80px / 10 frames) ----
   scv: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'scv',
-    characterName: 'SCV',
+    characterName: 'Worker Bot',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -157,7 +176,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   scv_crystal: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'scv_crystal',
-    characterName: 'SCV Crystals',
+    characterName: 'Worker Bot (Crystals)',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -166,7 +185,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   scv_gas: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'scv_gas',
-    characterName: 'SCV Gas',
+    characterName: 'Worker Bot (Gas)',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -175,7 +194,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   mule: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'mule',
-    characterName: 'M.U.L.E.',
+    characterName: 'Mega Worker',
     worldSize: 52,
     frameSize: 80,
     framesPerAnim: 10,
@@ -184,7 +203,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   mule_crystal: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'mule_crystal',
-    characterName: 'M.U.L.E. Crystals',
+    characterName: 'Mega Worker (Crystals)',
     worldSize: 52,
     frameSize: 80,
     framesPerAnim: 10,
@@ -193,7 +212,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   mule_gas: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'mule_gas',
-    characterName: 'M.U.L.E. Gas',
+    characterName: 'Mega Worker (Gas)',
     worldSize: 52,
     frameSize: 80,
     framesPerAnim: 10,
@@ -220,7 +239,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   tank: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'tank',
-    characterName: 'Siege Tank',
+    characterName: 'Mecha Tank',
     worldSize: 62,
     frameSize: 80,
     framesPerAnim: 10,
@@ -229,7 +248,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   tank_sieged: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'tank_sieged',
-    characterName: 'Siege Tank Sieged',
+    characterName: 'Mecha Tank (Sieged)',
     worldSize: 62,
     frameSize: 80,
     framesPerAnim: 10,
@@ -238,7 +257,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   wraith: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'wraith',
-    characterName: 'Wraith',
+    characterName: 'Interceptor',
     worldSize: 56,
     frameSize: 80,
     framesPerAnim: 10,
@@ -247,18 +266,18 @@ export const CHARACTER_BUNDLES = Object.freeze({
   battlecruiser: Object.freeze({
     src: VANGUARD_BUNDLE_PATH,
     typeId: 'battlecruiser',
-    characterName: 'Battlecruiser',
+    characterName: 'Dreadnought',
     worldSize: 76,
     frameSize: 80,
     framesPerAnim: 10,
     bob: true,
   }),
 
-  // ---- Kryll Swarm (80px / 10 frames) ----
+  // ---- Verdant Mutants (80px / 10 frames) ----
   drone: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'drone',
-    characterName: 'Drone',
+    characterName: 'Root-Tender',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -267,7 +286,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   drone_crystal: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'drone_crystal',
-    characterName: 'Drone Crystals',
+    characterName: 'Root-Tender (Crystals)',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -276,7 +295,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   drone_gas: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'drone_gas',
-    characterName: 'Drone Gas',
+    characterName: 'Root-Tender (Gas)',
     worldSize: 50,
     frameSize: 80,
     framesPerAnim: 10,
@@ -285,7 +304,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   bugling: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'bugling',
-    characterName: 'Bugling',
+    characterName: 'Thorn-Hound',
     worldSize: 46,
     frameSize: 80,
     framesPerAnim: 10,
@@ -294,7 +313,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   roach: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'roach',
-    characterName: 'Roach',
+    characterName: 'Turtle-Boar',
     worldSize: 56,
     frameSize: 80,
     framesPerAnim: 10,
@@ -303,7 +322,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   roach_burrowed: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'roach_burrowed',
-    characterName: 'Roach Burrowed',
+    characterName: 'Turtle-Boar (Burrowed)',
     worldSize: 56,
     frameSize: 80,
     framesPerAnim: 10,
@@ -312,7 +331,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   hydralisk: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'hydralisk',
-    characterName: 'Hydralisk',
+    characterName: 'Briar-Viper',
     worldSize: 54,
     frameSize: 80,
     framesPerAnim: 10,
@@ -321,7 +340,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   mutalisk: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'mutalisk',
-    characterName: 'Mutalisk',
+    characterName: 'Canopy-Bat',
     worldSize: 58,
     frameSize: 80,
     framesPerAnim: 10,
@@ -330,7 +349,7 @@ export const CHARACTER_BUNDLES = Object.freeze({
   ultralisk: Object.freeze({
     src: SWARM_BUNDLE_PATH,
     typeId: 'ultralisk',
-    characterName: 'Ultralisk',
+    characterName: 'Bramble Behemoth',
     worldSize: 76,
     frameSize: 80,
     framesPerAnim: 10,
@@ -342,29 +361,29 @@ export const CHARACTER_BUNDLES = Object.freeze({
  * Registry of all 26 building bundle entries across Vanguard, Swarm, and Lotus.
  */
 export const BUILDING_BUNDLES = Object.freeze({
-  // ---- Terran Vanguard Buildings (9) ----
-  cc: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'cc', characterName: 'Command Center', frameSize: 128, framesPerAnim: 6 }),
-  depot: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot', characterName: 'Capacity Depot', frameSize: 96, framesPerAnim: 6 }),
-  depot_lowered: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot_lowered', characterName: 'Capacity Depot (Lowered)', frameSize: 96, framesPerAnim: 6 }),
-  refinery: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'refinery', characterName: 'Refinery', frameSize: 96, framesPerAnim: 6 }),
+  // ---- Vanguard Mechs Buildings (9) ----
+  cc: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'cc', characterName: 'Citadel Core', frameSize: 128, framesPerAnim: 6 }),
+  depot: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot', characterName: 'Capacity Vault', frameSize: 96, framesPerAnim: 6 }),
+  depot_lowered: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot_lowered', characterName: 'Capacity Vault (Lowered)', frameSize: 96, framesPerAnim: 6 }),
+  refinery: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'refinery', characterName: 'Gas Rig', frameSize: 96, framesPerAnim: 6 }),
   barracks: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'barracks', characterName: 'Barracks', frameSize: 128, framesPerAnim: 6 }),
   techlab: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'techlab', characterName: 'Tech Lab', frameSize: 96, framesPerAnim: 6 }),
   factory: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'factory', characterName: 'Factory', frameSize: 128, framesPerAnim: 6 }),
-  starport: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'starport', characterName: 'Starport', frameSize: 128, framesPerAnim: 6 }),
-  turret: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'turret', characterName: 'Missile Turret', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
+  starport: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'starport', characterName: 'Sky Hangar', frameSize: 128, framesPerAnim: 6 }),
+  turret: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'turret', characterName: 'Rocket Sentry', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
 
-  // ---- Kryll Swarm Buildings (9) ----
-  hatchery: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hatchery', characterName: 'Hatchery', frameSize: 128, framesPerAnim: 6 }),
-  biopod: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'biopod', characterName: 'Bio-Pod', frameSize: 96, framesPerAnim: 6 }),
-  extractor: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'extractor', characterName: 'Extractor', frameSize: 96, framesPerAnim: 6 }),
-  pool: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'pool', characterName: 'Spawning Pool', frameSize: 128, framesPerAnim: 6 }),
-  evo: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'evo', characterName: 'Evolution Chamber', frameSize: 96, framesPerAnim: 6 }),
-  warren: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'warren', characterName: 'Roach Warren', frameSize: 128, framesPerAnim: 6 }),
-  hydraden: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hydraden', characterName: 'Hydralisk Den', frameSize: 128, framesPerAnim: 6 }),
-  spire: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spire', characterName: 'Greater Spire', frameSize: 128, framesPerAnim: 6 }),
-  spore: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spore', characterName: 'Spore Colony', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
+  // ---- Verdant Mutants Buildings (9) ----
+  hatchery: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hatchery', characterName: 'Heart-Tree', frameSize: 128, framesPerAnim: 6 }),
+  biopod: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'biopod', characterName: 'Amber Lantern', frameSize: 96, framesPerAnim: 6 }),
+  extractor: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'extractor', characterName: 'Root Siphon', frameSize: 96, framesPerAnim: 6 }),
+  pool: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'pool', characterName: 'Briar Nursery', frameSize: 128, framesPerAnim: 6 }),
+  evo: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'evo', characterName: 'Mutagen Grove', frameSize: 96, framesPerAnim: 6 }),
+  warren: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'warren', characterName: 'Moss Burrow', frameSize: 128, framesPerAnim: 6 }),
+  hydraden: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hydraden', characterName: 'Venom Thicket', frameSize: 128, framesPerAnim: 6 }),
+  spire: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spire', characterName: 'Apex Canopy', frameSize: 128, framesPerAnim: 6 }),
+  spore: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spore', characterName: 'Snap-Blossom', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
 
-  // ---- Lotus Covenant Buildings (8) ----
+  // ---- Lotus Monks Buildings (8) ----
   monastery: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'monastery', characterName: 'Monastery', frameSize: 128, framesPerAnim: 6 }),
   shrine: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'shrine', characterName: 'Spirit Shrine', frameSize: 96, framesPerAnim: 6 }),
   chiwell: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'chiwell', characterName: 'Chi Well', frameSize: 96, framesPerAnim: 6 }),
@@ -933,6 +952,9 @@ export class CharacterAnimStateTracker {
         oneShot: null,
         oneShotStart: 0,
         oneShotDuration: 0,
+        oneShotWindup: 0,
+        oneShotImpactPct: 0.5,
+        oneShotStartPhase: 0,
         lastHitTriggerAt: -999,
       };
       this._states.set(uid, st);
@@ -951,9 +973,14 @@ export class CharacterAnimStateTracker {
       st.lastAttackAt = uLastAttack;
     }
     if (attackAnim && uLastAttack > st.lastAttackAt + 1e-4 && uLastAttack > -100) {
+      const simDur = Number(u.attackAnimDuration);
+      const startPhase = clamp(Number(u.attackStartPhase) || 0, 0, 0.9);
       st.oneShot = 'attack';
       st.oneShotStart = safeNow;
-      st.oneShotDuration = attackAnim.duration;
+      st.oneShotDuration = simDur > 0.05 ? simDur : attackAnim.duration;
+      st.oneShotWindup = Math.max(0, Number(u.attackWindupSec) || 0);
+      st.oneShotImpactPct = clamp(Number(u.attackImpactPct) || 0.5, 0.1, 0.95);
+      st.oneShotStartPhase = startPhase;
     }
     st.lastAttackAt = uLastAttack;
 
@@ -968,13 +995,18 @@ export class CharacterAnimStateTracker {
       const damagedByTime = uLastDamaged > st.lastDamagedAt + 1e-4 && uLastDamaged > -100;
       const damagedByDrop = hpSum < st.hpSum - 0.01;
       if (damagedByTime || damagedByDrop) {
-        const hitCooldown = Math.max(hitAnim.duration * 1.15, 0.55);
+        const hitCooldown = Math.max(hitAnim.duration * 0.55, 0.24);
         const playingAttack =
           st.oneShot === 'attack' && safeNow - st.oneShotStart < st.oneShotDuration;
         if (!playingAttack && safeNow - st.lastHitTriggerAt >= hitCooldown) {
+          // Fast-forward start to 0.26 so the 35-40% red flash & flinch hit immediately on impact
+          const hitStartPhase = 0.26;
           st.oneShot = 'hit';
           st.oneShotStart = safeNow;
-          st.oneShotDuration = hitAnim.duration;
+          st.oneShotDuration = Math.max(0.14, hitAnim.duration * (1 - hitStartPhase));
+          st.oneShotWindup = 0;
+          st.oneShotImpactPct = 0.5;
+          st.oneShotStartPhase = hitStartPhase;
           st.lastHitTriggerAt = safeNow;
         }
       }
@@ -987,10 +1019,23 @@ export class CharacterAnimStateTracker {
       const elapsed = safeNow - st.oneShotStart;
       if (elapsed >= 0 && elapsed < st.oneShotDuration) {
         const anim = animations[st.oneShot] || idleAnim;
-        return {
-          anim,
-          normTime: clamp(elapsed / Math.max(0.05, st.oneShotDuration), 0, 1),
-        };
+        const normTime =
+          st.oneShot === 'attack'
+            ? sampleAttackAnimProgress(
+                elapsed,
+                st.oneShotDuration,
+                st.oneShotWindup,
+                st.oneShotImpactPct,
+                st.oneShotStartPhase
+              )
+            : clamp(
+                (st.oneShotStartPhase || 0) +
+                  clamp(elapsed / Math.max(0.05, st.oneShotDuration), 0, 1) *
+                    (1 - (st.oneShotStartPhase || 0)),
+                0,
+                1
+              );
+        return { anim, normTime };
       }
       st.oneShot = null;
     }
@@ -1034,10 +1079,23 @@ export class CharacterAnimStateTracker {
       const elapsed = safeNow - st.oneShotStart;
       if (elapsed >= 0 && elapsed < st.oneShotDuration) {
         const anim = animations[st.oneShot] || idleAnim;
-        return {
-          anim,
-          normTime: clamp(elapsed / Math.max(0.05, st.oneShotDuration), 0, 1),
-        };
+        const normTime =
+          st.oneShot === 'attack'
+            ? sampleAttackAnimProgress(
+                elapsed,
+                st.oneShotDuration,
+                st.oneShotWindup,
+                st.oneShotImpactPct,
+                st.oneShotStartPhase
+              )
+            : clamp(
+                (st.oneShotStartPhase || 0) +
+                  clamp(elapsed / Math.max(0.05, st.oneShotDuration), 0, 1) *
+                    (1 - (st.oneShotStartPhase || 0)),
+                0,
+                1
+              );
+        return { anim, normTime };
       }
     }
 
@@ -1385,6 +1443,7 @@ export class CharacterBundleManager {
     for (let i = 0; i < keys.length; i++) {
       const meta = this._registry[keys[i]];
       if (meta?.src) urls.add(meta.src);
+      if (meta?.enemySrc) urls.add(meta.enemySrc);
     }
     return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
   }
@@ -1479,8 +1538,47 @@ export class CharacterBundleManager {
       if (!atlas) throw new Error('Failed to allocate sprite sheet canvas');
       record.atlas = atlas;
 
-      // If bundle declares a teamAccent color, also bake an Enemy (#fb7185) atlas reusing unchanged parts
-      if (parsed.teamAccent && parsed.teamAccent.toLowerCase() !== '#fb7185') {
+      // Dedicated enemy bundle (e.g. Lotus Covenant custom enemy recolor) takes priority
+      if (meta.enemySrc) {
+        try {
+          const enemyRaw = await this._fetchBundleJson(meta.enemySrc);
+          const enemyCharJson = extractCharacterFromBundle(enemyRaw, {
+            characterId: meta.enemyCharacterId,
+            characterName: meta.enemyCharacterName || meta.characterName,
+            typeId: meta.typeId,
+          });
+          const enemyParsed = parseCharacterBundle(enemyCharJson, { frameSize: meta.frameSize });
+          const enemyPartBitmaps = await Promise.all(
+            enemyParsed.parts.map(async (part) => {
+              const base = await loadSvgDataImage(part.svg);
+              const tints = new Map();
+              for (const color of part.tintColors) {
+                try {
+                  const tintedSvg = recolorSvgFill(part.svg, color);
+                  const tintImg = await loadSvgDataImage(tintedSvg);
+                  tints.set(color, tintImg);
+                } catch {
+                  // Non-fatal: skip tint variant if rasterization fails
+                }
+              }
+              return { base, tints };
+            })
+          );
+          await yieldToMainThread();
+          record.enemyAtlas = bakeCharacterAtlas(enemyParsed, enemyPartBitmaps, {
+            frameSize: meta.frameSize,
+            framesPerAnim: meta.framesPerAnim,
+            bakeShadow: false,
+          });
+          if (record.enemyAtlas) {
+            record.enemyAtlas.shadowCanvas = atlas.shadowCanvas;
+            record.enemyAtlas.shadowFrameSize = atlas.shadowFrameSize;
+          }
+        } catch {
+          // Non-fatal: fall back to ally atlas + enemy ring if enemy bundle fails
+        }
+      } else if (parsed.teamAccent && parsed.teamAccent.toLowerCase() !== '#fb7185') {
+        // Otherwise, if bundle declares a teamAccent color, bake an Enemy (#fb7185) atlas reusing unchanged parts
         const enemyPartBitmaps = await Promise.all(
           parsed.parts.map(async (part, idx) => {
             const swapped = replaceSvgColor(part.svg, parsed.teamAccent, '#fb7185');
@@ -1743,6 +1841,7 @@ export class BuildingBundleManager {
     for (let i = 0; i < keys.length; i++) {
       const meta = this._registry[keys[i]];
       if (meta?.src) urls.add(meta.src);
+      if (meta?.enemySrc) urls.add(meta.enemySrc);
     }
     return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
   }
@@ -2151,6 +2250,7 @@ export class MapBundleManager {
     for (let i = 0; i < keys.length; i++) {
       const meta = this._registry[keys[i]];
       if (meta?.src) urls.add(meta.src);
+      if (meta?.enemySrc) urls.add(meta.enemySrc);
     }
     return Promise.allSettled(Array.from(urls, (src) => this._fetchBundleJson(src)));
   }

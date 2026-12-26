@@ -1,3 +1,4 @@
+import { UNIT_ATTACK_TIMING } from '../data/attackTiming.js';
 import {
   ENTITY_KINDS,
   FOG_STATE,
@@ -168,6 +169,7 @@ export class ArenaRenderer {
     this._fogCtx = this._fogCanvas.getContext('2d');
     this._localTapMarkers = [];
     this._lastTime = 0;
+    this._simTime = 0;
     this._frameDt = 0;
     this._renderAngles = new Map();
     this._renderViewerTeam = null;
@@ -571,10 +573,14 @@ export class ArenaRenderer {
       : { left: 0, top: 0, width: this.cssWidth, height: this.cssHeight };
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
-    const wx = clamp((sx - this.offsetX) / this.scale, 0, WORLD_WIDTH);
-    const dy = clamp((sy - this.offsetY) / this.scale, 0, WORLD_HEIGHT);
+    const rawWx = (sx - this.offsetX) / this.scale;
+    const rawDy = (sy - this.offsetY) / this.scale;
+    const inBounds =
+      rawWx >= 0 && rawWx <= WORLD_WIDTH && rawDy >= 0 && rawDy <= WORLD_HEIGHT;
+    const wx = clamp(rawWx, 0, WORLD_WIDTH);
+    const dy = clamp(rawDy, 0, WORLD_HEIGHT);
     const wy = viewerTeam === 1 ? WORLD_HEIGHT - dy : dy;
-    return { x: wx, y: wy, wx, wy, displayY: dy };
+    return { x: wx, y: wy, wx, wy, displayY: dy, inBounds };
   }
 
   worldToScreen(wx, wy, viewerTeam = 0) {
@@ -659,6 +665,7 @@ export class ArenaRenderer {
     const mapId = viewSnapshot?.mapId || viewSnapshot?.map?.id || 'twin_bridges';
     const map = getMap(mapId) || getMap('twin_bridges');
     const now = this._getNowSec(viewSnapshot);
+    this._simTime = Number.isFinite(viewSnapshot?.time) ? viewSnapshot.time : now;
     const prevNow = this._lastTime;
     this._frameDt = prevNow > 0 ? clamp(now - prevNow, 0, 0.05) : 0;
     this._lastTime = now;
@@ -789,8 +796,9 @@ export class ArenaRenderer {
     this._seenAngleIds = null;
     this._charBundles.endFrame();
 
-    // 12. Vision Zones (Scanner Sweep / Watcher Eye spores)
+    // 12. Vision Zones (Scanner Sweep / Watcher Eye spores) & brief gunfire reveals
     this._drawVisionZones(ctx, viewSnapshot?.visionZones, viewerTeam, now);
+    this._drawFiringReveals(ctx, viewSnapshot?.firingReveals, viewerTeam);
 
     // 13. Comic starburst hit flashes & effects
     this._drawEffects(ctx, viewSnapshot?.effects, viewerTeam, now);
@@ -822,9 +830,11 @@ export class ArenaRenderer {
 
     ctx.restore();
 
-    // Crisp hue-matched arena rim (broken at y=460..500 so river/lava/void continues seamlessly)
+    // Crisp hue-matched arena rim (broken at chasm opening so river/lava/outer space continues seamlessly)
+    const rimGapTop = map.id === 'astro_deck' ? 380 : 460;
+    const rimGapBot = map.id === 'astro_deck' ? 580 : 500;
     ctx.strokeStyle =
-      map.id === 'volcano_basin' ? '#451a03' : map.id === 'astro_deck' ? '#1e1b4b' : '#14532d';
+      map.id === 'volcano_basin' ? '#451a03' : map.id === 'astro_deck' ? '#1e3a8a' : '#14532d';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     // Top & bottom edges
@@ -832,15 +842,15 @@ export class ArenaRenderer {
     ctx.lineTo(WORLD_WIDTH, 0);
     ctx.moveTo(0, WORLD_HEIGHT);
     ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
-    // Left edge (skip central chasm y=460..500)
+    // Left edge (skip chasm / outer-space opening)
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, 460);
-    ctx.moveTo(0, 500);
+    ctx.lineTo(0, rimGapTop);
+    ctx.moveTo(0, rimGapBot);
     ctx.lineTo(0, WORLD_HEIGHT);
-    // Right edge (skip central chasm y=460..500)
+    // Right edge (skip chasm / outer-space opening)
     ctx.moveTo(WORLD_WIDTH, 0);
-    ctx.lineTo(WORLD_WIDTH, 460);
-    ctx.moveTo(WORLD_WIDTH, 500);
+    ctx.lineTo(WORLD_WIDTH, rimGapTop);
+    ctx.moveTo(WORLD_WIDTH, rimGapBot);
     ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
     ctx.stroke();
 
@@ -931,6 +941,86 @@ export class ArenaRenderer {
 
     const isVolcano = map.id === 'volcano_basin';
     const isAstro = map.id === 'astro_deck';
+
+    // Astro-Deck Station floats in seamless starry outer space matching the inner #050816 gulf!
+    if (isAstro) {
+      bctx.fillStyle = '#050816';
+      bctx.fillRect(minX, minY, fullW, fullH);
+
+      // Soft distant cosmic nebula clouds kept clear of x=0 & x=540 so outer space transitions with zero vertical seam
+      const nebulae = [
+        [-145, 480, 125, 'rgba(99, 102, 241, 0.16)', 'rgba(139, 92, 246, 0.07)'],
+        [WORLD_WIDTH + 145, 480, 125, 'rgba(14, 165, 233, 0.15)', 'rgba(168, 85, 247, 0.06)'],
+        [-125, 190, 105, 'rgba(56, 189, 248, 0.11)', 'rgba(30, 58, 138, 0.05)'],
+        [WORLD_WIDTH + 125, 770, 105, 'rgba(192, 132, 252, 0.11)', 'rgba(76, 29, 149, 0.05)'],
+      ];
+      for (const [nx, ny, nr, c0, c1] of nebulae) {
+        if (nx + nr < minX || nx - nr > maxX) continue;
+        const ng = bctx.createRadialGradient(nx, ny, nr * 0.08, nx, ny, nr);
+        ng.addColorStop(0, c0);
+        ng.addColorStop(0.55, c1);
+        ng.addColorStop(1, 'rgba(5, 8, 22, 0)');
+        bctx.fillStyle = ng;
+        bctx.beginPath();
+        bctx.arc(nx, ny, nr, 0, Math.PI * 2);
+        bctx.fill();
+      }
+
+      // Crisp deterministic deep-space starfield across outer margins
+      const starStep = 34;
+      const sx0 = Math.floor(minX / starStep);
+      const sx1 = Math.ceil(maxX / starStep);
+      const sy0 = Math.floor(minY / starStep);
+      const sy1 = Math.ceil(maxY / starStep);
+      for (let gy = sy0; gy <= sy1; gy++) {
+        for (let gx = sx0; gx <= sx1; gx++) {
+          const sx = gx * starStep + hash2d(gx * 7 + 3, gy * 13 + 5) * starStep;
+          const sy = gy * starStep + hash2d(gx * 17 + 11, gy * 5 + 19) * starStep;
+          if (sx > 2 && sx < WORLD_WIDTH - 2 && sy > 2 && sy < WORLD_HEIGHT - 2) continue;
+          const h = hash2d(gx * 29 + 1, gy * 31 + 7);
+          if (h < 0.34) continue;
+          const r = h > 0.93 ? 1.8 : h > 0.76 ? 1.2 : 0.75;
+          bctx.fillStyle =
+            h > 0.92 ? '#bae6fd' : h > 0.84 ? '#fef08a' : h > 0.74 ? '#e9d5ff' : '#ffffff';
+          bctx.globalAlpha = 0.35 + h * 0.55;
+          bctx.beginPath();
+          bctx.arc(sx, sy, r, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+      bctx.globalAlpha = 1;
+
+      // Subtle distant ringed gas giant in deep space on wide desktop viewports
+      if (minX < -105) {
+        const px = -118;
+        const py = 275;
+        bctx.save();
+        bctx.globalAlpha = 0.55;
+        bctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
+        bctx.lineWidth = 4.5;
+        bctx.beginPath();
+        bctx.ellipse(px, py, 56, 13, -0.28, Math.PI * 0.95, Math.PI * 2.05);
+        bctx.stroke();
+        const pg = bctx.createRadialGradient(px - 10, py - 10, 4, px, py, 30);
+        pg.addColorStop(0, '#38bdf8');
+        pg.addColorStop(0.55, '#1e3a8a');
+        pg.addColorStop(1, '#090d22');
+        bctx.fillStyle = pg;
+        bctx.beginPath();
+        bctx.arc(px, py, 28, 0, Math.PI * 2);
+        bctx.fill();
+        bctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        bctx.lineWidth = 4.2;
+        bctx.beginPath();
+        bctx.ellipse(px, py, 56, 13, -0.28, -0.05, Math.PI * 1.05);
+        bctx.stroke();
+        bctx.restore();
+      }
+
+      // Armored orbital hull curbs strictly along solid station decks (open across y=380..580 for chamfered wingtips)
+      this._paintArenaBorderCurbs(bctx, map, 380, 200);
+      return;
+    }
 
     // 1. Seamless outer biome ground plane (slightly deeper than playable court so court stays crisp)
     const groundBase = isVolcano ? '#3a1d15' : isAstro ? '#3a64b0' : '#28844b';
@@ -1259,20 +1349,23 @@ export class ArenaRenderer {
       }
 
       // Riverbank / chasm-mouth anchor pillars framing where the chasm exits the arena
-      const pillarX = side < 0 ? -curbW - 2 : WORLD_WIDTH - 1;
-      for (const py of [chasmY - 12, chasmY + chasmH]) {
-        bctx.fillStyle = 'rgba(12, 10, 24, 0.26)';
-        bctx.fillRect(pillarX + 2, py + 2, curbW + 3, 12);
-        bctx.fillStyle = isVolcano ? '#333b4a' : isAstro ? '#1e2c52' : '#7b8f83';
-        bctx.strokeStyle = curbInk;
-        bctx.lineWidth = 1.4;
-        drawRoundedRectPath(bctx, pillarX, py, curbW + 3, 12, 3);
-        bctx.fill();
-        bctx.stroke();
-        bctx.fillStyle = isVolcano ? 'rgba(217, 119, 6, 0.72)' : isAstro ? 'rgba(56, 189, 248, 0.65)' : 'rgba(226, 232, 240, 0.72)';
-        bctx.beginPath();
-        bctx.arc(pillarX + (curbW + 3) * 0.5, py + 6, 2.2, 0, Math.PI * 2);
-        bctx.fill();
+      // (Omitted on astro_deck so its 45-degree chamfered wingtips stay sleek and flush with outer space)
+      if (!isAstro) {
+        const pillarX = side < 0 ? -curbW - 2 : WORLD_WIDTH - 1;
+        for (const py of [chasmY - 12, chasmY + chasmH]) {
+          bctx.fillStyle = 'rgba(12, 10, 24, 0.26)';
+          bctx.fillRect(pillarX + 2, py + 2, curbW + 3, 12);
+          bctx.fillStyle = isVolcano ? '#333b4a' : '#7b8f83';
+          bctx.strokeStyle = curbInk;
+          bctx.lineWidth = 1.4;
+          drawRoundedRectPath(bctx, pillarX, py, curbW + 3, 12, 3);
+          bctx.fill();
+          bctx.stroke();
+          bctx.fillStyle = isVolcano ? 'rgba(217, 119, 6, 0.72)' : 'rgba(226, 232, 240, 0.72)';
+          bctx.beginPath();
+          bctx.arc(pillarX + (curbW + 3) * 0.5, py + 6, 2.2, 0, Math.PI * 2);
+          bctx.fill();
+        }
       }
     }
   }
@@ -1682,7 +1775,32 @@ export class ArenaRenderer {
   }
 
   _paintMapContinuationAnimated(ctx, map, now) {
-    const { minX, maxX } = this._getContinuationBounds();
+    const { minX, maxX, minY, maxY } = this._getContinuationBounds();
+    if (map.id === 'astro_deck') {
+      // Gentle twinkling outer-space stars across the cosmic margins
+      const spans = [
+        [minX, Math.max(0, 0 - minX)],
+        [WORLD_WIDTH, Math.max(0, maxX - WORLD_WIDTH)],
+      ];
+      for (const [sx0, sw] of spans) {
+        if (sw <= 8) continue;
+        const count = Math.min(28, Math.max(6, Math.floor(sw / 18) * 3));
+        for (let i = 0; i < count; i++) {
+          const sx = sx0 + hash2d(i * 19 + (sx0 < 0 ? 3 : 11), 41) * sw;
+          const sy = minY + hash2d(i * 23 + 7, (sx0 < 0 ? 13 : 29)) * (maxY - minY);
+          const pulse = 0.25 + 0.75 * Math.abs(Math.sin(now * (1.2 + (i % 4) * 0.4) + i * 2.1));
+          const r = (1.1 + (i % 3) * 0.55) * pulse;
+          ctx.fillStyle = i % 3 === 0 ? '#e0f2fe' : i % 3 === 1 ? '#fef08a' : '#c084fc';
+          ctx.globalAlpha = 0.35 + 0.55 * pulse;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+
     const chasmY = 460;
     const chasmH = 40;
     const spans = [
@@ -1801,7 +1919,12 @@ export class ArenaRenderer {
     const chasmSet = new Set();
     const rockSet = new Set();
     for (const rect of map.blockedTiles || []) {
-      const target = rect.kind === 'chasm' ? chasmSet : rect.kind === 'rock' ? rockSet : null;
+      const target =
+        rect.kind === 'chasm'
+          ? chasmSet
+          : rect.kind === 'rock' || rect.kind === 'volcano'
+            ? rockSet
+            : null;
       if (!target) continue;
       for (let r = rect.row; r < rect.row + rect.h; r++) {
         for (let c = rect.col; c < rect.col + rect.w; c++) {
@@ -1838,6 +1961,32 @@ export class ArenaRenderer {
 
     // 1. Always-visible tactile 2D tile grid (checker + bevel rims + crisp 20x20 seams on walkable tiles)
     tctx.save();
+    // For Astro-Deck's Twin Orbital Decks + Chamfered Wingtips + Octagonal Star-Hub Bridge, clip the 20x20 grid cleanly
+    if (isAstro) {
+      tctx.beginPath();
+      tctx.moveTo(0, 0);
+      tctx.lineTo(WORLD_WIDTH, 0);
+      tctx.lineTo(WORLD_WIDTH, 380);
+      tctx.lineTo(WORLD_WIDTH - 20, 400);
+      tctx.lineTo(360, 400);
+      tctx.lineTo(400, 440);
+      tctx.lineTo(400, 520);
+      tctx.lineTo(360, 560);
+      tctx.lineTo(WORLD_WIDTH - 20, 560);
+      tctx.lineTo(WORLD_WIDTH, 580);
+      tctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
+      tctx.lineTo(0, WORLD_HEIGHT);
+      tctx.lineTo(0, 580);
+      tctx.lineTo(20, 560);
+      tctx.lineTo(180, 560);
+      tctx.lineTo(140, 520);
+      tctx.lineTo(140, 440);
+      tctx.lineTo(180, 400);
+      tctx.lineTo(20, 400);
+      tctx.lineTo(0, 380);
+      tctx.closePath();
+      tctx.clip();
+    }
     for (let row = 0; row < GRID_ROWS; row++) {
       const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
       const py = dr * TILE_SIZE;
@@ -1845,7 +1994,7 @@ export class ArenaRenderer {
         const key = row * GRID_COLS + col;
         if (chasmSet.has(key) || rockSet.has(key)) continue;
         const px = col * TILE_SIZE;
-        tctx.fillStyle = (col + row) % 2 === 1 ? checkerDark : checkerLight;
+        tctx.fillStyle = (col + dr) % 2 === 1 ? checkerDark : checkerLight;
         tctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
     }
@@ -1919,42 +2068,47 @@ export class ArenaRenderer {
     tctx.save();
 
     // Chasm deep overhang drop-shadow along top edge + subtle rim bounce on bottom edge
-    for (const rect of map.blockedTiles || []) {
-      if (rect.kind !== 'chasm') continue;
-      const x = rect.col * TILE_SIZE;
-      const w = rect.w * TILE_SIZE;
-      const h = rect.h * TILE_SIZE;
-      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+    // (Skip for astro_deck: its wide stepped outer-space void renders clean hull edges directly in SVG)
+    if (map.id !== 'astro_deck') {
+      for (const rect of map.blockedTiles || []) {
+        if (rect.kind !== 'chasm') continue;
+        const x = rect.col * TILE_SIZE;
+        const w = rect.w * TILE_SIZE;
+        const h = rect.h * TILE_SIZE;
+        const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
 
-      const topShadow = tctx.createLinearGradient(0, y, 0, y + 14);
-      topShadow.addColorStop(0, 'rgba(10, 8, 22, 0.58)');
-      topShadow.addColorStop(0.55, 'rgba(10, 8, 22, 0.24)');
-      topShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
-      tctx.fillStyle = topShadow;
-      tctx.fillRect(x + 1, y + 1, w - 2, 14);
+        const topShadow = tctx.createLinearGradient(0, y, 0, y + 14);
+        topShadow.addColorStop(0, 'rgba(10, 8, 22, 0.58)');
+        topShadow.addColorStop(0.55, 'rgba(10, 8, 22, 0.24)');
+        topShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        tctx.fillStyle = topShadow;
+        tctx.fillRect(x + 1, y + 1, w - 2, 14);
 
-      // Subtle side-wall contact shadows (left bank)
-      const leftShadow = tctx.createLinearGradient(x, 0, x + 7, 0);
-      leftShadow.addColorStop(0, 'rgba(10, 8, 22, 0.36)');
-      leftShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
-      tctx.fillStyle = leftShadow;
-      tctx.fillRect(x + 1, y + 1, 7, h - 2);
+        // Subtle side-wall contact shadows (left bank)
+        const leftShadow = tctx.createLinearGradient(x, 0, x + 7, 0);
+        leftShadow.addColorStop(0, 'rgba(10, 8, 22, 0.36)');
+        leftShadow.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        tctx.fillStyle = leftShadow;
+        tctx.fillRect(x + 1, y + 1, 7, h - 2);
+      }
     }
 
-    // Bridge elevation drop-shadow onto chasm edges
-    for (const br of map.bridges || []) {
-      const x = br.col * TILE_SIZE;
-      const w = br.w * TILE_SIZE;
-      const h = br.h * TILE_SIZE;
-      const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
+    // Bridge elevation drop-shadow onto chasm edges (skip rectangular shadow for astro_deck's octagonal Star-Hub)
+    if (map.id !== 'astro_deck') {
+      for (const br of map.bridges || []) {
+        const x = br.col * TILE_SIZE;
+        const w = br.w * TILE_SIZE;
+        const h = br.h * TILE_SIZE;
+        const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
 
-      tctx.fillStyle = 'rgba(10, 8, 22, 0.36)';
-      tctx.fillRect(x + w, y + 5, 6, h - 4);
-      const bGrad = tctx.createLinearGradient(0, y + h, 0, y + h + 8);
-      bGrad.addColorStop(0, 'rgba(10, 8, 22, 0.32)');
-      bGrad.addColorStop(1, 'rgba(10, 8, 22, 0)');
-      tctx.fillStyle = bGrad;
-      tctx.fillRect(x + 4, y + h, w - 4, 8);
+        tctx.fillStyle = 'rgba(10, 8, 22, 0.36)';
+        tctx.fillRect(x + w, y + 5, 6, h - 4);
+        const bGrad = tctx.createLinearGradient(0, y + h, 0, y + h + 8);
+        bGrad.addColorStop(0, 'rgba(10, 8, 22, 0.32)');
+        bGrad.addColorStop(1, 'rgba(10, 8, 22, 0)');
+        tctx.fillStyle = bGrad;
+        tctx.fillRect(x + 4, y + h, w - 4, 8);
+      }
     }
 
     // Obstacle bottom-right directional ground cast shadow (drawn cleanly outside rock footprint)
@@ -1995,13 +2149,24 @@ export class ArenaRenderer {
     leftV.addColorStop(0, 'rgba(12, 10, 24, 0.2)');
     leftV.addColorStop(1, 'rgba(12, 10, 24, 0)');
     tctx.fillStyle = leftV;
-    tctx.fillRect(0, 0, vigSize, WORLD_HEIGHT);
+    if (isAstro) {
+      // Keep outer-space gulf (y=380..580) completely seam-free into the outer space backdrop
+      tctx.fillRect(0, 0, vigSize, 380);
+      tctx.fillRect(0, 580, vigSize, WORLD_HEIGHT - 580);
+    } else {
+      tctx.fillRect(0, 0, vigSize, WORLD_HEIGHT);
+    }
 
     const rightV = tctx.createLinearGradient(WORLD_WIDTH, 0, WORLD_WIDTH - vigSize, 0);
     rightV.addColorStop(0, 'rgba(12, 10, 24, 0.22)');
     rightV.addColorStop(1, 'rgba(12, 10, 24, 0)');
     tctx.fillStyle = rightV;
-    tctx.fillRect(WORLD_WIDTH - vigSize, 0, vigSize, WORLD_HEIGHT);
+    if (isAstro) {
+      tctx.fillRect(WORLD_WIDTH - vigSize, 0, vigSize, 380);
+      tctx.fillRect(WORLD_WIDTH - vigSize, 580, vigSize, WORLD_HEIGHT - 580);
+    } else {
+      tctx.fillRect(WORLD_WIDTH - vigSize, 0, vigSize, WORLD_HEIGHT);
+    }
 
     tctx.restore();
   }
@@ -2010,6 +2175,7 @@ export class ArenaRenderer {
     const theme = map.theme;
 
     // Subtle buildable zone boundary ticks
+    const zoneInsetX = map.id === 'astro_deck' ? 24 : 8;
     for (const team of [0, 1]) {
       const bz = map.buildZones?.[team];
       if (!bz) continue;
@@ -2022,8 +2188,8 @@ export class ArenaRenderer {
       tctx.lineWidth = 1.8;
       tctx.setLineDash([6, 6]);
       tctx.beginPath();
-      tctx.moveTo(8, dy);
-      tctx.lineTo(WORLD_WIDTH - 8, dy);
+      tctx.moveTo(zoneInsetX, dy);
+      tctx.lineTo(WORLD_WIDTH - zoneInsetX, dy);
       tctx.stroke();
       tctx.restore();
     }
@@ -2059,10 +2225,8 @@ export class ArenaRenderer {
 
       tctx.save();
       tctx.imageSmoothingEnabled = true;
-      if (viewerTeam === 1) {
-        tctx.translate(0, ch);
-        tctx.scale(1, -1);
-      }
+      // All arena layouts are vertically symmetrical; keep map artwork upright for both teams
+      // so 2.5D cliffs, rocks, trees, and shadows preserve perspective for Team 1.
       tctx.drawImage(mapBundleCanvas, 0, 0, cw, ch);
       tctx.restore();
 
@@ -2269,6 +2433,53 @@ export class ArenaRenderer {
       tctx.stroke();
     }
 
+    // Central volcano cone (procedural fallback when vector map bundle is not yet baked)
+    const volcanoRects = (map.blockedTiles || []).filter((r) => r.kind === 'volcano');
+    if (volcanoRects.length > 0) {
+      const vcx = WORLD_WIDTH * 0.5;
+      const vcy = this._mapY(WORLD_HEIGHT * 0.5, viewerTeam);
+      tctx.save();
+      tctx.fillStyle = SHADOW_COLOR;
+      tctx.beginPath();
+      tctx.ellipse(vcx + 6, vcy + 9, 72, 76, 0, 0, Math.PI * 2);
+      tctx.fill();
+
+      tctx.fillStyle = '#334155';
+      tctx.strokeStyle = '#1e293b';
+      tctx.lineWidth = 2;
+      drawPolygonPath(tctx, vcx, vcy, 72, 10, Math.PI / 10);
+      tctx.fill();
+      tctx.stroke();
+
+      tctx.fillStyle = '#475569';
+      drawPolygonPath(tctx, vcx - 2, vcy - 2, 58, 10, Math.PI / 10);
+      tctx.fill();
+
+      tctx.fillStyle = '#3b2218';
+      tctx.strokeStyle = '#7c2d12';
+      tctx.lineWidth = 2;
+      tctx.beginPath();
+      tctx.arc(vcx, vcy, 51, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.stroke();
+
+      tctx.fillStyle = '#ea580c';
+      tctx.beginPath();
+      tctx.arc(vcx, vcy, 43, 0, Math.PI * 2);
+      tctx.fill();
+
+      tctx.fillStyle = '#facc15';
+      tctx.beginPath();
+      tctx.arc(vcx, vcy, 29, 0, Math.PI * 2);
+      tctx.fill();
+
+      tctx.fillStyle = '#fef08a';
+      tctx.beginPath();
+      tctx.arc(vcx - 3, vcy - 2, 15, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.restore();
+    }
+
     this._drawTerrainTileGridAndDepth(tctx, map, viewerTeam);
     this._terrainCache.set(key, c);
     return c;
@@ -2277,94 +2488,168 @@ export class ArenaRenderer {
   _drawAnimatedMapDetails(ctx, map, viewerTeam, now) {
     const theme = map.theme;
     ctx.save();
-    for (const rect of map.blockedTiles || []) {
-      if (rect.kind !== 'chasm') continue;
-      const x = rect.col * TILE_SIZE;
-      const w = rect.w * TILE_SIZE;
-      const h = rect.h * TILE_SIZE;
-      const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x + 2, y + 6, w - 4, h - 8);
-      ctx.clip();
-
-      if (map.id === 'twin_bridges') {
-        // Flowing sky-river current ribbons & whitewater foam arcs
-        const streakCount = Math.max(2, Math.floor(w / 24));
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineCap = 'round';
-        for (let i = 0; i < streakCount; i++) {
-          const speed = 12 + (i % 2) * 5;
-          const sx = x + (((i * 29 + now * speed) % (w + 18)) - 9);
-          const sy = y + 16 + (i % 3) * 6 + Math.sin(now * 2.2 + i) * 1.4;
-          const len = 8 + (i % 3) * 4;
-          ctx.globalAlpha = 0.42 + 0.18 * Math.sin(now * 3 + i);
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx + len, sy);
-          ctx.stroke();
-        }
-        // Gentle edge foam ripples
-        ctx.fillStyle = '#bae6fd';
-        ctx.globalAlpha = 0.45 + 0.2 * Math.sin(now * 2.8 + x);
+    if (map.id === 'astro_deck') {
+      // Twinkling deep-space stars clipped cleanly inside the left & right 160px outer-space bays
+      const drawSpaceBayStars = (isRight) => {
+        ctx.save();
         ctx.beginPath();
-        ctx.ellipse(x + 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
-        ctx.ellipse(x + w - 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (map.id === 'volcano_basin') {
-        // Slowly drifting glowing magma streams & swelling lava bubbles
-        const count = Math.max(2, Math.floor(w / 22));
-        for (let i = 0; i < count; i++) {
-          const sx = x + (((i * 27 + now * 8) % (w + 14)) - 7);
-          const sy = y + 17 + (i % 3) * 5.5;
-          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
-          ctx.globalAlpha = 0.48 + 0.25 * Math.sin(now * 2.6 + i * 1.4);
-          ctx.beginPath();
-          ctx.ellipse(sx, sy, 6 + (i % 2) * 3, 2.2, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Rising ember spark
-          const ex = x + ((i + 0.5) / count) * w + Math.sin(now * 2.1 + i * 2) * 3;
-          const ey = y + h - 6 - ((now * 10 + i * 11) % (h - 10));
-          ctx.fillStyle = '#fef9c3';
-          ctx.globalAlpha = 0.72;
-          ctx.beginPath();
-          ctx.arc(ex, ey, 1.3, 0, Math.PI * 2);
-          ctx.fill();
+        if (!isRight) {
+          ctx.moveTo(0, 380);
+          ctx.lineTo(20, 400);
+          ctx.lineTo(180, 400);
+          ctx.lineTo(140, 440);
+          ctx.lineTo(140, 520);
+          ctx.lineTo(180, 560);
+          ctx.lineTo(20, 560);
+          ctx.lineTo(0, 580);
+        } else {
+          ctx.moveTo(WORLD_WIDTH, 380);
+          ctx.lineTo(WORLD_WIDTH - 20, 400);
+          ctx.lineTo(360, 400);
+          ctx.lineTo(400, 440);
+          ctx.lineTo(400, 520);
+          ctx.lineTo(360, 560);
+          ctx.lineTo(WORLD_WIDTH - 20, 560);
+          ctx.lineTo(WORLD_WIDTH, 580);
         }
-      } else {
-        // Astro-Deck: twinkling deep-space stars & drifting nebula dust
-        const count = Math.max(2, Math.floor(w / 18));
-        for (let i = 0; i < count; i++) {
-          const sx = x + ((i + 0.5) / count) * w + Math.sin(now * 0.9 + i) * 1.8;
-          const sy = y + 15 + ((i * 7) % 16);
-          const pulse = 0.45 + 0.55 * Math.abs(Math.sin(now * 2.1 + i * 1.7));
-          const s = (1.6 + (i % 3) * 0.8) * pulse;
-          ctx.fillStyle = i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#22d3ee' : '#f472b6';
-          ctx.globalAlpha = 0.45 + 0.45 * pulse;
+        ctx.closePath();
+        ctx.clip();
+
+        const xBase = isRight ? 366 : 6;
+        const seedBase = isRight ? 97 : 29;
+        for (let i = 0; i < 18; i++) {
+          const sx = xBase + hash2d(seedBase + i * 7, 13) * 168;
+          const sy = 408 + hash2d(seedBase + i * 11, 29) * 144;
+          const pulse = 0.35 + 0.65 * Math.abs(Math.sin(now * (1.4 + (i % 3) * 0.5) + i * 1.9 + seedBase));
+          const s = (1.1 + (i % 3) * 0.55) * pulse;
+          ctx.fillStyle = i % 4 === 0 ? '#fef08a' : i % 4 === 1 ? '#bae6fd' : i % 4 === 2 ? '#e9d5ff' : '#ffffff';
+          ctx.globalAlpha = 0.36 + 0.56 * pulse;
           ctx.beginPath();
           ctx.arc(sx, sy, s, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
+      };
+      drawSpaceBayStars(false);
+      drawSpaceBayStars(true);
+    } else {
+      for (const rect of map.blockedTiles || []) {
+        if (rect.kind !== 'chasm') continue;
+        const x = rect.col * TILE_SIZE;
+        const w = rect.w * TILE_SIZE;
+        const h = rect.h * TILE_SIZE;
+        const y = this._mapRectY(rect.row * TILE_SIZE, h, viewerTeam);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 2, y + 6, w - 4, h - 8);
+        ctx.clip();
+
+        if (map.id === 'twin_bridges') {
+          // Flowing sky-river current ribbons & whitewater foam arcs
+          const streakCount = Math.max(2, Math.floor(w / 24));
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineCap = 'round';
+          for (let i = 0; i < streakCount; i++) {
+            const speed = 12 + (i % 2) * 5;
+            const sx = x + (((i * 29 + now * speed) % (w + 18)) - 9);
+            const sy = y + 16 + (i % 3) * 6 + Math.sin(now * 2.2 + i) * 1.4;
+            const len = 8 + (i % 3) * 4;
+            ctx.globalAlpha = 0.42 + 0.18 * Math.sin(now * 3 + i);
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + len, sy);
+            ctx.stroke();
+          }
+          // Gentle edge foam ripples
+          ctx.fillStyle = '#bae6fd';
+          ctx.globalAlpha = 0.45 + 0.2 * Math.sin(now * 2.8 + x);
+          ctx.beginPath();
+          ctx.ellipse(x + 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
+          ctx.ellipse(x + w - 5, y + h * 0.56, 3.5, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (map.id === 'volcano_basin') {
+          // Slowly drifting glowing magma streams & swelling lava bubbles
+          const count = Math.max(2, Math.floor(w / 22));
+          for (let i = 0; i < count; i++) {
+            const sx = x + (((i * 27 + now * 8) % (w + 14)) - 7);
+            const sy = y + 17 + (i % 3) * 5.5;
+            ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
+            ctx.globalAlpha = 0.48 + 0.25 * Math.sin(now * 2.6 + i * 1.4);
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 6 + (i % 2) * 3, 2.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rising ember spark
+            const ex = x + ((i + 0.5) / count) * w + Math.sin(now * 2.1 + i * 2) * 3;
+            const ey = y + h - 6 - ((now * 10 + i * 11) % (h - 10));
+            ctx.fillStyle = '#fef9c3';
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            ctx.arc(ex, ey, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // Crater Basalt: live natural molten caldera glow, bubbles & rising embers
+    if (map.id === 'volcano_basin') {
+      const vcx = WORLD_WIDTH * 0.5;
+      const vcy = this._mapY(WORLD_HEIGHT * 0.5, viewerTeam);
+      const heatPulse = 0.5 + 0.5 * Math.sin(now * 2.2);
+
+      ctx.save();
+      // Smooth pulsing radial caldera glow
+      const glow = ctx.createRadialGradient(vcx, vcy, 14, vcx, vcy, 60);
+      glow.addColorStop(0, `rgba(254, 249, 195, ${0.34 + heatPulse * 0.16})`);
+      glow.addColorStop(0.55, `rgba(249, 115, 22, ${0.24 + heatPulse * 0.12})`);
+      glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(vcx, vcy, 60, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Natural swelling lava bubbles inside the enlarged molten crater
+      for (let i = 0; i < 6; i++) {
+        const phase = (now * 0.6 + i * 0.17) % 1;
+        const ang = i * 1.05 + now * 0.18;
+        const dist = 9 + (i % 3) * 11;
+        const bx = vcx + Math.cos(ang) * dist;
+        const by = vcy + Math.sin(ang) * dist * 0.92;
+        const br = 2.6 + Math.sin(phase * Math.PI) * 4.6;
+        ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fb923c';
+        ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.76;
+        ctx.beginPath();
+        ctx.arc(bx, by, Math.max(1.4, br), 0, Math.PI * 2);
+        ctx.fill();
       }
 
+      // Soft rising embers drifting up from the molten mouth
+      for (let i = 0; i < 7; i++) {
+        const phase = (now * 0.5 + i * 0.14) % 1;
+        const sx = vcx + Math.sin(i * 2.1 + now * 1.4) * 32;
+        const sy = vcy + 12 - phase * 52;
+        ctx.fillStyle = i % 2 === 0 ? '#fef9c3' : '#facc15';
+        ctx.globalAlpha = (1 - phase) * 0.78;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.3 + (1 - phase) * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
-    // Astro-Deck: subtle pulsing cyan energy flow along sky-bridges
+    // Astro-Deck: subtle pulsing cyan energy conduits along the octagonal Star-Hub bridge
     if (map.id === 'astro_deck') {
-      for (const br of map.bridges || []) {
-        const x = br.col * TILE_SIZE;
-        const w = br.w * TILE_SIZE;
-        const h = br.h * TILE_SIZE;
-        const y = this._mapRectY(br.row * TILE_SIZE, h, viewerTeam);
-        const pulseX = x + 6 + ((now * 34) % Math.max(8, w - 16));
-        ctx.fillStyle = '#ecfeff';
-        ctx.globalAlpha = 0.48;
-        ctx.fillRect(pulseX, y + h * 0.5 - 2, 10, 4);
-      }
+      const pulseY1 = 446 + ((now * 38) % 62);
+      const pulseY2 = 508 - ((now * 38) % 62);
+      ctx.fillStyle = '#ecfeff';
+      ctx.globalAlpha = 0.62;
+      ctx.fillRect(143, pulseY1, 3.5, 10);
+      ctx.fillRect(393.5, pulseY2, 3.5, 10);
     }
 
     ctx.restore();
@@ -2375,46 +2660,155 @@ export class ArenaRenderer {
     if (swarmBuildings.length === 0) return;
 
     const creepRadius = getFaction('swarm')?.creepRadius || 110;
+    const drawVineLeaf = (x, y, ang, len, wid, fill) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = 'rgba(20, 32, 28, 0.72)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+      ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
     ctx.save();
-    // Outer dark plum rim
+    // Pass 1: Organic wavy mossy forest-floor canopy bed under all buildings
     for (const b of swarmBuildings) {
       const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
       const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
       const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
       const r = creepRadius * prog;
+      const isFriendly = b.team === viewerTeam;
+      const seed = idSeed(b.id) * 6.283;
 
-      ctx.fillStyle = 'rgba(88, 28, 135, 0.45)';
-      ctx.strokeStyle = 'rgba(76, 29, 149, 0.55)';
-      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      const lobes = 24;
+      for (let i = 0; i <= lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        const wob = 1 + 0.065 * Math.sin(a * 5 + seed) + 0.035 * Math.cos(a * 9 - seed * 1.7);
+        const px = cx + Math.cos(a) * r * wob;
+        const py = cy + Math.sin(a) * r * wob;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(15, 56, 36, 0.42)';
       ctx.fill();
+      ctx.strokeStyle = isFriendly ? 'rgba(56, 189, 248, 0.46)' : 'rgba(251, 113, 133, 0.50)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
-    // Inner bright purple/magenta bubbly mat
+    // Pass 2: Intertwined creeping vine runners, curly tendrils, ivy leaves & glowing blooms
     for (const b of swarmBuildings) {
       const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
       const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
       const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
-      const r = creepRadius * prog * 0.88;
+      const r = creepRadius * prog;
+      const isFriendly = b.team === viewerTeam;
+      const seed = idSeed(b.id) * 6.283;
+      const teamBloom = isFriendly ? 'rgba(56, 189, 248, 0.85)' : 'rgba(251, 113, 133, 0.88)';
+      const teamCore = isFriendly ? 'rgba(224, 242, 254, 0.92)' : 'rgba(255, 228, 230, 0.92)';
 
-      ctx.fillStyle = 'rgba(147, 51, 234, 0.38)';
+      // Inner rich mossy mat
+      ctx.fillStyle = 'rgba(22, 83, 52, 0.28)';
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
       ctx.fill();
 
-      // Animated lime/magenta ooze bubbles
-      for (let i = 0; i < 4; i++) {
-        const ang = i * 1.57 + now * 0.4 + idSeed(b.id);
-        const dist = r * (0.45 + 0.25 * Math.sin(now * 1.5 + i));
-        const bx = cx + Math.cos(ang) * dist;
-        const by = cy + Math.sin(ang) * dist;
-        const br = 4 + Math.sin(now * 3 + i * 2) * 1.8;
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(132, 204, 22, 0.45)' : 'rgba(217, 70, 239, 0.45)';
+      // Tangled outer creeping vine loop connecting runners
+      ctx.strokeStyle = 'rgba(22, 74, 42, 0.65)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const ringPts = 20;
+      for (let i = 0; i <= ringPts; i++) {
+        const a = (i / ringPts) * Math.PI * 2;
+        const rr = r * (0.64 + 0.11 * Math.sin(a * 4 + seed));
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // 8 sinuous S-curved creeping vine runners snaking out from the plantation
+      const runners = 8;
+      for (let i = 0; i < runners; i++) {
+        const baseAng = (i * Math.PI * 2) / runners + seed * 0.55;
+        const sway = Math.sin(now * 1.4 + i * 1.3 + seed) * 0.05;
+        const dir = i % 2 === 0 ? 1 : -1;
+        const rStart = r * 0.14;
+        const rEnd = r * (0.88 + (i % 3) * 0.045);
+
+        const sx = cx + Math.cos(baseAng) * rStart;
+        const sy = cy + Math.sin(baseAng) * rStart;
+        const c1a = baseAng + dir * 0.34;
+        const c2a = baseAng - dir * 0.28 + sway;
+        const c1x = cx + Math.cos(c1a) * (r * 0.44);
+        const c1y = cy + Math.sin(c1a) * (r * 0.44);
+        const c2x = cx + Math.cos(c2a) * (r * 0.72);
+        const c2y = cy + Math.sin(c2a) * (r * 0.72);
+        const ex = cx + Math.cos(baseAng + sway) * rEnd;
+        const ey = cy + Math.sin(baseAng + sway) * rEnd;
+
+        // Dark bark outline of creeping vine
+        ctx.strokeStyle = 'rgba(34, 24, 28, 0.72)';
+        ctx.lineWidth = 3.8;
         ctx.beginPath();
-        ctx.arc(bx, by, Math.max(2, br), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+        ctx.stroke();
+
+        // Lush mossy-green creeping vine core
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 128, 66, 0.85)' : 'rgba(77, 124, 15, 0.82)';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+        ctx.stroke();
+
+        // Curling spiral tendril tip at the outer growing end
+        const tipAng = baseAng + sway + dir * 0.7;
+        const curlX = ex + Math.cos(tipAng) * 5.2;
+        const curlY = ey + Math.sin(tipAng) * 5.2;
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.75)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.quadraticCurveTo(curlX, curlY, ex + Math.cos(tipAng + dir * 1.4) * 3.8, ey + Math.sin(tipAng + dir * 1.4) * 3.8);
+        ctx.stroke();
+
+        // Alternating ivy leaves along each creeping vine runner (t=0.42 & t=0.72)
+        const lx1 = 0.2 * sx + 0.44 * c1x + 0.3 * c2x + 0.06 * ex;
+        const ly1 = 0.2 * sy + 0.44 * c1y + 0.3 * c2y + 0.06 * ey;
+        const lx2 = 0.03 * sx + 0.19 * c1x + 0.44 * c2x + 0.34 * ex;
+        const ly2 = 0.03 * sy + 0.19 * c1y + 0.44 * c2y + 0.34 * ey;
+        drawVineLeaf(lx1, ly1, baseAng + dir * 0.95, 8.2, 3.6, 'rgba(22, 101, 52, 0.88)');
+        drawVineLeaf(lx2, ly2, baseAng - dir * 0.85, 7.2, 3.2, 'rgba(34, 150, 74, 0.86)');
+
+        // Bioluminescent team-colored vine blossom or warm golden lantern bud anchored to the vine!
+        const pulse = 1 + Math.sin(now * 2.8 + i * 1.7 + seed) * 0.18;
+        if (i % 2 === 0) {
+          ctx.fillStyle = teamBloom;
+          ctx.beginPath();
+          ctx.arc(lx2, ly2, 3.3 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = teamCore;
+          ctx.beginPath();
+          ctx.arc(lx2, ly2, 1.3 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.82)';
+          ctx.beginPath();
+          ctx.arc(lx1, ly1, 2.5 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
     ctx.restore();
@@ -2786,6 +3180,10 @@ export class ArenaRenderer {
       );
 
     ctx.save();
+    const bRecoil = this._getMeleeRecoil(b, viewerTeam, true);
+    if (bRecoil.dx || bRecoil.dy) {
+      ctx.translate(bRecoil.dx, bRecoil.dy);
+    }
     if (isConstructing) {
       ctx.globalAlpha = 0.55 + progress * 0.45;
     }
@@ -3476,266 +3874,360 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
-  // ---- SWARM BUILDING SPRITES ----
+  // ---- VERDANT MUTANTS BUILDING SPRITES (FALLBACK) ----
   _spriteHatchery(ctx, r, teamAccent, now) {
-    const pulse = 1 + Math.sin(now * 3.5) * 0.045;
+    const pulse = 1 + Math.sin(now * 3.2) * 0.04;
     ctx.save();
     ctx.translate(r.cx, r.cy);
     ctx.scale(pulse, 2 - pulse);
 
-    // Chitinous hive ring
-    ctx.fillStyle = '#9333ea';
+    // Ancient mossy bark base
+    ctx.fillStyle = '#1f6e3f';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 26, 23, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 26, 24, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Magenta fleshy ribs
-    ctx.fillStyle = '#d946ef';
-    ctx.beginPath();
-    ctx.ellipse(-2, -2, 17, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Lime glowing core pool
-    ctx.fillStyle = '#84cc16';
-    ctx.beginPath();
-    ctx.ellipse(0, 1, 9, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Team accent crest
+    // Large team-colored bioluminescent canopy blooms
     ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(0, -14, 4, 0, Math.PI * 2);
+    ctx.lineWidth = 2.2;
+    drawStarPolygonPath(ctx, 0, 0, 23, 13, 6, 0.3);
     ctx.fill();
+    ctx.stroke();
+
+    // Glowing golden-amber vine-wrapped heart lantern
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#362724';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-8, -2);
+    ctx.quadraticCurveTo(0, 4, 8, -2);
     ctx.stroke();
 
     ctx.restore();
   }
 
   _spriteBiopod(ctx, r, teamAccent, now) {
-    const wob = Math.sin(now * 4 + r.cx) * 1.5;
-    ctx.fillStyle = '#a855f7';
+    const wob = Math.sin(now * 3.8 + r.cx) * 1.2;
+    ctx.fillStyle = '#1f6e3f';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(r.cx, r.cy + 1, 14 + wob * 0.5, 13 - wob * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(r.cx, r.cy + 1, 15, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Bubbly lime sac
-    ctx.fillStyle = '#a3e635';
-    ctx.beginPath();
-    ctx.arc(r.cx - 3, r.cy - 2, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Gloss dot
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(r.cx - 5, r.cy - 4, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-
+    // 4 prominent team-colored bioluminescent mushroom buds
     ctx.fillStyle = teamAccent;
+    ctx.lineWidth = 1.8;
+    for (const [ox, oy] of [[-9, -8], [9, -8], [-9, 8], [9, 8]]) {
+      ctx.beginPath();
+      ctx.arc(r.cx + ox, r.cy + oy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Glowing golden-amber seed lantern pod
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(r.cx + 7, r.cy + 5, 3, 0, Math.PI * 2);
+    ctx.ellipse(r.cx, r.cy, 7.5 + wob * 0.3, 8.5 - wob * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 
   _spriteExtractor(ctx, r, teamAccent, now) {
-    ctx.fillStyle = '#7e22ce';
+    ctx.fillStyle = '#523b31';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.ellipse(r.cx, r.cy + 1, 16, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Pulsing lime venom bladder
-    const p = 1 + Math.sin(now * 5) * 0.12;
-    ctx.fillStyle = '#84cc16';
-    ctx.beginPath();
-    ctx.arc(r.cx, r.cy - 2, 8 * p, 0, Math.PI * 2);
-    ctx.fill();
+    // Team-colored siphon petals
+    ctx.fillStyle = teamAccent;
     ctx.lineWidth = 2;
+    drawStarPolygonPath(ctx, r.cx, r.cy, 15, 8, 3, -Math.PI / 2);
+    ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = teamAccent;
+    // Pulsing emerald sap bulb
+    const p = 1 + Math.sin(now * 4.8) * 0.1;
+    ctx.fillStyle = '#4ade80';
     ctx.beginPath();
-    ctx.arc(r.cx + 8, r.cy + 6, 3, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy, 7.5 * p, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 
   _spritePool(ctx, r, teamAccent, now) {
-    // Spiky ring
-    ctx.fillStyle = '#6b21a8';
+    // Thorny mossy briar hedge
+    ctx.fillStyle = '#14472c';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    drawStarPolygonPath(ctx, r.cx, r.cy, 27, 21, 8, 0);
+    ctx.lineWidth = 2.8;
+    drawStarPolygonPath(ctx, r.cx, r.cy, 27, 20, 8, 0);
     ctx.fill();
     ctx.stroke();
 
-    // Lime bubbling vat
-    ctx.fillStyle = '#84cc16';
-    ctx.beginPath();
-    ctx.arc(r.cx, r.cy, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // Bubbles
-    ctx.fillStyle = '#ecfccb';
-    for (let i = 0; i < 3; i++) {
-      const a = now * 1.6 + i * 2.1;
+    // Team-colored bioluminescent briar blooms
+    ctx.fillStyle = teamAccent;
+    ctx.lineWidth = 2;
+    for (const [ox, oy] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) {
       ctx.beginPath();
-      ctx.arc(r.cx + Math.cos(a) * 6, r.cy + Math.sin(a) * 5, 2.5, 0, Math.PI * 2);
+      ctx.arc(r.cx + ox, r.cy + oy, 5.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
 
-    ctx.fillStyle = teamAccent;
+    // Golden-lime mutagen nectar basin
+    ctx.fillStyle = '#a3e635';
     ctx.beginPath();
-    ctx.arc(r.cx, r.cy - 18, 3.5, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy, 14, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+
+    // Twin golden seed pods
+    ctx.fillStyle = '#facc15';
+    const bob = Math.sin(now * 2.5) * 1.2;
+    ctx.beginPath();
+    ctx.arc(r.cx - 4.5, r.cy + bob, 4, 0, Math.PI * 2);
+    ctx.arc(r.cx + 4.5, r.cy - bob, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   _spriteEvo(ctx, r, teamAccent, now) {
-    ctx.fillStyle = '#a21caf';
+    ctx.fillStyle = '#14472c';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(r.cx, r.cy, 15, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy, 15.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Brain folds
-    ctx.strokeStyle = '#d9f99d';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(r.cx - 3, r.cy - 2, 6, 0.3, Math.PI * 1.4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(r.cx + 4, r.cy + 2, 5, Math.PI, Math.PI * 2.1);
-    ctx.stroke();
+    // Triad of glowing team-colored mushrooms
+    ctx.fillStyle = teamAccent;
+    ctx.lineWidth = 2;
+    for (const [ox, oy] of [[-6, -4], [6, -4], [0, 6]]) {
+      ctx.beginPath();
+      ctx.arc(r.cx + ox, r.cy + oy, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = Math.sin(now * 5) > 0 ? '#a3e635' : teamAccent;
+    // Central golden mutagen spore core
+    ctx.fillStyle = Math.sin(now * 4) > -0.5 ? '#facc15' : '#a3e635';
     ctx.beginPath();
-    ctx.arc(r.cx, r.cy - 9, 3, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy, 4.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 
   _spriteWarren(ctx, r, teamAccent, now) {
-    ctx.fillStyle = '#581c87';
+    ctx.fillStyle = '#523b31';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     drawRoundedRectPath(ctx, r.x + 5, r.y + 7, r.w - 10, r.h - 12, 14);
     ctx.fill();
     ctx.stroke();
 
-    // Armored beetle shell ridge
-    ctx.fillStyle = '#a855f7';
-    drawRoundedRectPath(ctx, r.x + 11, r.y + 10, r.w - 22, r.h - 26, 10);
+    // Layered team-colored shelf mushroom armor roof
+    ctx.fillStyle = teamAccent;
+    drawRoundedRectPath(ctx, r.x + 10, r.y + 10, r.w - 20, r.h - 28, 10);
     ctx.fill();
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Glowing acid maw
-    ctx.fillStyle = '#84cc16';
+    // Glowing golden-amber burrow entrance
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.ellipse(r.cx, r.y + r.h - 14, 9, 5 + Math.sin(now * 4), 0, 0, Math.PI * 2);
+    ctx.ellipse(r.cx, r.y + r.h - 14, 9, 5 + Math.sin(now * 3.5) * 0.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-
-    ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(r.cx, r.y + 14, 3.5, 0, Math.PI * 2);
-    ctx.fill();
   }
 
   _spriteHydraden(ctx, r, teamAccent, now) {
-    ctx.fillStyle = '#7e22ce';
+    ctx.fillStyle = '#1f6e3f';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.ellipse(r.cx, r.cy + 3, 23, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(r.cx, r.cy + 1, 24, 20, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Serpentine dorsal crest
-    ctx.fillStyle = '#e879f9';
-    ctx.beginPath();
-    ctx.moveTo(r.cx - 10, r.cy + 8);
-    ctx.quadraticCurveTo(r.cx, r.y + 2, r.cx + 10, r.cy + 8);
-    ctx.closePath();
+    // Radiating team-colored serrated fronds
+    ctx.fillStyle = teamAccent;
+    ctx.lineWidth = 2;
+    drawStarPolygonPath(ctx, r.cx, r.cy, 24, 11, 6, 0);
     ctx.fill();
     ctx.stroke();
 
-    // Venom eyes
-    ctx.fillStyle = Math.sin(now * 4) > -0.5 ? '#a3e635' : teamAccent;
+    // Glowing venom-amber pitcher core
+    ctx.fillStyle = '#a3e635';
     ctx.beginPath();
-    ctx.arc(r.cx - 5, r.cy - 2, 3, 0, Math.PI * 2);
-    ctx.arc(r.cx + 5, r.cy - 2, 3, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy, 8 + Math.sin(now * 4) * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(r.cx, r.cy, 4, 0, Math.PI * 2);
     ctx.fill();
   }
 
   _spriteSpire(ctx, r, teamAccent, now) {
-    ctx.fillStyle = '#6b21a8';
+    ctx.fillStyle = '#14472c';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.arc(r.cx, r.cy + 5, 22, 0, Math.PI * 2);
+    ctx.arc(r.cx, r.cy + 4, 23, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Tall central horn spire
-    const sway = Math.sin(now * 2.5) * 2;
-    ctx.fillStyle = '#c026d3';
+    // Wide team-colored orchid canopy petals
+    ctx.fillStyle = teamAccent;
+    ctx.lineWidth = 2;
+    drawStarPolygonPath(ctx, r.cx, r.cy + 2, 26, 12, 5, -Math.PI / 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Towering bark-vine spire & golden apex lantern
+    const sway = Math.sin(now * 2.5) * 1.8;
+    ctx.fillStyle = '#523b31';
     ctx.beginPath();
-    ctx.moveTo(r.cx - 12, r.cy + 8);
-    ctx.quadraticCurveTo(r.cx - 4, r.y + 4, r.cx + sway, r.y + 2);
-    ctx.quadraticCurveTo(r.cx + 8, r.y + 8, r.cx + 12, r.cy + 8);
+    ctx.moveTo(r.cx - 10, r.cy + 9);
+    ctx.quadraticCurveTo(r.cx - 3, r.y + 6, r.cx + sway, r.y + 3);
+    ctx.quadraticCurveTo(r.cx + 7, r.y + 8, r.cx + 10, r.cy + 9);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#84cc16';
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(r.cx + sway, r.y + 7, 4, 0, Math.PI * 2);
+    ctx.arc(r.cx + sway, r.y + 9, 5, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(r.cx, r.cy + 14, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.stroke();
   }
 
   _spriteSpore(ctx, r, teamAccent, now, angle) {
-    ctx.fillStyle = '#7e22ce';
+    ctx.fillStyle = '#1f6e3f';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
-    drawStarPolygonPath(ctx, r.cx, r.cy + 2, 16, 11, 5, 0.2);
+    ctx.lineWidth = 2.6;
+    drawStarPolygonPath(ctx, r.cx, r.cy + 1, 17, 11, 5, 0.2);
     ctx.fill();
     ctx.stroke();
 
-    // Googly spore launcher orb
+    // Rotating Snap-Blossom predator head
     ctx.save();
     ctx.translate(r.cx, r.cy);
     ctx.rotate(angle);
-    ctx.fillStyle = '#a3e635';
+    ctx.fillStyle = teamAccent;
     ctx.beginPath();
-    ctx.arc(0, 0, 9 + Math.sin(now * 5) * 0.8, 0, Math.PI * 2);
+    ctx.arc(0, 0, 9.5 + Math.sin(now * 4.5) * 0.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = teamAccent;
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(4, 0, 3.2, 0, Math.PI * 2);
+    ctx.arc(3.5, 0, 3.8, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
+  }
+
+  _getMeleeLunge(u, displayAngle) {
+    if (!u || (u.typeId !== 'bugling' && u.typeId !== 'ultralisk' && u.typeId !== 'acolyte')) {
+      return { dx: 0, dy: 0, punch: 0 };
+    }
+    const lastAtk = u.lastAttackAt;
+    if (!Number.isFinite(lastAtk) || lastAtk < 0) return { dx: 0, dy: 0, punch: 0 };
+    const age = this._simTime - lastAtk;
+    const baseTiming = UNIT_ATTACK_TIMING[u.typeId];
+    const dur =
+      Number(u.attackAnimDuration) > 0.05
+        ? Number(u.attackAnimDuration)
+        : (baseTiming?.animDuration ?? 0.48);
+    if (age < 0 || age >= dur) return { dx: 0, dy: 0, punch: 0 };
+
+    const impactPct =
+      Number(u.attackImpactPct) > 0.05
+        ? Number(u.attackImpactPct)
+        : (baseTiming?.impactPct ?? 0.45);
+    const windupSec =
+      u.attackWindupSec != null && Number.isFinite(Number(u.attackWindupSec))
+        ? Math.max(0, Math.min(dur, Number(u.attackWindupSec)))
+        : dur * impactPct;
+
+    const maxDist = u.typeId === 'ultralisk' ? 8.0 : u.typeId === 'acolyte' ? 6.4 : 5.2;
+    const windupBack = u.typeId === 'bugling' ? 1.2 : 2.0;
+
+    let dist = 0;
+    let punch = 0;
+    if (windupSec <= 0.005) {
+      // Instant strike (`firstAttackDelay === 0`): snap forward immediately, then recover
+      const peakSec = Math.min(0.05, dur * 0.2);
+      if (age < peakSec) {
+        const ease = 1 - Math.pow(1 - age / Math.max(0.001, peakSec), 3);
+        dist = maxDist * ease;
+        punch = ease;
+      } else {
+        const decay = Math.pow(1 - (age - peakSec) / Math.max(0.001, dur - peakSec), 2);
+        dist = maxDist * decay;
+        punch = decay;
+      }
+    } else {
+      const snapStart = windupSec * 0.68;
+      if (age < snapStart) {
+        // Anticipation coil-back during windup before the strike snaps forward
+        const p = snapStart > 0.001 ? age / snapStart : 1;
+        dist = -windupBack * Math.sin(p * Math.PI * 0.5);
+      } else if (age < windupSec) {
+        // Explosive strike lunge peaking at EXACTLY age = windupSec (synced with balance.js firstAttackDelay!)
+        const p = (age - snapStart) / Math.max(0.001, windupSec - snapStart);
+        const ease = 1 - Math.pow(1 - p, 3);
+        dist = -windupBack * (1 - ease) + maxDist * ease;
+        punch = ease;
+      } else {
+        // Follow-through elastic recovery back to stance
+        const p = (age - windupSec) / Math.max(0.001, dur - windupSec);
+        const decay = Math.pow(1 - p, 2);
+        dist = maxDist * decay;
+        punch = decay;
+      }
+    }
+
+    return {
+      dx: Math.cos(displayAngle) * dist,
+      dy: Math.sin(displayAngle) * dist,
+      punch,
+    };
+  }
+
+  _getMeleeRecoil(entity, viewerTeam, isBuilding = false) {
+    const lastHit = entity?.lastMeleeHitAt;
+    if (!Number.isFinite(lastHit) || lastHit < 0) return { dx: 0, dy: 0, jolt: 0 };
+    const age = this._simTime - lastHit;
+    const heavy = Boolean(entity.lastMeleeHitHeavy);
+    const dur = heavy ? 0.16 : 0.12;
+    if (age < 0 || age >= dur) return { dx: 0, dy: 0, jolt: 0 };
+
+    const t = age / dur;
+    const jolt = Math.sin(Math.min(1, t * 2.4) * Math.PI * 0.5) * Math.pow(1 - t, 1.8);
+    const hitAngle = this._mapAngle(entity.lastMeleeHitAngle ?? 0, viewerTeam);
+    const maxDist = isBuilding ? (heavy ? 2.2 : 1.3) : (heavy ? 4.8 : 3.2);
+    const dist = maxDist * jolt;
+    return {
+      dx: Math.cos(hitAngle) * dist,
+      dy: Math.sin(hitAngle) * dist,
+      jolt,
+    };
   }
 
   // ---- UNIT SHADOWS & SPRITES ----
@@ -3743,8 +4235,11 @@ export class ArenaRenderer {
     // Extracted static Lotus PNG sprites already include baked drop shadows;
     // animated Flow character bundles omit baked shadows and use this unified pass.
     if (!this._charBundles.hasReadyBundle(u) && this._getLoadedLotusSprite(u)) return;
-    const x = u.x;
-    const y = this._mapY(u.y, viewerTeam);
+    const dispAngle = this._peekUnitDisplayAngle(u, viewerTeam);
+    const lunge = this._getMeleeLunge(u, dispAngle);
+    const recoil = this._getMeleeRecoil(u, viewerTeam, false);
+    const x = u.x + lunge.dx + recoil.dx;
+    const y = this._mapY(u.y, viewerTeam) + lunge.dy + recoil.dy;
     const rad = u.radius || 10;
 
     if (this._charBundles.hasReadyBundle(u)) {
@@ -3753,7 +4248,7 @@ export class ArenaRenderer {
       const drewShadow = this._charBundles.drawUnitShadow(
         ctx,
         u,
-        this._peekUnitDisplayAngle(u, viewerTeam),
+        dispAngle,
         now,
         isFlying
       );
@@ -3793,9 +4288,19 @@ export class ArenaRenderer {
       }
     }
     const angle = this._smoothAngle(u.id, this._mapAngle(worldAngle, viewerTeam), this._frameDt);
+    const lunge = this._getMeleeLunge(u, angle);
+    const recoil = this._getMeleeRecoil(u, viewerTeam, false);
 
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x + lunge.dx + recoil.dx, y + lunge.dy + recoil.dy);
+    if (lunge.punch > 0.01) {
+      ctx.rotate(angle);
+      ctx.scale(1 + 0.13 * lunge.punch, 1 - 0.08 * lunge.punch);
+      ctx.rotate(-angle);
+    } else if (recoil.jolt > 0.01) {
+      const s = 1 - (u.lastMeleeHitHeavy ? 0.09 : 0.06) * recoil.jolt;
+      ctx.scale(s, 2 - s);
+    }
 
     // Stimpack or Frenzy aura
     if (
@@ -4189,47 +4694,77 @@ export class ArenaRenderer {
     ctx.save();
     ctx.rotate(angle);
 
-    // Flapping tiny wings
-    const wing = Math.sin(now * 22 + idSeed(u.id)) * 3;
-    ctx.fillStyle = '#e9d5ff';
+    const sway = Math.sin(now * 9 + idSeed(u.id)) * 1.6;
+
+    // Winding sinuous creeping vine stem (bark + lush green intertwined)
+    ctx.lineCap = 'round';
     ctx.strokeStyle = INK;
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, sway * 0.4);
+    ctx.bezierCurveTo(-5, -4 + sway, 2, 4 - sway, 9, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1f6e3f';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, sway * 0.4);
+    ctx.bezierCurveTo(-5, -4 + sway, 2, 4 - sway, 9, 0);
+    ctx.stroke();
+
+    // Curling side tendrils & reaching front shoots
+    ctx.strokeStyle = '#3ca355';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(-2, -7 - wing * 0.3, 5, 3, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(-2, 7 + wing * 0.3, 5, 3, 0.4, 0, Math.PI * 2);
+    ctx.moveTo(-1, -2);
+    ctx.quadraticCurveTo(-5, -10 + sway, -9, -8);
+    ctx.moveTo(-2, 2);
+    ctx.quadraticCurveTo(-6, 10 - sway, -10, 8);
+    ctx.moveTo(5, -1);
+    ctx.quadraticCurveTo(9, -5, 11, -2);
+    ctx.moveTo(5, 1);
+    ctx.quadraticCurveTo(9, 5, 11, 2);
+    ctx.stroke();
+
+    // Alternating ivy leaves along the vine
+    ctx.fillStyle = '#22c55e';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
+    for (const [lx, ly, rot] of [[2, -5.5, -0.7], [2, 5.5, 0.7], [-5.5, -5.5, -2.1], [-5.5, 5.5, 2.1]]) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 3.6, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Prominent glowing team-colored vine blossoms
+    ctx.fillStyle = teamAccent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+    ctx.arc(-5, -7, 2.2, 0, Math.PI * 2);
+    ctx.arc(-5, 7, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Chitin grub body
-    ctx.fillStyle = '#a855f7';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 9, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Fierce-cute eyes
-    ctx.fillStyle = '#a3e635';
-    ctx.beginPath();
-    ctx.arc(5, -2.5, 2, 0, Math.PI * 2);
-    ctx.arc(5, 2.5, 2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Carried resource
+    // Carried resource wrapped in front tendrils
     const carry = u.cargoAmount ?? u.carryAmount ?? u.carryingAmount ?? (u.carryingResource ? 8 : 0);
     if (carry > 0) {
       const carryKind = u.cargoKind || u.carryKind || u.carryingKind || 'mineral';
-      ctx.fillStyle = carryKind === 'gas' ? '#84cc16' : carryKind === 'gold_mineral' ? '#fef08a' : '#38bdf8';
+      ctx.fillStyle = carryKind === 'gas' ? '#4ade80' : carryKind === 'gold_mineral' ? '#fef08a' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(11, 0, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
-
-    ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(-4, 0, 2.2, 0, Math.PI * 2);
-    ctx.fill();
 
     ctx.restore();
   }
@@ -4238,10 +4773,10 @@ export class ArenaRenderer {
     ctx.save();
     ctx.rotate(angle);
 
-    // Sickle claws
+    // Thorn fangs & claws
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.2;
-    const chomp = Math.sin(now * 18) * 1.5;
+    const chomp = Math.sin(now * 16) * 1.3;
     ctx.beginPath();
     ctx.moveTo(4, -5);
     ctx.lineTo(11, -4 + chomp);
@@ -4249,28 +4784,28 @@ export class ArenaRenderer {
     ctx.lineTo(11, 4 - chomp);
     ctx.stroke();
 
-    // Fast hunched body
-    ctx.fillStyle = '#c026d3';
+    // Sleek mossy wolf-hound body
+    ctx.fillStyle = '#445247';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 8.2, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Googly-fierce eyes!
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(3.5, -3, 2.6, 0, Math.PI * 2);
-    ctx.arc(3.5, 3, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(4.2, -3, 1.1, 0, Math.PI * 2);
-    ctx.arc(4.2, 3, 1.1, 0, Math.PI * 2);
-    ctx.fill();
-
+    // Prominent team-colored glowing dorsal mane
     ctx.fillStyle = teamAccent;
     ctx.beginPath();
-    ctx.arc(-4, 0, 2.2, 0, Math.PI * 2);
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(2, -5.2);
+    ctx.lineTo(2, 5.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing amber hound eyes
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(4.2, -2.6, 2.0, 0, Math.PI * 2);
+    ctx.arc(4.2, 2.6, 2.0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -4278,16 +4813,23 @@ export class ArenaRenderer {
 
   _spriteRoach(ctx, u, teamAccent, angle, now) {
     if (u.isBurrowed) {
-      // Burrowed dirt mound with pulsing heal rings
-      ctx.fillStyle = '#78350f';
+      // Burrowed mossy root mound with team mushroom buds + healing spore rings
+      ctx.fillStyle = '#523b31';
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.ellipse(0, 2, 12, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, 12, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.strokeStyle = '#84cc16';
+      ctx.fillStyle = teamAccent;
+      ctx.beginPath();
+      ctx.arc(-3.5, 0, 3.6, 0, Math.PI * 2);
+      ctx.arc(3.5, 1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = '#a3e635';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, 12 + Math.sin(now * 8) * 2, 0, Math.PI * 2);
@@ -4298,8 +4840,8 @@ export class ArenaRenderer {
     ctx.save();
     ctx.rotate(angle);
 
-    // Wide armored carapace
-    ctx.fillStyle = '#6b21a8';
+    // Wide armored turtle boar hull
+    ctx.fillStyle = '#523b31';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
@@ -4307,24 +4849,32 @@ export class ArenaRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Glossy lime-olive shell plate
-    ctx.fillStyle = '#65a30d';
+    // Large team-colored mushroom-cap armor shell
+    ctx.fillStyle = teamAccent;
     ctx.beginPath();
-    ctx.ellipse(-2, 0, 7, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(-2, 0, 7.6, 7.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Acid cheeks
-    ctx.fillStyle = '#bef264';
+    // Ivory boar tusks & glowing venom cheeks
+    ctx.fillStyle = '#f5e9c9';
     ctx.beginPath();
-    ctx.arc(7, -4, 2.5, 0, Math.PI * 2);
-    ctx.arc(7, 4, 2.5, 0, Math.PI * 2);
+    ctx.moveTo(8, -5);
+    ctx.lineTo(14, -7);
+    ctx.lineTo(10, -2);
+    ctx.closePath();
+    ctx.moveTo(8, 5);
+    ctx.lineTo(14, 7);
+    ctx.lineTo(10, 2);
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = teamAccent;
+    ctx.fillStyle = '#a3e635';
     ctx.beginPath();
-    ctx.arc(-7, 0, 2.5, 0, Math.PI * 2);
+    ctx.arc(7, -3.5, 2.2, 0, Math.PI * 2);
+    ctx.arc(7, 3.5, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -4334,39 +4884,30 @@ export class ArenaRenderer {
     ctx.save();
     ctx.rotate(angle);
 
-    // Back spines
-    ctx.fillStyle = '#fef08a';
+    // Wide flared team-colored petal cobra hood
+    ctx.fillStyle = teamAccent;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    for (const sy of [-6, 0, 6]) {
-      ctx.beginPath();
-      ctx.moveTo(-4, sy);
-      ctx.lineTo(-11, sy - 2);
-      ctx.lineTo(-6, sy + 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Cobra hood & body
-    ctx.fillStyle = '#9333ea';
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 10, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1, 0, 10.5, 9.2, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Scythe arms
-    ctx.fillStyle = '#84cc16';
+    // Mossy viper body core
+    ctx.fillStyle = '#1f6e3f';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 7.5, 5.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Barbed vine forelimbs
+    ctx.fillStyle = '#3ca355';
     ctx.beginPath();
     ctx.moveTo(4, -7);
     ctx.lineTo(13, -5);
     ctx.lineTo(7, -2);
     ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
     ctx.moveTo(4, 7);
     ctx.lineTo(13, 5);
     ctx.lineTo(7, 2);
@@ -4374,8 +4915,8 @@ export class ArenaRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Glowing eyes
-    ctx.fillStyle = teamAccent;
+    // Amber viper eyes
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
     ctx.arc(5, -2.5, 2, 0, Math.PI * 2);
     ctx.arc(5, 2.5, 2, 0, Math.PI * 2);
@@ -4390,13 +4931,13 @@ export class ArenaRenderer {
 
     const flap = Math.sin(now * 16 + idSeed(u.id)) * 5;
 
-    // Flapping bat wings
-    ctx.fillStyle = '#a855f7';
+    // Enormous glowing team-colored bioluminescent leaf-bat wings
+    ctx.fillStyle = teamAccent;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(2, -3);
-    ctx.quadraticCurveTo(-4, -17 + flap, -13, -12 + flap);
+    ctx.quadraticCurveTo(-4, -18 + flap, -14, -12 + flap);
     ctx.lineTo(-6, -2);
     ctx.closePath();
     ctx.fill();
@@ -4404,28 +4945,22 @@ export class ArenaRenderer {
 
     ctx.beginPath();
     ctx.moveTo(2, 3);
-    ctx.quadraticCurveTo(-4, 17 - flap, -13, 12 - flap);
+    ctx.quadraticCurveTo(-4, 18 - flap, -14, 12 - flap);
     ctx.lineTo(-6, 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Body
-    ctx.fillStyle = '#d946ef';
+    // Furred dark bat body & glowing amber belly
+    ctx.fillStyle = '#362724';
     ctx.beginPath();
     ctx.ellipse(2, 0, 8, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Lime glaive mouth
-    ctx.fillStyle = '#a3e635';
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.arc(8, 0, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(-3, 0, 2.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -4435,8 +4970,8 @@ export class ArenaRenderer {
     ctx.save();
     ctx.rotate(angle);
 
-    // Giant curved Kaiser-horn blades!
-    ctx.fillStyle = '#fef9c3';
+    // Colossal curved ivory-bark cleaver tusks/antlers
+    ctx.fillStyle = '#f5e9c9';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.8;
     const chop = Math.sin(now * 8) * 1.5;
@@ -4457,30 +4992,26 @@ export class ArenaRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Massive armored carapace
-    ctx.fillStyle = '#7e22ce';
+    // Massive mossy bark hull
+    ctx.fillStyle = '#523b31';
     ctx.lineWidth = 3.2;
     drawRoundedRectPath(ctx, -16, -14, 28, 28, 11);
     ctx.fill();
     ctx.stroke();
 
-    // Dorsal armor ridge
-    ctx.fillStyle = '#c026d3';
-    drawRoundedRectPath(ctx, -11, -9, 17, 18, 7);
-    ctx.fill();
+    // Huge team-colored bioluminescent fungal-bloom dorsal crest & shoulders
+    ctx.fillStyle = teamAccent;
     ctx.lineWidth = 2;
+    drawRoundedRectPath(ctx, -12, -10, 18, 20, 8);
+    ctx.fill();
     ctx.stroke();
 
-    // Fierce lime eyes
-    ctx.fillStyle = '#a3e635';
+    // Glowing amber heart lantern & fierce eyes
+    ctx.fillStyle = '#facc15';
     ctx.beginPath();
+    ctx.arc(-2, 0, 3.8, 0, Math.PI * 2);
     ctx.arc(9, -4, 2.5, 0, Math.PI * 2);
     ctx.arc(9, 4, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = teamAccent;
-    ctx.beginPath();
-    ctx.arc(-6, 0, 3.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -4895,38 +5426,53 @@ export class ArenaRenderer {
         ctx.arc(0, 0, kind === 'artillery' ? 5.5 : 3.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-      } else if (kind === 'glaive') {
+      } else if (kind === 'glaive' || kind === 'glaive_bounce') {
+        // Spinning bioluminescent razor leaf-glaive
         ctx.rotate(now * 20);
+        ctx.fillStyle = p.team === viewerTeam ? '#38bdf8' : '#fb7185';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        drawStarPolygonPath(ctx, 0, 0, 7.2, 2.6, 3, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'acid') {
+        // Glowing amber-lime bio-venom glob
         ctx.fillStyle = '#a3e635';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2;
-        drawStarPolygonPath(ctx, 0, 0, 7, 2.5, 3, 0);
-        ctx.fill();
-        ctx.stroke();
-      } else if (kind === 'acid') {
-        ctx.fillStyle = '#84cc16';
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(-1, -1, 1.8, 0, Math.PI * 2);
+        ctx.fill();
       } else if (kind === 'spine') {
+        // Sharp glowing venom-amber thorn quill
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
-        ctx.moveTo(-6, 0);
-        ctx.lineTo(6, 0);
+        ctx.moveTo(-6.5, 0);
+        ctx.lineTo(6.5, 0);
         ctx.stroke();
-        ctx.strokeStyle = '#d946ef';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
-      } else if (kind === 'chi_orb' || kind === 'chi_strike') {
+        ctx.fillStyle = p.team === viewerTeam ? '#38bdf8' : '#fb7185';
+        ctx.beginPath();
+        ctx.arc(5, 0, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (kind === 'chi_orb') {
         ctx.fillStyle = '#ff2e93';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, kind === 'chi_strike' ? 4 : 5, 0, Math.PI * 2);
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#f5cba7';
@@ -4980,8 +5526,8 @@ export class ArenaRenderer {
 
       ctx.save();
       if (kind === 'watcher_spore') {
-        // Scanning spore aura
-        ctx.strokeStyle = '#a3e635';
+        // Bioluminescent Spore Owl vision ring
+        ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 2.5;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
@@ -4989,27 +5535,72 @@ export class ArenaRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Floating cartoon Watcher Eye spore!
-        const bob = Math.sin(now * 5) * 4;
-        ctx.fillStyle = '#a855f7';
+        // Hovering bioluminescent Spore Owl!
+        const bob = Math.sin(now * 4.5) * 3.5;
+        const flap = Math.sin(now * 10) * 3.5;
+        const oy = y + bob;
+
+        // Glowing cyan owl wings
+        ctx.fillStyle = '#38bdf8';
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.8;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(x, y + bob, 13, 0, Math.PI * 2);
+        ctx.moveTo(x - 6, oy);
+        ctx.quadraticCurveTo(x - 18, oy - 7 + flap, x - 20, oy + 4 + flap);
+        ctx.lineTo(x - 8, oy + 5);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Big cartoon eyeball
-        ctx.fillStyle = '#fef9c3';
         ctx.beginPath();
-        ctx.arc(x, y + bob, 7.5, 0, Math.PI * 2);
+        ctx.moveTo(x + 6, oy);
+        ctx.quadraticCurveTo(x + 18, oy - 7 + flap, x + 20, oy + 4 + flap);
+        ctx.lineTo(x + 8, oy + 5);
+        ctx.closePath();
         ctx.fill();
-        ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = '#84cc16';
+        // Mossy bark owl body + tufted leafy ears
+        ctx.fillStyle = '#1f6e3f';
         ctx.beginPath();
-        ctx.arc(x + Math.cos(now * 2) * 2, y + bob + Math.sin(now * 2) * 1.5, 3.5, 0, Math.PI * 2);
+        ctx.ellipse(x, oy + 1, 9.5, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#523b31';
+        ctx.beginPath();
+        ctx.moveTo(x - 7, oy - 6);
+        ctx.lineTo(x - 10, oy - 13);
+        ctx.lineTo(x - 3, oy - 9);
+        ctx.closePath();
+        ctx.moveTo(x + 7, oy - 6);
+        ctx.lineTo(x + 10, oy - 13);
+        ctx.lineTo(x + 3, oy - 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Big glowing golden-amber owl eyes & beak
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(x - 3.6, oy - 2, 3.2, 0, Math.PI * 2);
+        ctx.arc(x + 3.6, oy - 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.fillStyle = INK;
+        ctx.beginPath();
+        ctx.arc(x - 3.6, oy - 2, 1.3, 0, Math.PI * 2);
+        ctx.arc(x + 3.6, oy - 2, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(x - 2, oy + 1.5);
+        ctx.lineTo(x + 2, oy + 1.5);
+        ctx.lineTo(x, oy + 4.8);
+        ctx.closePath();
         ctx.fill();
       } else if (kind === 'third_eye') {
         ctx.strokeStyle = '#ff2e93';
@@ -5056,18 +5647,42 @@ export class ArenaRenderer {
     }
   }
 
+  _drawFiringReveals(ctx, firingReveals, viewerTeam) {
+    if (!Array.isArray(firingReveals) || firingReveals.length === 0) return;
+    for (const fr of firingReveals) {
+      if (!fr || fr.team !== viewerTeam || !(fr.remaining > 0)) continue;
+      if (!Number.isFinite(fr.x) || !Number.isFinite(fr.y)) continue;
+      const dur = Math.max(0.1, Number(fr.duration) || 1.5);
+      const frac = clamp(fr.remaining / dur, 0, 1);
+      const x = fr.x;
+      const y = this._mapY(fr.y, viewerTeam);
+      const baseR = Math.max(12, Number(fr.radius) || 48);
+      const r = baseR * (0.82 + 0.18 * (1 - frac));
+
+      ctx.save();
+      ctx.globalAlpha = 0.5 * frac;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   _drawEffects(ctx, effects, viewerTeam, now) {
     if (!effects?.length) return;
     const pulseColors = {
       scanner_sweep: '#38bdf8',
       mule_drop: '#38bdf8',
-      watcher_spore: '#a3e635',
-      swarm_frenzy: '#a3e635',
+      watcher_spore: '#38bdf8',
+      swarm_frenzy: '#facc15',
       frenzy_roar: '#a3e635',
-      frenzy: '#a3e635',
+      frenzy: '#facc15',
       stimpack: '#22c55e',
       siege_toggle: '#facc15',
-      burrow: '#a855f7',
+      burrow: '#22c55e',
       third_eye: '#ff2e93',
       chrono_meditation: '#f5cba7',
       chi_blink: '#ff2e93',
@@ -5088,7 +5703,9 @@ export class ArenaRenderer {
       ctx.save();
       ctx.globalAlpha = 1 - prog;
 
-      if (kind === 'heal_beam' && fx.targetX != null) {
+      if (kind === 'melee_slash') {
+        this._drawMeleeSlashEffect(ctx, fx, x, y, viewerTeam, prog);
+      } else if (kind === 'heal_beam' && fx.targetX != null) {
         const tx = fx.targetX;
         const ty = this._mapY(fx.targetY, viewerTeam);
         ctx.strokeStyle = '#4ade80';
@@ -5173,6 +5790,194 @@ export class ArenaRenderer {
     }
   }
 
+  _drawMeleeSlashEffect(ctx, fx, x, y, viewerTeam, prog) {
+    const style = fx.style || 'melee';
+    const ang = this._mapAngle(fx.angle ?? 0, viewerTeam);
+    const flip = (fx.flip || 1) * (viewerTeam === 1 ? -1 : 1);
+    const sweep = clamp(prog / 0.42, 0, 1);
+    const fade = prog < 0.35 ? 1 : clamp(1 - (prog - 0.35) / 0.65, 0, 1);
+    const isFriendly = fx.team === viewerTeam;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.scale(1, flip);
+    ctx.globalAlpha = fade;
+
+    if (style === 'cleave') {
+      // Bramble Behemoth heavy wide tusk-cleave + ground shockwave + flying clods
+      const r = Math.min(44, Math.max(24, (fx.radius || 40) * 0.88));
+      const arcStart = -1.25;
+      const arcEnd = arcStart + 2.5 * sweep;
+      const trailStart = Math.max(arcStart, arcEnd - 2.05 * (1 - prog * 0.45));
+
+      // Ground dust/impact shockwave arc
+      ctx.save();
+      ctx.globalAlpha = fade * 0.65;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 6 * (1 - prog * 0.5);
+      ctx.beginPath();
+      ctx.arc(-6, 0, r * (0.72 + prog * 0.36), -1.05, 1.05);
+      ctx.stroke();
+      ctx.strokeStyle = '#a3e635';
+      ctx.lineWidth = 3 * (1 - prog * 0.5);
+      ctx.stroke();
+      ctx.restore();
+
+      // Main sweeping cleave blade crescent
+      const outerR = r * (0.86 + prog * 0.16);
+      const innerR = outerR - (10.5 * (1 - prog * 0.55));
+      ctx.beginPath();
+      ctx.arc(-8, 0, outerR, trailStart, arcEnd, false);
+      ctx.arc(-8, 0, Math.max(4, innerR), arcEnd, trailStart, true);
+      ctx.closePath();
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.6;
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright white razor leading edge
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.8 * (1 - prog * 0.6);
+      ctx.beginPath();
+      ctx.arc(-8, 0, outerR - 1.5, Math.max(trailStart, arcEnd - 1.1), arcEnd, false);
+      ctx.stroke();
+
+      // Impact flash at contact center
+      if (prog < 0.38) {
+        const fScale = 1 - prog / 0.38;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        drawStarPolygonPath(ctx, 2, 0, 12 * fScale, 4.5 * fScale, 6, prog * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 4 directional earth/thorn splinters bursting outward
+      for (let i = 0; i < 4; i++) {
+        const spread = -0.85 + i * 0.56;
+        const dist = 6 + prog * (22 + (i % 2) * 8);
+        const sx = Math.cos(spread) * dist;
+        const sy = Math.sin(spread) * dist;
+        const sz = Math.max(1.4, (3.4 - (i % 2) * 0.8) * (1 - prog * 0.7));
+        ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#84cc16';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sz, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (style === 'chi_strike') {
+      // Lotus Acolyte crisp martial palm/chi impact arc + kinetic shock crescent + speed lines
+      const chiCore = isFriendly ? '#38bdf8' : '#fb7185';
+      const r = Math.min(24, Math.max(15, fx.radius || 17));
+      const arcStart = -1.05;
+      const arcEnd = arcStart + 2.1 * sweep;
+      const trailStart = Math.max(arcStart, arcEnd - 1.65 * (1 - prog * 0.45));
+
+      // Tight martial strike crescent
+      const outerR = r * (0.82 + prog * 0.22);
+      const innerR = outerR - 6.5 * (1 - prog * 0.55);
+      ctx.beginPath();
+      ctx.arc(-5, 0, outerR, trailStart, arcEnd, false);
+      ctx.arc(-5, 0, Math.max(3, innerR), arcEnd, trailStart, true);
+      ctx.closePath();
+      ctx.fillStyle = '#fde68a';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.fill();
+      ctx.stroke();
+
+      // Forward kinetic chi shock-crescent pushing through the target
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.6 * (1 - prog * 0.55);
+      ctx.beginPath();
+      ctx.arc(2 + prog * 5, 0, 7 + prog * 10, -0.95, 0.95);
+      ctx.stroke();
+      ctx.strokeStyle = chiCore;
+      ctx.lineWidth = 2.4 * (1 - prog * 0.55);
+      ctx.stroke();
+
+      // Sharp comic impact flash + radial punch lines
+      if (prog < 0.42) {
+        const f = 1 - prog / 0.42;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        drawStarPolygonPath(ctx, 1, 0, 9.5 * f, 3.4 * f, 5, 0.3);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8 * (1 - prog * 0.7);
+      for (let i = -1; i <= 1; i++) {
+        const la = i * 0.48;
+        const r0 = 5 + prog * 6;
+        const r1 = 10 + prog * 12;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(la) * r0, Math.sin(la) * r0);
+        ctx.lineTo(Math.cos(la) * r1, Math.sin(la) * r1);
+        ctx.stroke();
+      }
+    } else {
+      // Thorn-Hound ferocious 3-claw rake across the contact point + impact sparks
+      const r = Math.min(22, Math.max(14, fx.radius || 16));
+      const arcStart = -1.0;
+      const arcEnd = arcStart + 2.0 * sweep;
+      const trailStart = Math.max(arcStart, arcEnd - 1.55 * (1 - prog * 0.45));
+
+      const clawOffsets = [-4.2, 0, 4.2];
+      for (let i = 0; i < clawOffsets.length; i++) {
+        const oy = clawOffsets[i];
+        const cr = r * (i === 1 ? 0.96 : 0.80);
+        const w = (i === 1 ? 3.8 : 2.6) * (1 - prog * 0.55);
+
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = w + 2.4;
+        ctx.beginPath();
+        ctx.arc(-6, oy, cr, trailStart, arcEnd, false);
+        ctx.stroke();
+
+        ctx.strokeStyle = i === 1 ? '#fef08a' : '#a3e635';
+        ctx.lineWidth = w;
+        ctx.stroke();
+
+        if (i === 1) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = Math.max(1, w * 0.45);
+          ctx.beginPath();
+          ctx.arc(-6, oy, cr, Math.max(trailStart, arcEnd - 0.9), arcEnd, false);
+          ctx.stroke();
+        }
+      }
+
+      // Snappy white contact spark + 3 directional claw splinters
+      if (prog < 0.35) {
+        const f = 1 - prog / 0.35;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(2, 0, 4.2 * f, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let i = -1; i <= 1; i++) {
+        const sa = i * 0.52;
+        const dist = 4 + prog * 13;
+        ctx.fillStyle = i === 0 ? '#ffffff' : '#fef08a';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(sa) * dist, Math.sin(sa) * dist, Math.max(1, 2.2 * (1 - prog * 0.7)), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawTapMarkers(ctx, externalMarkers, viewerTeam, now) {
     this._localTapMarkers = this._localTapMarkers.filter((m) => now - m.createdAt < m.duration);
     const all = [...this._localTapMarkers, ...(externalMarkers || [])];
@@ -5222,6 +6027,8 @@ export class ArenaRenderer {
     if (selId == null) return;
     const b = buildings.find((item) => item.id === selId);
     if (!b || b.team !== viewerTeam || b.rallyX == null || b.rallyY == null) return;
+    const bDef = getBuildingDef(b.factionId, b.typeId);
+    if (!bDef?.trains?.length) return;
 
     const r = this._getBuildingRect(b, viewerTeam);
     const rx = b.rallyX;
@@ -5498,7 +6305,10 @@ export class ArenaRenderer {
     const bz = map.buildZones?.[viewerTeam];
     const expRadius = map.buildZones?.expansionRadiusTiles ?? 6;
     const mainBases = buildings.filter(
-      (b) => b.team === viewerTeam && (b.isMainBase || b.typeId === 'cc' || b.typeId === 'hatchery' || b.typeId === 'monastery')
+      (b) =>
+        b.team === viewerTeam &&
+        b.isConstructed !== false &&
+        (b.isMainBase || b.typeId === 'cc' || b.typeId === 'hatchery' || b.typeId === 'monastery')
     );
 
     // Subtle tile grid lines in buildable rows/radii
