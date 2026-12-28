@@ -10,6 +10,8 @@ COPY src ./src
 ENV NODE_ENV=production
 ENV PORT=8080
 
+USER node
+
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \

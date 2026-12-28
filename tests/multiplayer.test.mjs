@@ -5,7 +5,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { createAppServer } from '../server.mjs';
 import { BALANCE } from '../balance.js';
@@ -793,4 +793,220 @@ test('WebSocket multiplayer Fog Fairness: firing from Fog of War briefly reveals
   );
   assert.equal(expiredMsg.snapshot.firingReveals.length, 0);
   assert.equal(expiredMsg.snapshot.entities.some((e) => e.id === tank.id), false);
+});
+
+test('Security & protocol regressions: server-only src blocked, Brotli compression, WS RSV/binary/PING limits, presence IP binding, and dev CSRF guard', async (t) => {
+  const { server, rooms } = createAppServer({
+    rootDir: ROOT_DIR,
+    enableDevTools: true,
+    trustProxy: true,
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const cleanupSockets = [];
+
+  t.after(async () => {
+    for (const sock of cleanupSockets) {
+      try { sock.destroy(); } catch {}
+    }
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  const requestRaw = (method, reqPath, headers = {}, body = null) =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method, headers }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, buf: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+      if (body != null) req.write(body);
+      req.end();
+    });
+
+  // 1. Server-only modules are blocked from HTTP static serving
+  assert.equal((await requestRaw('GET', '/src/net/MultiplayerRooms.js')).status, 404);
+  assert.equal((await requestRaw('GET', '/src/net/WsProtocol.js')).status, 404);
+
+  // 2. Brotli compression works when client advertises Accept-Encoding: br
+  const target = '/assets/maps/arenas_bundle.json';
+  const rawRes = await requestRaw('GET', target);
+  const brRes = await requestRaw('GET', target, { 'Accept-Encoding': 'br, gzip' });
+  assert.equal(brRes.status, 200);
+  assert.equal(brRes.headers['content-encoding'], 'br');
+  assert.equal(brotliDecompressSync(brRes.buf).toString('utf8'), rawRes.buf.toString('utf8'));
+
+  // 3. Dev music-patterns POST endpoint rejects cross-origin / bad-Host / non-JSON CSRF attempts
+  const payload = JSON.stringify({ patterns: {} });
+  const csrfOrigin = await requestRaw(
+    'POST',
+    '/api/dev/music-patterns',
+    {
+      'Content-Type': 'application/json',
+      Origin: 'https://evil.example',
+      'Content-Length': Buffer.byteLength(payload),
+    },
+    payload
+  );
+  assert.equal(csrfOrigin.status, 403);
+
+  const csrfFetchSite = await requestRaw(
+    'POST',
+    '/api/dev/music-patterns',
+    {
+      'Content-Type': 'application/json',
+      'Sec-Fetch-Site': 'cross-site',
+      'Content-Length': Buffer.byteLength(payload),
+    },
+    payload
+  );
+  assert.equal(csrfFetchSite.status, 403);
+
+  const csrfContentType = await requestRaw(
+    'POST',
+    '/api/dev/music-patterns',
+    {
+      'Content-Type': 'text/plain',
+      'Content-Length': Buffer.byteLength(payload),
+    },
+    payload
+  );
+  assert.equal(csrfContentType.status, 403);
+
+  const csrfHost = await requestRaw(
+    'POST',
+    '/api/dev/music-patterns',
+    {
+      Host: 'evil.example:3000',
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(payload),
+    },
+    payload
+  );
+  assert.equal(csrfHost.status, 403);
+
+  // 4. Presence API binds sid to originating client IP (prevents spoofed leave=1 eviction) and caps SIDs per IP
+  const pA = await requestRaw('GET', '/api/presence?sid=ip_bound_sid_01', { 'X-Forwarded-For': '203.0.113.10' });
+  assert.equal(JSON.parse(pA.buf.toString('utf8')).online, 1);
+
+  // Spoofed leave=1 from another IP cannot evict ip_bound_sid_01
+  const spoofLeave = await requestRaw('GET', '/api/presence?sid=ip_bound_sid_01&leave=1', {
+    'X-Forwarded-For': '203.0.113.99',
+  });
+  assert.equal(JSON.parse(spoofLeave.buf.toString('utf8')).online, 1);
+
+  // Per-IP SID cap bounds table poisoning from one IP
+  for (let i = 0; i < 20; i++) {
+    await requestRaw('GET', `/api/presence?sid=flood_sid_${i}_000`, { 'X-Forwarded-For': '203.0.113.55' });
+  }
+  const afterFlood = await requestRaw('GET', '/api/presence', { 'X-Forwarded-For': '203.0.113.10' });
+  assert.ok(
+    JSON.parse(afterFlood.buf.toString('utf8')).online <= 13,
+    'Per-IP presence cap must prevent one IP from flooding presence count'
+  );
+
+  // 5. WebSocket RFC-6455 hardening: reject non-zero RSV bits, BINARY frames (1003), and PING flood
+  const makeMaskedFrame = (firstByte, dataBuf) => {
+    const mk = crypto.randomBytes(4);
+    const hdr = Buffer.from([firstByte, 0x80 | dataBuf.length]);
+    const masked = Buffer.allocUnsafe(dataBuf.length);
+    for (let i = 0; i < dataBuf.length; i++) masked[i] = dataBuf[i] ^ mk[i & 3];
+    return Buffer.concat([hdr, mk, masked]);
+  };
+
+  const waitClosed = (socket) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Expected WebSocket socket to close')), 2000);
+      socket.once('close', () => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+    });
+
+  // Non-zero RSV1 bit (0xc1 = FIN + RSV1 + TEXT)
+  const wsRsv = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsRsv.socket);
+  const rsvClosed = waitClosed(wsRsv.socket);
+  wsRsv.socket.write(makeMaskedFrame(0xc1, Buffer.from('{}')));
+  assert.equal(await rsvClosed, true);
+
+  // BINARY opcode (0x82)
+  const wsBin = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsBin.socket);
+  const binClosed = waitClosed(wsBin.socket);
+  wsBin.socket.write(makeMaskedFrame(0x82, Buffer.from([1, 2, 3])));
+  assert.equal(await binClosed, true);
+
+  // Rapid PING flood (>10 pings/sec)
+  const wsPing = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(wsPing.socket);
+  const pingClosed = waitClosed(wsPing.socket);
+  for (let i = 0; i < 14; i++) {
+    if (wsPing.socket.writable) {
+      wsPing.socket.write(makeMaskedFrame(0x89, Buffer.alloc(0)));
+    }
+  }
+  assert.equal(await pingClosed, true);
+});
+
+test('MultiplayerRooms regressions: Quick Match preserves opponent at maxRooms, rematch votes gated & deduplicated, disconnect sends winnerTeam, and state packs fogGridB64', async (t) => {
+  const { server, rooms } = createAppServer({ rootDir: ROOT_DIR, roomLimits: { maxRooms: 1 } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const cleanupSockets = [];
+
+  t.after(async () => {
+    for (const sock of cleanupSockets) {
+      try { sock.destroy(); } catch {}
+    }
+    rooms.closeAll();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  // 1. Queue q0 for Quick Match BEFORE the single room slot fills up
+  const q0 = await connectRawWsClient(port, '/ws');
+  const q1 = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(q0.socket, q1.socket);
+
+  q0.sendJson({ type: 'quick_match', faction: 'lotus' });
+  await q0.waitForMessage((m) => m.type === 'quick_match_queued');
+  assert.equal(rooms.quickMatchQueue.length, 1);
+
+  // Fill the single room slot
+  const r0 = await connectRawWsClient(port, '/ws');
+  const r1 = await connectRawWsClient(port, '/ws');
+  cleanupSockets.push(r0.socket, r1.socket);
+
+  r0.sendJson({ type: 'create_room', faction: 'vanguard', mapId: 'twin_bridges' });
+  const created = await r0.waitForMessage((m) => m.type === 'room_created');
+  r1.sendJson({ type: 'join_room', code: created.code, faction: 'swarm' });
+  await Promise.all([
+    r0.waitForMessage((m) => m.type === 'match_start'),
+    r1.waitForMessage((m) => m.type === 'match_start'),
+  ]);
+
+  // 2. State snapshots pack fogGrid into compact base64 fogGridB64 (no 1296-element JSON array)
+  const stateMsg = await r0.waitForMessage((m) => m.type === 'state');
+  assert.equal(typeof stateMsg.snapshot.fogGridB64, 'string');
+  assert.ok(stateMsg.snapshot.fogGridB64.length > 0 && stateMsg.snapshot.fogGridB64.length < 600);
+  assert.equal(stateMsg.snapshot.fogGrid, undefined);
+
+  // 3. Quick Match at maxRooms=1 rejects second joiner cleanly WITHOUT dropping queued opponent q0
+  q1.sendJson({ type: 'quick_match', faction: 'vanguard' });
+  const fullErr = await q1.waitForMessage((m) => m.type === 'error');
+  assert.equal(fullErr.code, 'SERVER_BUSY');
+  assert.equal(rooms.quickMatchQueue.length, 1, 'Queued Quick Match opponent must not be dropped when server is at maxRooms');
+
+  // 4. Rematch vote during active PLAYING match is ignored
+  r0.sendJson({ type: 'rematch_vote' });
+  r1.sendJson({ type: 'rematch_vote' });
+  const activeRoom = rooms.rooms.get(created.code);
+  assert.equal(activeRoom.rematchVotes.size, 0, 'Rematch votes must be ignored while match is still playing');
+
+  // 5. Mid-match disconnect delivers opponent_left with winnerTeam and winReason="disconnect"
+  r1.socket.destroy();
+  const oppLeft = await r0.waitForMessage((m) => m.type === 'opponent_left');
+  assert.equal(oppLeft.winnerTeam, 0);
+  assert.equal(oppLeft.winReason, 'disconnect');
 });

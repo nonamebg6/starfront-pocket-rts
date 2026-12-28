@@ -155,7 +155,7 @@ function drawPolygonPath(ctx, cx, cy, radius, sides, rot = 0) {
 export class ArenaRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
     this.dpr = 1;
     this.cssWidth = WORLD_WIDTH;
     this.cssHeight = WORLD_HEIGHT;
@@ -165,15 +165,20 @@ export class ArenaRenderer {
 
     this._terrainCache = new Map();
     this._backdropCache = new Map();
+    this._bioCreepStampCache = new Map();
+    this._volcanoGlowCanvas = null;
     this._fogCanvas = this._createOffscreenCanvas(270, 480);
     this._fogCtx = this._fogCanvas.getContext('2d');
+    this._lastFogVersion = -1;
+    this._lastFogViewerTeam = -1;
+    this._lastFogBytes = null;
     this._localTapMarkers = [];
     this._lastTime = 0;
     this._simTime = 0;
     this._frameDt = 0;
     this._renderAngles = new Map();
     this._renderViewerTeam = null;
-    this._seenAngleIds = null;
+    this._seenAngleIds = new Set();
     this._beaconSmooth = null;
     this._beaconLastNow = 0;
     this._beaconScreenPos = null;
@@ -184,8 +189,14 @@ export class ArenaRenderer {
     this._mapBundles = new MapBundleManager({
       autoPreload: false,
       onMapReady: (mapId) => {
-        this._terrainCache.delete(`${mapId}_0`);
-        this._terrainCache.delete(`${mapId}_1`);
+        for (const k of [`${mapId}_0`, `${mapId}_1`]) {
+          const old = this._terrainCache.get(k);
+          if (old) {
+            old.width = 0;
+            old.height = 0;
+            this._terrainCache.delete(k);
+          }
+        }
       },
     });
     this._idleWarmupActive = false;
@@ -193,8 +204,31 @@ export class ArenaRenderer {
     this._idleWarmupToken = 0;
     this._idlePriorityFactions = ['vanguard', 'swarm', 'lotus'];
     this._idlePriorityMapId = 'twin_bridges';
+    this._needsResize = false;
+    this._resizeObserver = null;
+    if (typeof ResizeObserver === 'function' && canvas && typeof canvas === 'object' && 'nodeType' in canvas) {
+      try {
+        this._resizeObserver = new ResizeObserver(() => {
+          this._needsResize = true;
+        });
+        this._resizeObserver.observe(canvas);
+      } catch {
+        this._resizeObserver = null;
+      }
+    }
 
     this.resize();
+  }
+
+  _clearBackdropCache() {
+    if (!this._backdropCache) return;
+    for (const c of this._backdropCache.values()) {
+      if (c && typeof c === 'object') {
+        c.width = 0;
+        c.height = 0;
+      }
+    }
+    this._backdropCache.clear();
   }
 
   _initLotusSprites() {
@@ -271,26 +305,11 @@ export class ArenaRenderer {
 
     const shellImages = [
       '/assets/icon.svg',
-      '/assets/bg-lobby.svg',
       '/assets/bg-space-desktop.svg',
-    ];
-    const jsonTasks = [
-      { label: 'Loading Arena Maps...', run: () => this._mapBundles.prefetchJsonForKeys() },
-      { label: 'Loading Vanguard Data...', run: () => Promise.allSettled([
-        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('vanguard')),
-        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('vanguard')),
-      ]) },
-      { label: 'Loading Swarm Data...', run: () => Promise.allSettled([
-        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('swarm')),
-        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('swarm')),
-      ]) },
-      { label: 'Loading Lotus Data...', run: () => Promise.allSettled([
-        this._charBundles.prefetchJsonForKeys(getFactionUnitBundleKeys('lotus')),
-        this._buildingBundles.prefetchJsonForKeys(getFactionBuildingBundleKeys('lotus')),
-      ]) },
+      '/assets/lobby/bg-space-orbit.jpg',
     ];
 
-    const totalSteps = shellImages.length + jsonTasks.length;
+    const totalSteps = shellImages.length + 1;
     let completed = 0;
     const bump = (label) => {
       completed += 1;
@@ -302,22 +321,16 @@ export class ArenaRenderer {
     const imgPromises = shellImages.map((src) =>
       this._preloadImageUrl(src).then(() => bump('Loading Interface...'))
     );
-    const jsonPromises = jsonTasks.map((t) =>
-      Promise.resolve()
-        .then(() => t.run())
-        .catch(() => null)
-        .then(() => bump(t.label))
-    );
 
     const fontsReady =
       typeof document !== 'undefined' && document.fonts?.ready
         ? Promise.race([
             document.fonts.ready.catch(() => null),
             new Promise((r) => setTimeout(r, 450)),
-          ])
-        : Promise.resolve();
+          ]).then(() => bump('Syncing HUD Fonts...'))
+        : Promise.resolve().then(() => bump('Syncing HUD Fonts...'));
 
-    await Promise.all([...imgPromises, ...jsonPromises, fontsReady]);
+    await Promise.all([...imgPromises, fontsReady]);
     report(100, 'Ready for Command!');
   }
 
@@ -336,10 +349,6 @@ export class ArenaRenderer {
         onProgress(clamp(Math.round(pct), 0, 100), label);
       }
     };
-
-    if (plan.factions.includes('lotus')) {
-      this._initLotusSprites();
-    }
 
     const totalUnits =
       plan.mapKeys.length * 4 +
@@ -447,24 +456,26 @@ export class ArenaRenderer {
         return;
       }
 
-      // Build ordered list of maps -> buildings -> units based on current lobby selection
-      const mapOrder = [
-        this._idlePriorityMapId,
-        ...Object.keys(MAP_BUNDLES).filter((id) => id !== this._idlePriorityMapId),
-      ].filter((id) => id && Object.hasOwn(MAP_BUNDLES, id));
+      // Warm only the active priority map and top 2 priority factions (player + opponent)
+      // to keep mobile VRAM bounded while keeping match entry instant; skip failed bundles.
+      const mapOrder =
+        this._idlePriorityMapId && Object.hasOwn(MAP_BUNDLES, this._idlePriorityMapId)
+          ? [this._idlePriorityMapId]
+          : [];
 
       for (const mapId of mapOrder) {
-        if (!this._mapBundles.hasReadyMap(mapId)) {
+        if (!this._mapBundles.hasReadyMap(mapId) && !this._mapBundles.hasFailedMap(mapId)) {
           await this._mapBundles.ensureLoaded([mapId], { shouldYield: false });
           scheduleStep(runNext);
           return;
         }
       }
 
-      for (const fac of this._idlePriorityFactions) {
+      const priorityFactions = this._idlePriorityFactions.slice(0, 2);
+      for (const fac of priorityFactions) {
         const bKeys = getFactionBuildingBundleKeys(fac);
         for (const key of bKeys) {
-          if (!this._buildingBundles.hasReadyBundle(key)) {
+          if (!this._buildingBundles.hasReadyBundle(key) && !this._buildingBundles.hasFailedBundle(key)) {
             await this._buildingBundles.ensureLoaded([key], { shouldYield: false });
             scheduleStep(runNext);
             return;
@@ -472,7 +483,7 @@ export class ArenaRenderer {
         }
         const uKeys = getFactionUnitBundleKeys(fac);
         for (const key of uKeys) {
-          if (!this._charBundles.hasReadyBundle(key)) {
+          if (!this._charBundles.hasReadyBundle(key) && !this._charBundles.hasFailedBundle(key)) {
             await this._charBundles.ensureLoaded([key], { shouldYield: false });
             scheduleStep(runNext);
             return;
@@ -480,7 +491,7 @@ export class ArenaRenderer {
         }
       }
 
-      // Everything is warmed up!
+      // Priority assets warmed up!
       this._idleWarmupActive = false;
     };
 
@@ -498,6 +509,9 @@ export class ArenaRenderer {
   _getLoadedLotusSprite(u) {
     const key = this._getLotusUnitSpriteKey(u);
     if (!key) return null;
+    if (!this._lotusSpritesLoaded && this._charBundles.hasFailedBundle(u)) {
+      this._initLotusSprites();
+    }
     const entry = this._lotusSprites.get(key);
     if (!entry?.img?.complete || !entry.img.naturalWidth) return null;
     return entry;
@@ -522,13 +536,14 @@ export class ArenaRenderer {
 
   resize() {
     if (!this.canvas) return;
+    this._needsResize = false;
     const rect = this.canvas.getBoundingClientRect
       ? this.canvas.getBoundingClientRect()
       : { width: this.canvas.clientWidth || WORLD_WIDTH, height: this.canvas.clientHeight || WORLD_HEIGHT };
 
     const cssW = Math.max(1, rect.width || this.canvas.clientWidth || WORLD_WIDTH);
     const cssH = Math.max(1, rect.height || this.canvas.clientHeight || WORLD_HEIGHT);
-    const dpr = typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 3) : 1;
+    const dpr = typeof window !== 'undefined' ? clamp(window.devicePixelRatio || 1, 1, 2) : 1;
 
     this.dpr = dpr;
     this.cssWidth = cssW;
@@ -549,7 +564,7 @@ export class ArenaRenderer {
       Math.abs(nextOffsetX - this.offsetX) > 0.5 ||
       Math.abs(nextOffsetY - this.offsetY) > 0.5
     ) {
-      this._backdropCache?.clear();
+      this._clearBackdropCache();
     }
     this.scale = nextScale;
     this.offsetX = nextOffsetX;
@@ -653,11 +668,7 @@ export class ArenaRenderer {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    if (
-      this.canvas.clientWidth &&
-      (Math.abs(this.canvas.clientWidth - this.cssWidth) > 1 ||
-        Math.abs(this.canvas.clientHeight - this.cssHeight) > 1)
-    ) {
+    if (this._needsResize) {
       this.resize();
     }
 
@@ -674,7 +685,7 @@ export class ArenaRenderer {
       this._charBundles.tracker.clear();
       this._renderViewerTeam = viewerTeam;
     }
-    this._seenAngleIds = new Set();
+    this._seenAngleIds.clear();
     this._charBundles.beginFrame();
 
     ctx.save();
@@ -682,8 +693,10 @@ export class ArenaRenderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // 1. Ambient cartoon edge fill (covers full viewport so nothing ever looks cropped)
-    this._drawAmbientBackdrop(ctx, map, now);
+    // 1. Ambient cartoon edge fill (skip when 9:16 arena fills the entire viewport)
+    if (this.offsetX > 0.5 || this.offsetY > 0.5) {
+      this._drawAmbientBackdrop(ctx, map, now);
+    }
 
     // Transform into canonical 540x960 world space
     ctx.translate(this.offsetX, this.offsetY);
@@ -786,14 +799,13 @@ export class ArenaRenderer {
     }
 
     // Prune angle cache entries for entities no longer rendered
-    if (this._seenAngleIds && this._renderAngles.size > this._seenAngleIds.size) {
+    if (this._renderAngles.size > this._seenAngleIds.size) {
       for (const id of this._renderAngles.keys()) {
         if (!this._seenAngleIds.has(id)) {
           this._renderAngles.delete(id);
         }
       }
     }
-    this._seenAngleIds = null;
     this._charBundles.endFrame();
 
     // 12. Vision Zones (Scanner Sweep / Watcher Eye spores) & brief gunfire reveals
@@ -805,7 +817,7 @@ export class ArenaRenderer {
 
     // 14. 3-State Cartoon Fog of War Layer
     if (viewSnapshot?.fogGrid && viewSnapshot?.fogEnabled !== false) {
-      this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam);
+      this._drawFogOfWar(ctx, viewSnapshot.fogGrid, viewerTeam, viewSnapshot.fogVersion);
     }
 
     // 15. Re-draw crisp selection rings / HP bars / squad badges / placement / targeting / lasso above fog
@@ -896,10 +908,7 @@ export class ArenaRenderer {
         bctx.scale(scale, scale);
         this._paintMapContinuation(bctx, map);
         bctx.restore();
-        if (this._backdropCache.size >= 6) {
-          const oldest = this._backdropCache.keys().next().value;
-          if (oldest !== undefined) this._backdropCache.delete(oldest);
-        }
+        this._clearBackdropCache();
         this._backdropCache.set(key, c);
         cached = c;
       }
@@ -2211,6 +2220,22 @@ export class ArenaRenderer {
     }
   }
 
+  _putTerrainCache(key, canvas) {
+    if (this._terrainCache.has(key)) {
+      this._terrainCache.delete(key);
+    }
+    while (this._terrainCache.size >= 2) {
+      const oldestKey = this._terrainCache.keys().next().value;
+      const oldCanvas = this._terrainCache.get(oldestKey);
+      if (oldCanvas && typeof oldCanvas === 'object') {
+        oldCanvas.width = 0;
+        oldCanvas.height = 0;
+      }
+      this._terrainCache.delete(oldestKey);
+    }
+    this._terrainCache.set(key, canvas);
+  }
+
   _getTerrainCanvas(map, viewerTeam) {
     const key = `${map.id}_${viewerTeam}`;
     if (this._terrainCache.has(key)) return this._terrainCache.get(key);
@@ -2238,7 +2263,7 @@ export class ArenaRenderer {
       this._drawTerrainZoneOverlays(tctx, map, viewerTeam);
       tctx.restore();
 
-      this._terrainCache.set(key, c);
+      this._putTerrainCache(key, c);
       return c;
     }
 
@@ -2481,8 +2506,29 @@ export class ArenaRenderer {
     }
 
     this._drawTerrainTileGridAndDepth(tctx, map, viewerTeam);
-    this._terrainCache.set(key, c);
+    this._putTerrainCache(key, c);
     return c;
+  }
+
+  _getVolcanoGlowCanvas() {
+    if (this._volcanoGlowCanvas) return this._volcanoGlowCanvas;
+    const size = 128;
+    const c = this._createOffscreenCanvas(size, size);
+    const gctx = c.getContext('2d');
+    if (gctx && typeof gctx.createRadialGradient === 'function') {
+      const half = size * 0.5;
+      const glow = gctx.createRadialGradient(half, half, 14, half, half, 60);
+      glow.addColorStop(0, 'rgba(254, 249, 195, 0.50)');
+      glow.addColorStop(0.55, 'rgba(249, 115, 22, 0.36)');
+      glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+      gctx.fillStyle = glow;
+      gctx.beginPath();
+      gctx.arc(half, half, 60, 0, Math.PI * 2);
+      gctx.fill();
+      this._volcanoGlowCanvas = c;
+      return c;
+    }
+    return null;
   }
 
   _drawAnimatedMapDetails(ctx, map, viewerTeam, now) {
@@ -2603,15 +2649,13 @@ export class ArenaRenderer {
       const heatPulse = 0.5 + 0.5 * Math.sin(now * 2.2);
 
       ctx.save();
-      // Smooth pulsing radial caldera glow
-      const glow = ctx.createRadialGradient(vcx, vcy, 14, vcx, vcy, 60);
-      glow.addColorStop(0, `rgba(254, 249, 195, ${0.34 + heatPulse * 0.16})`);
-      glow.addColorStop(0.55, `rgba(249, 115, 22, ${0.24 + heatPulse * 0.12})`);
-      glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(vcx, vcy, 60, 0, Math.PI * 2);
-      ctx.fill();
+      // Smooth pulsing radial caldera glow (pre-baked offscreen sprite modulated by alpha)
+      const glowCanvas = this._getVolcanoGlowCanvas();
+      if (glowCanvas) {
+        ctx.globalAlpha = 0.68 + heatPulse * 0.32;
+        ctx.drawImage(glowCanvas, vcx - 64, vcy - 64, 128, 128);
+        ctx.globalAlpha = 1;
+      }
 
       // Natural swelling lava bubbles inside the enlarged molten crater
       for (let i = 0; i < 6; i++) {
@@ -2655,161 +2699,207 @@ export class ArenaRenderer {
     ctx.restore();
   }
 
-  _drawBioCreep(ctx, buildings, viewerTeam, now) {
-    const swarmBuildings = buildings.filter((b) => b.factionId === 'swarm');
-    if (swarmBuildings.length === 0) return;
+  _getBioCreepStamp(isFriendly, variant) {
+    const key = `${isFriendly ? 'f' : 'e'}_${variant}`;
+    const cached = this._bioCreepStampCache.get(key);
+    if (cached) return cached;
 
-    const creepRadius = getFaction('swarm')?.creepRadius || 110;
+    const size = 256;
+    const c = this._createOffscreenCanvas(size, size);
+    const sctx = c.getContext('2d');
+    if (!sctx) return null;
+
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    const r = 110;
+    const seed = variant * 1.93;
+
     const drawVineLeaf = (x, y, ang, len, wid, fill) => {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = 'rgba(20, 32, 28, 0.72)';
-      ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
-      ctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      sctx.save();
+      sctx.translate(x, y);
+      sctx.rotate(ang);
+      sctx.fillStyle = fill;
+      sctx.strokeStyle = 'rgba(20, 32, 28, 0.72)';
+      sctx.lineWidth = 1.0;
+      sctx.beginPath();
+      sctx.moveTo(0, 0);
+      sctx.quadraticCurveTo(len * 0.45, -wid, len, 0);
+      sctx.quadraticCurveTo(len * 0.45, wid, 0, 0);
+      sctx.fill();
+      sctx.stroke();
+      sctx.restore();
     };
 
-    ctx.save();
-    // Pass 1: Organic wavy mossy forest-floor canopy bed under all buildings
-    for (const b of swarmBuildings) {
-      const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
-      const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
-      const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
-      const r = creepRadius * prog;
-      const isFriendly = b.team === viewerTeam;
-      const seed = idSeed(b.id) * 6.283;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
 
-      ctx.beginPath();
-      const lobes = 24;
-      for (let i = 0; i <= lobes; i++) {
-        const a = (i / lobes) * Math.PI * 2;
-        const wob = 1 + 0.065 * Math.sin(a * 5 + seed) + 0.035 * Math.cos(a * 9 - seed * 1.7);
-        const px = cx + Math.cos(a) * r * wob;
-        const py = cy + Math.sin(a) * r * wob;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(15, 56, 36, 0.42)';
-      ctx.fill();
-      ctx.strokeStyle = isFriendly ? 'rgba(56, 189, 248, 0.46)' : 'rgba(251, 113, 133, 0.50)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+    // Outer mossy canopy bed
+    sctx.beginPath();
+    const lobes = 24;
+    for (let i = 0; i <= lobes; i++) {
+      const a = (i / lobes) * Math.PI * 2;
+      const wob = 1 + 0.065 * Math.sin(a * 5 + seed) + 0.035 * Math.cos(a * 9 - seed * 1.7);
+      const px = cx + Math.cos(a) * r * wob;
+      const py = cy + Math.sin(a) * r * wob;
+      if (i === 0) sctx.moveTo(px, py);
+      else sctx.lineTo(px, py);
+    }
+    sctx.closePath();
+    sctx.fillStyle = 'rgba(15, 56, 36, 0.42)';
+    sctx.fill();
+    sctx.strokeStyle = isFriendly ? 'rgba(56, 189, 248, 0.46)' : 'rgba(251, 113, 133, 0.50)';
+    sctx.lineWidth = 1.5;
+    sctx.stroke();
+
+    // Inner rich mossy mat
+    sctx.fillStyle = 'rgba(22, 83, 52, 0.28)';
+    sctx.beginPath();
+    sctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Tangled outer creeping vine loop
+    sctx.strokeStyle = 'rgba(22, 74, 42, 0.65)';
+    sctx.lineWidth = 2.2;
+    sctx.beginPath();
+    const ringPts = 20;
+    for (let i = 0; i <= ringPts; i++) {
+      const a = (i / ringPts) * Math.PI * 2;
+      const rr = r * (0.64 + 0.11 * Math.sin(a * 4 + seed));
+      const px = cx + Math.cos(a) * rr;
+      const py = cy + Math.sin(a) * rr;
+      if (i === 0) sctx.moveTo(px, py);
+      else sctx.lineTo(px, py);
+    }
+    sctx.stroke();
+
+    // 8 sinuous S-curved creeping vine runners + ivy leaves
+    const runners = 8;
+    const blossoms = [];
+    for (let i = 0; i < runners; i++) {
+      const baseAng = (i * Math.PI * 2) / runners + seed * 0.55;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const rStart = r * 0.14;
+      const rEnd = r * (0.88 + (i % 3) * 0.045);
+
+      const sx = cx + Math.cos(baseAng) * rStart;
+      const sy = cy + Math.sin(baseAng) * rStart;
+      const c1a = baseAng + dir * 0.34;
+      const c2a = baseAng - dir * 0.28;
+      const c1x = cx + Math.cos(c1a) * (r * 0.44);
+      const c1y = cy + Math.sin(c1a) * (r * 0.44);
+      const c2x = cx + Math.cos(c2a) * (r * 0.72);
+      const c2y = cy + Math.sin(c2a) * (r * 0.72);
+      const ex = cx + Math.cos(baseAng) * rEnd;
+      const ey = cy + Math.sin(baseAng) * rEnd;
+
+      sctx.strokeStyle = 'rgba(34, 24, 28, 0.72)';
+      sctx.lineWidth = 3.8;
+      sctx.beginPath();
+      sctx.moveTo(sx, sy);
+      sctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+      sctx.stroke();
+
+      sctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 128, 66, 0.85)' : 'rgba(77, 124, 15, 0.82)';
+      sctx.lineWidth = 2.1;
+      sctx.beginPath();
+      sctx.moveTo(sx, sy);
+      sctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+      sctx.stroke();
+
+      const tipAng = baseAng + dir * 0.7;
+      const curlX = ex + Math.cos(tipAng) * 5.2;
+      const curlY = ey + Math.sin(tipAng) * 5.2;
+      sctx.strokeStyle = 'rgba(74, 222, 128, 0.75)';
+      sctx.lineWidth = 1.3;
+      sctx.beginPath();
+      sctx.moveTo(ex, ey);
+      sctx.quadraticCurveTo(
+        curlX,
+        curlY,
+        ex + Math.cos(tipAng + dir * 1.4) * 3.8,
+        ey + Math.sin(tipAng + dir * 1.4) * 3.8
+      );
+      sctx.stroke();
+
+      const lx1 = 0.2 * sx + 0.44 * c1x + 0.3 * c2x + 0.06 * ex;
+      const ly1 = 0.2 * sy + 0.44 * c1y + 0.3 * c2y + 0.06 * ey;
+      const lx2 = 0.03 * sx + 0.19 * c1x + 0.44 * c2x + 0.34 * ex;
+      const ly2 = 0.03 * sy + 0.19 * c1y + 0.44 * c2y + 0.34 * ey;
+      drawVineLeaf(lx1, ly1, baseAng + dir * 0.95, 8.2, 3.6, 'rgba(22, 101, 52, 0.88)');
+      drawVineLeaf(lx2, ly2, baseAng - dir * 0.85, 7.2, 3.2, 'rgba(34, 150, 74, 0.86)');
+
+      blossoms.push({
+        dx: (i % 2 === 0 ? lx2 : lx1) - cx,
+        dy: (i % 2 === 0 ? ly2 : ly1) - cy,
+        isTeam: i % 2 === 0,
+      });
     }
 
-    // Pass 2: Intertwined creeping vine runners, curly tendrils, ivy leaves & glowing blooms
-    for (const b of swarmBuildings) {
+    const entry = { canvas: c, size, baseRadius: r, blossoms };
+    this._bioCreepStampCache.set(key, entry);
+    return entry;
+  }
+
+  _drawBioCreep(ctx, buildings, viewerTeam, now) {
+    let hasSwarm = false;
+    for (let i = 0; i < buildings.length; i++) {
+      if (buildings[i].factionId === 'swarm') {
+        hasSwarm = true;
+        break;
+      }
+    }
+    if (!hasSwarm) return;
+
+    const creepRadius = getFaction('swarm')?.creepRadius || 110;
+
+    ctx.save();
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi];
+      if (b.factionId !== 'swarm') continue;
       const cx = b.x ?? (b.tileX + (b.tileW || 2) / 2) * TILE_SIZE;
       const cy = this._mapY(b.y ?? (b.tileY + (b.tileH || 2) / 2) * TILE_SIZE, viewerTeam);
       const prog = b.buildProgress != null ? clamp(b.buildProgress, 0.35, 1) : 1;
       const r = creepRadius * prog;
       const isFriendly = b.team === viewerTeam;
-      const seed = idSeed(b.id) * 6.283;
+      const seed = idSeed(b.id);
+      const variant = Math.abs(Math.floor(seed * 17)) & 1;
+      const stamp = this._getBioCreepStamp(isFriendly, variant);
+      if (!stamp) continue;
+
+      const scale = r / stamp.baseRadius;
+      const drawSize = stamp.size * scale;
+      const rot = seed * 6.283 + Math.sin(now * 0.9 + seed * 6.283) * 0.025;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.drawImage(stamp.canvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
+
+      // Lightweight pulsing blossom buds over the cached creep stamp
       const teamBloom = isFriendly ? 'rgba(56, 189, 248, 0.85)' : 'rgba(251, 113, 133, 0.88)';
       const teamCore = isFriendly ? 'rgba(224, 242, 254, 0.92)' : 'rgba(255, 228, 230, 0.92)';
-
-      // Inner rich mossy mat
-      ctx.fillStyle = 'rgba(22, 83, 52, 0.28)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tangled outer creeping vine loop connecting runners
-      ctx.strokeStyle = 'rgba(22, 74, 42, 0.65)';
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      const ringPts = 20;
-      for (let i = 0; i <= ringPts; i++) {
-        const a = (i / ringPts) * Math.PI * 2;
-        const rr = r * (0.64 + 0.11 * Math.sin(a * 4 + seed));
-        const px = cx + Math.cos(a) * rr;
-        const py = cy + Math.sin(a) * rr;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.stroke();
-
-      // 8 sinuous S-curved creeping vine runners snaking out from the plantation
-      const runners = 8;
-      for (let i = 0; i < runners; i++) {
-        const baseAng = (i * Math.PI * 2) / runners + seed * 0.55;
-        const sway = Math.sin(now * 1.4 + i * 1.3 + seed) * 0.05;
-        const dir = i % 2 === 0 ? 1 : -1;
-        const rStart = r * 0.14;
-        const rEnd = r * (0.88 + (i % 3) * 0.045);
-
-        const sx = cx + Math.cos(baseAng) * rStart;
-        const sy = cy + Math.sin(baseAng) * rStart;
-        const c1a = baseAng + dir * 0.34;
-        const c2a = baseAng - dir * 0.28 + sway;
-        const c1x = cx + Math.cos(c1a) * (r * 0.44);
-        const c1y = cy + Math.sin(c1a) * (r * 0.44);
-        const c2x = cx + Math.cos(c2a) * (r * 0.72);
-        const c2y = cy + Math.sin(c2a) * (r * 0.72);
-        const ex = cx + Math.cos(baseAng + sway) * rEnd;
-        const ey = cy + Math.sin(baseAng + sway) * rEnd;
-
-        // Dark bark outline of creeping vine
-        ctx.strokeStyle = 'rgba(34, 24, 28, 0.72)';
-        ctx.lineWidth = 3.8;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
-        ctx.stroke();
-
-        // Lush mossy-green creeping vine core
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 128, 66, 0.85)' : 'rgba(77, 124, 15, 0.82)';
-        ctx.lineWidth = 2.1;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
-        ctx.stroke();
-
-        // Curling spiral tendril tip at the outer growing end
-        const tipAng = baseAng + sway + dir * 0.7;
-        const curlX = ex + Math.cos(tipAng) * 5.2;
-        const curlY = ey + Math.sin(tipAng) * 5.2;
-        ctx.strokeStyle = 'rgba(74, 222, 128, 0.75)';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.quadraticCurveTo(curlX, curlY, ex + Math.cos(tipAng + dir * 1.4) * 3.8, ey + Math.sin(tipAng + dir * 1.4) * 3.8);
-        ctx.stroke();
-
-        // Alternating ivy leaves along each creeping vine runner (t=0.42 & t=0.72)
-        const lx1 = 0.2 * sx + 0.44 * c1x + 0.3 * c2x + 0.06 * ex;
-        const ly1 = 0.2 * sy + 0.44 * c1y + 0.3 * c2y + 0.06 * ey;
-        const lx2 = 0.03 * sx + 0.19 * c1x + 0.44 * c2x + 0.34 * ex;
-        const ly2 = 0.03 * sy + 0.19 * c1y + 0.44 * c2y + 0.34 * ey;
-        drawVineLeaf(lx1, ly1, baseAng + dir * 0.95, 8.2, 3.6, 'rgba(22, 101, 52, 0.88)');
-        drawVineLeaf(lx2, ly2, baseAng - dir * 0.85, 7.2, 3.2, 'rgba(34, 150, 74, 0.86)');
-
-        // Bioluminescent team-colored vine blossom or warm golden lantern bud anchored to the vine!
-        const pulse = 1 + Math.sin(now * 2.8 + i * 1.7 + seed) * 0.18;
-        if (i % 2 === 0) {
+      for (let i = 0; i < stamp.blossoms.length; i++) {
+        const bl = stamp.blossoms[i];
+        const bx = bl.dx * scale;
+        const by = bl.dy * scale;
+        const pulse = 1 + Math.sin(now * 2.8 + i * 1.7 + seed * 6.283) * 0.18;
+        if (bl.isTeam) {
           ctx.fillStyle = teamBloom;
           ctx.beginPath();
-          ctx.arc(lx2, ly2, 3.3 * pulse, 0, Math.PI * 2);
+          ctx.arc(bx, by, 3.3 * pulse, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = teamCore;
           ctx.beginPath();
-          ctx.arc(lx2, ly2, 1.3 * pulse, 0, Math.PI * 2);
+          ctx.arc(bx, by, 1.3 * pulse, 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.fillStyle = 'rgba(250, 204, 21, 0.82)';
           ctx.beginPath();
-          ctx.arc(lx1, ly1, 2.5 * pulse, 0, Math.PI * 2);
+          ctx.arc(bx, by, 2.5 * pulse, 0, Math.PI * 2);
           ctx.fill();
         }
       }
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -5348,7 +5438,20 @@ export class ArenaRenderer {
   }
 
   _drawMedicBeams(ctx, units, allEntities, viewerTeam, now) {
-    const byId = new Map(allEntities.map((e) => [e.id, e]));
+    let hasHealingMedic = false;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.typeId === 'medic' && (u.healTargetId ?? u.healingTargetId) != null) {
+        hasHealingMedic = true;
+        break;
+      }
+    }
+    if (!hasHealingMedic) return;
+
+    const byId = new Map();
+    for (let i = 0; i < allEntities.length; i++) {
+      byId.set(allEntities[i].id, allEntities[i]);
+    }
     for (const u of units) {
       if (u.typeId !== 'medic') continue;
       const targetId = u.healTargetId ?? u.healingTargetId;
@@ -6262,17 +6365,48 @@ export class ArenaRenderer {
     };
   }
 
-  _drawFogOfWar(ctx, fogGrid, viewerTeam) {
+  _drawFogOfWar(ctx, fogGrid, viewerTeam, fogVersion = null) {
     const fctx = this._fogCtx;
-    if (!fctx || !fogGrid || fogGrid.length < GRID_COLS * GRID_ROWS) return;
+    const total = GRID_COLS * GRID_ROWS;
+    if (!fctx || !fogGrid || fogGrid.length < total) return;
 
-    const cell = 10; // fogCanvas is 270x480
-    fctx.clearRect(0, 0, this._fogCanvas.width, this._fogCanvas.height);
+    let dirty = this._lastFogViewerTeam !== viewerTeam;
+    if (!dirty) {
+      if (Number.isFinite(fogVersion)) {
+        dirty = this._lastFogVersion !== fogVersion;
+      } else {
+        if (!this._lastFogBytes || this._lastFogBytes.length !== total) {
+          dirty = true;
+        } else {
+          for (let i = 0; i < total; i++) {
+            if (this._lastFogBytes[i] !== fogGrid[i]) {
+              dirty = true;
+              break;
+            }
+          }
+        }
+      }
+    }
 
-    // Draw each fog state in a single batched path using merged horizontal spans
-    // so there are no overlapping alpha seams or repeating tile patterns.
-    const drawStatePass = (targetState, fillStyle) => {
-      fctx.fillStyle = fillStyle;
+    if (dirty) {
+      this._lastFogViewerTeam = viewerTeam;
+      this._lastFogVersion = Number.isFinite(fogVersion) ? fogVersion : -1;
+      if (!Number.isFinite(fogVersion)) {
+        if (!this._lastFogBytes || this._lastFogBytes.length !== total) {
+          this._lastFogBytes = new Uint8Array(total);
+        }
+        for (let i = 0; i < total; i++) {
+          this._lastFogBytes[i] = fogGrid[i];
+        }
+      }
+
+      const cell = 10; // fogCanvas is 270x480
+      fctx.clearRect(0, 0, this._fogCanvas.width, this._fogCanvas.height);
+
+      // Draw each fog state in a single batched path using merged horizontal spans
+      // so there are no overlapping alpha seams or repeating tile patterns.
+      let hasUnexplored = false;
+      fctx.fillStyle = 'rgba(20, 17, 43, 0.46)';
       fctx.beginPath();
       for (let row = 0; row < GRID_ROWS; row++) {
         const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
@@ -6280,7 +6414,9 @@ export class ArenaRenderer {
         const rowOffset = row * GRID_COLS;
         let runStart = -1;
         for (let col = 0; col <= GRID_COLS; col++) {
-          const matches = col < GRID_COLS && fogGrid[rowOffset + col] === targetState;
+          const val = col < GRID_COLS ? fogGrid[rowOffset + col] : -1;
+          if (val === FOG_STATE.UNEXPLORED) hasUnexplored = true;
+          const matches = val === FOG_STATE.EXPLORED;
           if (matches && runStart === -1) {
             runStart = col;
           } else if (!matches && runStart !== -1) {
@@ -6290,10 +6426,28 @@ export class ArenaRenderer {
         }
       }
       fctx.fill();
-    };
 
-    drawStatePass(FOG_STATE.EXPLORED, 'rgba(20, 17, 43, 0.46)');
-    drawStatePass(FOG_STATE.UNEXPLORED, '#14112b');
+      if (hasUnexplored) {
+        fctx.fillStyle = '#14112b';
+        fctx.beginPath();
+        for (let row = 0; row < GRID_ROWS; row++) {
+          const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
+          const py = dr * cell;
+          const rowOffset = row * GRID_COLS;
+          let runStart = -1;
+          for (let col = 0; col <= GRID_COLS; col++) {
+            const matches = col < GRID_COLS && fogGrid[rowOffset + col] === FOG_STATE.UNEXPLORED;
+            if (matches && runStart === -1) {
+              runStart = col;
+            } else if (!matches && runStart !== -1) {
+              fctx.rect(runStart * cell, py, (col - runStart) * cell, cell);
+              runStart = -1;
+            }
+          }
+        }
+        fctx.fill();
+      }
+    }
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -6311,10 +6465,11 @@ export class ArenaRenderer {
         (b.isMainBase || b.typeId === 'cc' || b.typeId === 'hatchery' || b.typeId === 'monastery')
     );
 
-    // Subtle tile grid lines in buildable rows/radii
+    // Subtle tile grid lines in buildable rows/radii (single batched stroke)
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1;
+    ctx.beginPath();
     for (let row = 0; row < GRID_ROWS; row++) {
       const inHomeZone = bz && row >= bz.minRow && row <= bz.maxRow;
       for (let col = 0; col < GRID_COLS; col++) {
@@ -6331,9 +6486,10 @@ export class ArenaRenderer {
         }
         if (!inZone) continue;
         const dr = viewerTeam === 1 ? GRID_ROWS - 1 - row : row;
-        ctx.strokeRect(col * TILE_SIZE, dr * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        ctx.rect(col * TILE_SIZE, dr * TILE_SIZE, TILE_SIZE, TILE_SIZE);
       }
     }
+    ctx.stroke();
 
     // Snapped tileW x tileH footprint preview
     if (placement.tileX != null && placement.tileY != null) {

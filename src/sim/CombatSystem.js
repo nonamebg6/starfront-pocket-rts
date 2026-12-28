@@ -78,7 +78,9 @@ export class CombatSystem {
     const creepR = faction.creepRadius || 110;
     const creepRSq = creepR * creepR;
 
-    for (const b of world.entities) {
+    const buildings = world._buildings || world.entities;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
       if (
         b.kind === ENTITY_KINDS.BUILDING &&
         !b.isDead &&
@@ -543,11 +545,12 @@ export class CombatSystem {
     caster.path = [];
     caster._repathTimer = 0;
     caster.wantsMove = false;
+    caster.pendingAttack = null;
     caster.order = ORDER_TYPES.ATTACK_MOVE;
     caster.targetX = destX;
     caster.targetY = destY;
     world.pathing._pushOutOfObstacles(world, caster);
-    world.fog.update(world);
+    world._fogDirty = true;
 
     world.addEffect({
       team: caster.team,
@@ -584,6 +587,7 @@ export class CombatSystem {
       remaining: duration,
       tickInterval,
       tickTimer: 0,
+      ticksRemaining: Math.max(1, Math.round(duration / tickInterval)),
       dmgPerTick,
     });
 
@@ -596,7 +600,8 @@ export class CombatSystem {
       duration,
       remaining: duration,
     });
-    world.pushAudioForAll('astral_storm', targetX, targetY);
+    world.pushAudioForTeam(caster.team, 'astral_storm', targetX, targetY, false);
+    world.pushAudioForTeam(1 - caster.team, 'astral_storm', targetX, targetY, true);
   }
 
   executeYamato(world, caster, targetX, targetY) {
@@ -629,7 +634,8 @@ export class CombatSystem {
       duration: 0.55,
       remaining: 0.55,
     });
-    world.pushAudioForAll('yamato', caster.x, caster.y);
+    world.pushAudioForTeam(caster.team, 'yamato', caster.x, caster.y, false);
+    world.pushAudioForTeam(1 - caster.team, 'yamato', caster.x, caster.y, true);
 
     let hitTeam = null;
     for (const enemy of world.entities) {
@@ -989,8 +995,9 @@ export class CombatSystem {
         const z = world.stormZones[i];
         z.remaining -= dt;
         z.tickTimer -= dt;
-        if (z.tickTimer <= 0) {
+        if (z.tickTimer <= 0 && (z.ticksRemaining == null || z.ticksRemaining > 0)) {
           z.tickTimer += z.tickInterval;
+          if (z.ticksRemaining != null) z.ticksRemaining -= 1;
           let hitTeam = null;
           for (const enemy of world.entities) {
             if (enemy.isDead || enemy.hp <= 0 || enemy.team === z.team) continue;
@@ -1094,37 +1101,45 @@ export class CombatSystem {
           );
         }
 
-        // Pending Yamato / Astral Storm point cast (walk into range then cast)
+        // Pending Yamato / Astral Storm point cast (walk into range then cast; enforce cooldown!)
         if (entity.pendingAbility && entity.pendingAbility.id === 'yamato') {
-          const { x: tx, y: ty } = entity.pendingAbility;
-          const yAb = BALANCE.vanguard.units.battlecruiser.ability;
-          const dist = Math.hypot(tx - entity.x, ty - entity.y);
-          if (dist <= yAb.range) {
-            entity.abilityCooldown = yAb.cooldown;
+          if (entity.abilityCooldown > 0) {
             entity.pendingAbility = null;
-            entity.wantsMove = false;
-            this.executeYamato(world, entity, tx, ty);
-            continue;
           } else {
-            entity.moveTarget = { x: tx, y: ty };
-            entity.wantsMove = true;
+            const { x: tx, y: ty } = entity.pendingAbility;
+            const yAb = BALANCE.vanguard.units.battlecruiser.ability;
+            const dist = Math.hypot(tx - entity.x, ty - entity.y);
+            if (dist <= yAb.range) {
+              entity.abilityCooldown = yAb.cooldown;
+              entity.pendingAbility = null;
+              entity.wantsMove = false;
+              this.executeYamato(world, entity, tx, ty);
+              continue;
+            } else {
+              entity.moveTarget = { x: tx, y: ty };
+              entity.wantsMove = true;
+            }
           }
         } else if (entity.pendingAbility && entity.pendingAbility.id === 'astral_storm') {
-          const { x: tx, y: ty } = entity.pendingAbility;
-          const sAb = BALANCE.lotus.units.avatar.ability;
-          const dist = Math.hypot(tx - entity.x, ty - entity.y);
-          if (dist <= sAb.range) {
-            const cdMult = world.hasUpgrade(entity.team, 'astral_resonance')
-              ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
-              : 1;
-            entity.abilityCooldown = sAb.cooldown * cdMult;
+          if (entity.abilityCooldown > 0) {
             entity.pendingAbility = null;
-            entity.wantsMove = false;
-            this.executeAstralStorm(world, entity, tx, ty);
-            continue;
           } else {
-            entity.moveTarget = { x: tx, y: ty };
-            entity.wantsMove = true;
+            const { x: tx, y: ty } = entity.pendingAbility;
+            const sAb = BALANCE.lotus.units.avatar.ability;
+            const dist = Math.hypot(tx - entity.x, ty - entity.y);
+            if (dist <= sAb.range) {
+              const cdMult = world.hasUpgrade(entity.team, 'astral_resonance')
+                ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
+                : 1;
+              entity.abilityCooldown = sAb.cooldown * cdMult;
+              entity.pendingAbility = null;
+              entity.wantsMove = false;
+              this.executeAstralStorm(world, entity, tx, ty);
+              continue;
+            } else {
+              entity.moveTarget = { x: tx, y: ty };
+              entity.wantsMove = true;
+            }
           }
         }
 

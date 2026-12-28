@@ -156,8 +156,9 @@ function playDopplerOsc(ctx, dest, now, dur, {
   applyValueCurve(osc.frequency, fCurve, now, dur);
   applyValueCurve(gain.gain, gCurve, now, dur);
 
+  let filter = null;
   if (filterType && filterFreqCurve && typeof ctx.createBiquadFilter === 'function') {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = filterType;
     applyValueCurve(filter.frequency, filterFreqCurve, now, dur);
     setParam(filter.Q, filterQ, now);
@@ -168,6 +169,11 @@ function playDopplerOsc(ctx, dest, now, dur, {
   }
 
   gain.connect(dest);
+  osc.onended = () => {
+    try { osc.disconnect(); } catch {}
+    try { filter?.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+  };
   osc.start(now);
   osc.stop(now + dur + 0.03);
 }
@@ -189,8 +195,9 @@ function playDopplerNoise(ctx, dest, buffer, now, dur, {
   const gCurve = gainScale === 1.0 ? gainCurve : gainCurve.map((g) => Math.max(0.0001, g * gainScale));
   applyValueCurve(gain.gain, gCurve, now, dur);
 
+  let filter = null;
   if (typeof ctx.createBiquadFilter === 'function') {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = filterType;
     const fCurve = freqScale === 1.0 ? freqCurve : freqCurve.map((f) => safeFreq(f * freqScale));
     applyValueCurve(filter.frequency, fCurve, now, dur);
@@ -202,6 +209,11 @@ function playDopplerNoise(ctx, dest, buffer, now, dur, {
   }
 
   gain.connect(dest);
+  src.onended = () => {
+    try { src.disconnect(); } catch {}
+    try { filter?.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+  };
   const maxOff = Math.max(0, (buffer.duration || 0.8) - 0.1);
   src.start(now, Math.random() * maxOff, dur + 0.03);
 }
@@ -217,12 +229,6 @@ export function createSynthResources(ctx) {
 
   const sampleRate = ctx.sampleRate || 44100;
   const length = Math.max(1024, Math.floor(sampleRate * 1.2));
-
-  const whiteNoise = ctx.createBuffer(1, length, sampleRate);
-  const wData = whiteNoise.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    wData[i] = Math.random() * 2 - 1;
-  }
 
   // Smooth Paul Kellet pink noise (warm acoustic air, never harsh bright static)
   const pinkNoise = ctx.createBuffer(1, length, sampleRate);
@@ -256,7 +262,7 @@ export function createSynthResources(ctx) {
     warmCurve[i] = Math.tanh(x * drive) / norm;
   }
 
-  return { whiteNoise, pinkNoise, warmCurve };
+  return { whiteNoise: pinkNoise, pinkNoise, warmCurve };
 }
 
 function createVoiceDest(ctx, bus, pan = 0) {
@@ -311,21 +317,23 @@ function playOsc(ctx, dest, now, {
   rampExp(gain.gain, 0.0005, now + duration);
 
   let node = osc;
+  let shaper = null;
+  let filter = null;
 
   // Optional warm saturation BEFORE filter so harmonics stay silky and speaker-safe
   if (warmCurve && typeof ctx.createWaveShaper === 'function') {
     try {
-      const shaper = ctx.createWaveShaper();
+      shaper = ctx.createWaveShaper();
       shaper.curve = warmCurve;
       node.connect(shaper);
       node = shaper;
     } catch {
-      // Ignore
+      shaper = null;
     }
   }
 
   if (filterType && typeof ctx.createBiquadFilter === 'function') {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = filterType;
     setParam(filter.frequency, safeFreq(filterFreq), now);
     if (filterEndFreq != null) {
@@ -339,10 +347,13 @@ function playOsc(ctx, dest, now, {
   node.connect(gain);
 
   let outNode = gain;
+  let amGain = null;
+  let lfo = null;
+  let lfoAmp = null;
   if (lfoRate > 0 && lfoDepth > 0) {
-    const amGain = ctx.createGain();
-    const lfo = ctx.createOscillator();
-    const lfoAmp = ctx.createGain();
+    amGain = ctx.createGain();
+    lfo = ctx.createOscillator();
+    lfoAmp = ctx.createGain();
     setParam(amGain.gain, 1.0 - lfoDepth * 0.5, now);
     lfo.type = 'sine';
     setParam(lfo.frequency, lfoRate, now);
@@ -356,6 +367,15 @@ function playOsc(ctx, dest, now, {
   }
 
   outNode.connect(dest);
+  osc.onended = () => {
+    try { osc.disconnect(); } catch {}
+    try { shaper?.disconnect(); } catch {}
+    try { filter?.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+    try { lfo?.disconnect(); } catch {}
+    try { lfoAmp?.disconnect(); } catch {}
+    try { amGain?.disconnect(); } catch {}
+  };
   osc.start(now);
   osc.stop(now + duration + 0.025);
 }
@@ -404,8 +424,9 @@ function playFM(ctx, dest, now, {
   mod.connect(modGain);
   modGain.connect(carrier.frequency);
 
+  let filter = null;
   if (filterType && typeof ctx.createBiquadFilter === 'function') {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = filterType;
     setParam(filter.frequency, safeFreq(filterStart), now);
     if (filterEnd != null) rampExp(filter.frequency, safeFreq(filterEnd), now + duration);
@@ -417,6 +438,13 @@ function playFM(ctx, dest, now, {
   }
 
   gain.connect(dest);
+  carrier.onended = () => {
+    try { carrier.disconnect(); } catch {}
+    try { mod.disconnect(); } catch {}
+    try { modGain.disconnect(); } catch {}
+    try { filter?.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+  };
   carrier.start(now);
   mod.start(now);
   carrier.stop(now + duration + 0.025);
@@ -449,8 +477,9 @@ function playPinkAir(ctx, dest, pinkBuffer, now, {
   rampLinear(gain.gain, Math.max(0.001, peak), now + Math.min(attack, duration * 0.45));
   rampExp(gain.gain, 0.0005, now + duration);
 
+  let filter = null;
   if (typeof ctx.createBiquadFilter === 'function') {
-    const filter = ctx.createBiquadFilter();
+    filter = ctx.createBiquadFilter();
     filter.type = filterType;
     setParam(filter.frequency, safeFreq(startFreq), now);
     if (midFreq != null) {
@@ -467,10 +496,13 @@ function playPinkAir(ctx, dest, pinkBuffer, now, {
   }
 
   let outNode = gain;
+  let amGain = null;
+  let lfo = null;
+  let lfoAmp = null;
   if (lfoRate > 0 && lfoDepth > 0) {
-    const amGain = ctx.createGain();
-    const lfo = ctx.createOscillator();
-    const lfoAmp = ctx.createGain();
+    amGain = ctx.createGain();
+    lfo = ctx.createOscillator();
+    lfoAmp = ctx.createGain();
     setParam(amGain.gain, 1.0 - lfoDepth * 0.5, now);
     lfo.type = 'sine';
     setParam(lfo.frequency, lfoRate, now);
@@ -484,6 +516,14 @@ function playPinkAir(ctx, dest, pinkBuffer, now, {
   }
 
   outNode.connect(dest);
+  src.onended = () => {
+    try { src.disconnect(); } catch {}
+    try { filter?.disconnect(); } catch {}
+    try { gain.disconnect(); } catch {}
+    try { lfo?.disconnect(); } catch {}
+    try { lfoAmp?.disconnect(); } catch {}
+    try { amGain?.disconnect(); } catch {}
+  };
   const maxOff = Math.max(0, (pinkBuffer.duration || 0.8) - 0.1);
   src.start(now, Math.random() * maxOff, duration + 0.025);
 }

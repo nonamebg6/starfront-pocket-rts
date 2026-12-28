@@ -85,10 +85,10 @@ export class InputController {
   attach() {
     if (this._attached || !this.canvas) return;
     this._attached = true;
-    this.canvas.addEventListener('pointerdown', this._onPointerDown);
-    this.canvas.addEventListener('pointermove', this._onPointerMove);
-    window.addEventListener('pointerup', this._onPointerUp);
-    window.addEventListener('pointercancel', this._onPointerCancel);
+    this.canvas.addEventListener('pointerdown', this._onPointerDown, { passive: true });
+    this.canvas.addEventListener('pointermove', this._onPointerMove, { passive: true });
+    window.addEventListener('pointerup', this._onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', this._onPointerCancel, { passive: true });
     window.addEventListener('keydown', this._onKeyDown);
   }
 
@@ -350,9 +350,11 @@ export class InputController {
 
   previewPlacementAtClientPoint(clientX, clientY) {
     const uiState = this._getUiState();
-    if (!uiState.placementMode) return;
+    const pm = uiState.placementMode;
+    if (!pm) return;
     const pt = this._clientToWorld(clientX, clientY);
-    const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, uiState.placementMode);
+    const { tileX, tileY } = this._snapTile(pt.wx, pt.wy, pm);
+    if (pm.tileX === tileX && pm.tileY === tileY) return;
     this.callbacks.onPlacePreview?.(tileX, tileY, pt.wx, pt.wy);
   }
 
@@ -633,6 +635,15 @@ export class InputController {
   }
 
   _handleKeyDown(e) {
+    if (typeof document !== 'undefined') {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const modalOpen =
+        !document.getElementById('guide-modal')?.classList.contains('hidden') ||
+        !document.getElementById('test-settings-modal')?.classList.contains('hidden') ||
+        !document.getElementById('postmatch-modal')?.classList.contains('hidden');
+      if (modalOpen) return;
+    }
     if (e.key === 'Escape') {
       this.callbacks.onCancelMode?.();
     } else if (e.key === '1') {

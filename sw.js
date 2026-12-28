@@ -1,5 +1,7 @@
-const CACHE_NAME = 'starfront-pocket-v127';
+const CACHE_NAME = 'starfront-pocket-v131';
 
+// Keep initial SW install light: precache only the core app shell & lobby essentials.
+// Battle JSON bundles, faction maps, and tutorial chapter art are cached on-demand with stale-while-revalidate.
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -17,30 +19,9 @@ const PRECACHE_URLS = [
   '/assets/lobby/planet-volcano_basin.png',
   '/assets/lobby/planet-astro_deck.png',
   '/assets/lobby/planet-random.png',
-  '/assets/lobby/planet-tut-3.png',
-  '/assets/lobby/planet-tut-4.png',
-  '/assets/lobby/planet-tut-5.png',
-  '/assets/lobby/planet-tut-6.png',
   '/manifest.webmanifest',
   '/assets/icon.svg',
   '/assets/bg-space-desktop.svg',
-  '/assets/bg-lobby.svg',
-  '/assets/sprites/lotus/initiate.png',
-  '/assets/sprites/lotus/initiate_cargo.png',
-  '/assets/sprites/lotus/acolyte.png',
-  '/assets/sprites/lotus/channeler.png',
-  '/assets/sprites/lotus/sage.png',
-  '/assets/sprites/lotus/skymonk.png',
-  '/assets/sprites/lotus/avatar.png',
-  '/assets/characters/lotus/monk_lotus_squad_bundle.json',
-  '/assets/characters/lotus/monk_lotus_enemy_squad_bundle.json',
-  '/assets/characters/lotus/lotus_apex_squad_bundle.json',
-  '/assets/characters/vanguard/vanguard_squad_bundle.json',
-  '/assets/characters/swarm/swarm_squad_bundle.json',
-  '/assets/buildings/vanguard/vanguard_buildings_bundle.json',
-  '/assets/buildings/swarm/swarm_buildings_bundle.json',
-  '/assets/buildings/lotus/lotus_buildings_bundle.json',
-  '/assets/maps/arenas_bundle.json',
   '/balance.js',
   '/src/main.js',
   '/src/data/constants.js',
@@ -66,6 +47,7 @@ const PRECACHE_URLS = [
   '/src/ui/Icons.js',
   '/src/ui/TutorialController.js',
   '/src/ui/orbit-art.js',
+  '/src/ui/qr-code.js',
   '/src/ui/orbit-lobby.js'
 ];
 
@@ -74,7 +56,7 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.allSettled(
         PRECACHE_URLS.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' })).catch(() => null)
+          cache.add(new Request(url, { cache: 'default' })).catch(() => null)
         )
       )
     )
@@ -102,6 +84,30 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/ws' || url.pathname === '/health' || url.pathname.startsWith('/api/')) return;
+
+  // Stale-while-revalidate for static assets (/assets/) so repeat loads & battle assets are instant on mobile
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        const netPromise = fetch(request)
+          .then((netRes) => {
+            if (netRes && netRes.ok) {
+              cache.put(request, netRes.clone());
+            }
+            return netRes;
+          })
+          .catch(() => null);
+        if (cached) {
+          event.waitUntil(netPromise);
+          return cached;
+        }
+        const netRes = await netPromise;
+        return netRes || new Response('Offline', { status: 503, statusText: 'Offline' });
+      })
+    );
+    return;
+  }
 
   const netReq =
     request.mode === 'navigate'

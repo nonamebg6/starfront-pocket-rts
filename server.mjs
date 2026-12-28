@@ -4,13 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import { formatPatternsLiteral, sanitizeMusicPatterns } from './src/audio/MusicPatterns.js';
 import { upgradeWebSocket } from './src/net/WsProtocol.js';
 import { MultiplayerRooms } from './src/net/MultiplayerRooms.js';
 
 const gzipAsync = promisify(gzip);
+const brotliAsync = promisify(brotliCompress);
 const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.webmanifest', '.svg']);
+const LONG_CACHE_EXTS = new Set(['.woff2', '.png', '.jpg', '.jpeg', '.webp', '.ico']);
 
 const SECURITY_HEADERS = Object.freeze({
   'X-Content-Type-Options': 'nosniff',
@@ -32,6 +34,7 @@ const MIME_TYPES = Object.freeze({
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.mp3': 'audio/mpeg',
@@ -54,12 +57,57 @@ const ALLOWED_EXACT_PATHS = new Set([
   '/balance.js',
 ]);
 const DEV_TOOL_EXACT_PATHS = new Set(['/tools/soundboard.html', '/tools/soundboard.js']);
+const BLOCKED_EXACT_PATHS = new Set(['/src/net/MultiplayerRooms.js', '/src/net/WsProtocol.js']);
 const ALLOWED_PREFIXES = ['/styles/', '/src/', '/assets/', '/old-resources/'];
 
 function isAllowedStaticPath(pathname, enableDevTools = false) {
+  if (BLOCKED_EXACT_PATHS.has(pathname)) return false;
   if (ALLOWED_EXACT_PATHS.has(pathname)) return true;
   if (enableDevTools && DEV_TOOL_EXACT_PATHS.has(pathname)) return true;
   return ALLOWED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+function getClientIp(req, trustProxy = false) {
+  if (trustProxy) {
+    const cfIp = req.headers['cf-connecting-ip'] || req.headers['true-client-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      return cfIp.trim().slice(0, 64);
+    }
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) {
+      const first = xff.split(',')[0].trim();
+      if (first) return first.slice(0, 64);
+    }
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function isLocalDevRequest(req) {
+  const host = String(req.headers?.host || '').trim();
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) {
+    return false;
+  }
+  const ctype = String(req.headers?.['content-type'] || '').toLowerCase();
+  if (!ctype.startsWith('application/json')) {
+    return false;
+  }
+  const secFetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+  const origin = req.headers?.origin;
+  if (origin) {
+    let parsed;
+    try {
+      parsed = new URL(String(origin));
+    } catch {
+      return false;
+    }
+    if (parsed.protocol !== 'http:' || parsed.host.toLowerCase() !== host.toLowerCase()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function resolveSafePath(rootDir, pathname, enableDevTools = false) {
@@ -131,22 +179,65 @@ async function scanAudioDir(rootDir, subDir) {
   return map;
 }
 
-export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDevTools = false } = {}) {
+export function createAppServer({
+  rootDir,
+  allowedOrigins,
+  roomLimits,
+  enableDevTools = false,
+  trustProxy = process.env.TRUST_PROXY === '1' || process.env.RENDER === 'true',
+} = {}) {
   const baseDir = rootDir
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
   const rooms = new MultiplayerRooms(roomLimits);
-  const presenceMap = new Map(); // sid -> { exp, gen }
-  const staticCache = new Map(); // fileReal -> { etag, raw, gzipped }
-  const MAX_STATIC_CACHE_ENTRIES = 64;
+  const presenceMap = new Map(); // sid -> { exp, gen, ip }
+  const presenceIpRate = new Map(); // ip -> { start, count }
+  const staticCache = new Map(); // fileReal -> { etag, raw, gzipped, brotli, bytes }
+  let staticCacheBytes = 0;
+  const MAX_STATIC_CACHE_ENTRIES = 160;
+  const MAX_STATIC_CACHE_BYTES = 48 * 1024 * 1024;
   const PRESENCE_TTL_MS = 45000;
   const MAX_PRESENCE_ENTRIES = 2000;
+  const MAX_PRESENCE_PER_IP = 12;
+  const MAX_PRESENCE_REQ_PER_10S = 40;
   const SID_RE = /^[A-Za-z0-9_-]{8,40}$/;
+  let audioManifestCache = null; // { at, payload }
 
   function prunePresence(now) {
     for (const [sid, entry] of presenceMap) {
       if (entry.exp <= now) presenceMap.delete(sid);
     }
+    for (const [ip, rate] of presenceIpRate) {
+      if (now - rate.start >= 10000) presenceIpRate.delete(ip);
+    }
+  }
+
+  function countPresenceForIp(ip) {
+    let n = 0;
+    for (const entry of presenceMap.values()) {
+      if (entry.ip === ip) n++;
+    }
+    return n;
+  }
+
+  function putStaticCache(key, entry) {
+    const prev = staticCache.get(key);
+    if (prev) {
+      staticCacheBytes -= prev.bytes;
+      staticCache.delete(key);
+    }
+    while (
+      staticCache.size >= MAX_STATIC_CACHE_ENTRIES ||
+      (staticCacheBytes + entry.bytes > MAX_STATIC_CACHE_BYTES && staticCache.size > 0)
+    ) {
+      const oldestKey = staticCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = staticCache.get(oldestKey);
+      staticCacheBytes -= oldest?.bytes || 0;
+      staticCache.delete(oldestKey);
+    }
+    staticCache.set(key, entry);
+    staticCacheBytes += entry.bytes;
   }
 
   const server = http.createServer(async (req, res) => {
@@ -161,6 +252,20 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
     const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
 
     if (enableDevTools && method === 'POST' && rawPathname === '/api/dev/music-patterns') {
+      if (!isLocalDevRequest(req)) {
+        const payload = Buffer.from(
+          JSON.stringify({ ok: false, error: 'Forbidden: local JSON same-origin request required' }),
+          'utf8'
+        );
+        res.writeHead(403, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+        return;
+      }
       try {
         const chunks = [];
         let total = 0;
@@ -182,7 +287,7 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
           throw new Error('Could not locate DEFAULT_MUSIC_PATTERNS block');
         }
         const replacement = formatPatternsLiteral(sanitized);
-        const nextSrc = currentSrc.replace(patternBlockRe, replacement);
+        const nextSrc = currentSrc.replace(patternBlockRe, () => replacement);
         await writeFile(targetFile, nextSrc, 'utf8');
         const payload = Buffer.from(JSON.stringify({ ok: true, patterns: sanitized }), 'utf8');
         res.writeHead(200, {
@@ -216,6 +321,23 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
     if (rawPathname === '/api/presence') {
       const now = Date.now();
       prunePresence(now);
+      const clientIp = getClientIp(req, trustProxy);
+      let ipRate = presenceIpRate.get(clientIp);
+      if (!ipRate || now - ipRate.start >= 10000) {
+        ipRate = { start: now, count: 0 };
+        presenceIpRate.set(clientIp, ipRate);
+      }
+      ipRate.count += 1;
+      if (ipRate.count > MAX_PRESENCE_REQ_PER_10S) {
+        res.writeHead(429, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(JSON.stringify({ ok: false, error: 'Rate limited' }));
+        return;
+      }
+
       const queryStr = qIdx === -1 ? '' : rawUrl.slice(qIdx + 1);
       const params = new URLSearchParams(queryStr);
       const sid = params.get('sid') || '';
@@ -225,12 +347,19 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
       if (SID_RE.test(sid)) {
         const existing = presenceMap.get(sid);
         if (params.get('leave') === '1') {
-          if (!existing || gen === 0 || gen >= existing.gen) {
+          if (existing && existing.ip === clientIp && (gen === 0 || gen >= existing.gen)) {
             presenceMap.delete(sid);
           }
-        } else if (existing || presenceMap.size < MAX_PRESENCE_ENTRIES) {
-          const nextGen = existing ? Math.max(existing.gen, gen) : gen;
-          presenceMap.set(sid, { exp: now + PRESENCE_TTL_MS, gen: nextGen });
+        } else if (existing) {
+          if (existing.ip === clientIp) {
+            const nextGen = Math.max(existing.gen, gen);
+            presenceMap.set(sid, { exp: now + PRESENCE_TTL_MS, gen: nextGen, ip: clientIp });
+          }
+        } else if (
+          presenceMap.size < MAX_PRESENCE_ENTRIES &&
+          countPresenceForIp(clientIp) < MAX_PRESENCE_PER_IP
+        ) {
+          presenceMap.set(sid, { exp: now + PRESENCE_TTL_MS, gen, ip: clientIp });
         }
       }
       const online = Math.max(presenceMap.size, rooms.clients.size);
@@ -246,11 +375,18 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
     }
 
     if (rawPathname === '/api/audio-manifest') {
-      const [music, stingers] = await Promise.all([
-        scanAudioDir(baseDir, 'music'),
-        scanAudioDir(baseDir, 'stingers'),
-      ]);
-      const payload = Buffer.from(JSON.stringify({ ok: true, music, stingers }), 'utf8');
+      const now = Date.now();
+      let payload;
+      if (!enableDevTools && audioManifestCache && now - audioManifestCache.at < 5000) {
+        payload = audioManifestCache.payload;
+      } else {
+        const [music, stingers] = await Promise.all([
+          scanAudioDir(baseDir, 'music'),
+          scanAudioDir(baseDir, 'stingers'),
+        ]);
+        payload = Buffer.from(JSON.stringify({ ok: true, music, stingers }), 'utf8');
+        audioManifestCache = { at: now, payload };
+      }
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': payload.length,
@@ -307,11 +443,14 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
       const ext = path.extname(fileReal).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
       const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
+      const cacheControl = LONG_CACHE_EXTS.has(ext)
+        ? 'public, max-age=604800, stale-while-revalidate=86400'
+        : 'no-cache';
 
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, {
           ETag: etag,
-          'Cache-Control': 'no-cache',
+          'Cache-Control': cacheControl,
           Vary: 'Accept-Encoding',
           ...SECURITY_HEADERS,
         });
@@ -320,35 +459,44 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
       }
 
       let cached = staticCache.get(fileReal);
-      if (!cached || cached.etag !== etag) {
+      if (cached && cached.etag === etag) {
+        // LRU refresh
+        staticCache.delete(fileReal);
+        staticCache.set(fileReal, cached);
+      } else {
         const raw = await readFile(fileReal);
         let gzipped = null;
+        let brotli = null;
         if (COMPRESSIBLE_EXTS.has(ext) && raw.length >= 1024) {
-          const compressed = await gzipAsync(raw, { level: 6 });
-          if (compressed.length < raw.length) {
-            gzipped = compressed;
-          }
+          const [gz, br] = await Promise.all([
+            gzipAsync(raw, { level: 6 }),
+            brotliAsync(raw, {
+              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
+            }),
+          ]);
+          if (gz.length < raw.length) gzipped = gz;
+          if (br.length < raw.length) brotli = br;
         }
-        cached = { etag, raw, gzipped };
-        if (staticCache.size >= MAX_STATIC_CACHE_ENTRIES) {
-          const oldestKey = staticCache.keys().next().value;
-          if (oldestKey !== undefined) staticCache.delete(oldestKey);
-        }
-        staticCache.set(fileReal, cached);
+        const bytes = raw.length + (gzipped?.length || 0) + (brotli?.length || 0);
+        cached = { etag, raw, gzipped, brotli, bytes };
+        putStaticCache(fileReal, cached);
       }
 
       const acceptEncoding = String(req.headers['accept-encoding'] || '').toLowerCase();
-      const useGzip = Boolean(cached.gzipped) && /\bgzip\b/.test(acceptEncoding);
-      const body = useGzip ? cached.gzipped : cached.raw;
+      const useBrotli = Boolean(cached.brotli) && /\bbr\b/.test(acceptEncoding);
+      const useGzip = !useBrotli && Boolean(cached.gzipped) && /\bgzip\b/.test(acceptEncoding);
+      const body = useBrotli ? cached.brotli : useGzip ? cached.gzipped : cached.raw;
       const headers = {
         'Content-Type': contentType,
         'Content-Length': body.length,
         ETag: etag,
-        'Cache-Control': 'no-cache',
+        'Cache-Control': cacheControl,
         Vary: 'Accept-Encoding',
         ...SECURITY_HEADERS,
       };
-      if (useGzip) {
+      if (useBrotli) {
+        headers['Content-Encoding'] = 'br';
+      } else if (useGzip) {
         headers['Content-Encoding'] = 'gzip';
       }
 
@@ -379,7 +527,7 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
       return;
     }
 
-    const remoteIp = req.socket?.remoteAddress || 'unknown';
+    const remoteIp = getClientIp(req, trustProxy);
     if (!rooms.canAcceptConnection(remoteIp)) {
       if (socket.writable) {
         socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
@@ -389,7 +537,7 @@ export function createAppServer({ rootDir, allowedOrigins, roomLimits, enableDev
       return;
     }
 
-    const ws = upgradeWebSocket(req, socket, head, { allowedOrigins });
+    const ws = upgradeWebSocket(req, socket, head, { allowedOrigins, trustProxy });
     if (ws) {
       rooms.handleConnection(ws, remoteIp);
     }

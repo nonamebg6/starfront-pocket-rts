@@ -125,7 +125,7 @@ export class WsFrameParser {
   push(chunk) {
     if (!chunk || chunk.length === 0) return;
     const incoming = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    if (this._buffer.length + incoming.length > this.maxPayload + 16) {
+    if (this._buffer.length + incoming.length > this.maxPayload * 2 + 64) {
       this._fail(new Error('WebSocket buffer exceeds maxPayload'));
       return;
     }
@@ -134,6 +134,10 @@ export class WsFrameParser {
     while (this._buffer.length >= 2) {
       const b0 = this._buffer[0];
       const b1 = this._buffer[1];
+      if ((b0 & 0x70) !== 0) {
+        this._fail(new Error('Non-zero RSV bits without negotiated extension'));
+        return;
+      }
       const fin = (b0 & 0x80) !== 0;
       const opcode = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
@@ -281,6 +285,8 @@ export class WsConnection {
     this.socket = socket;
     this.closed = false;
     this._closeSent = false;
+    this._pingWindowStart = Date.now();
+    this._pingCount = 0;
     this._listeners = {
       message: new Set(),
       close: new Set(),
@@ -293,10 +299,26 @@ export class WsConnection {
       maxFragments: MAX_FRAGMENTS,
       requireMasked: true,
       onText: (text) => this._emit('message', text),
+      onBinary: () => {
+        this.close(1003, 'Binary frames not supported');
+      },
       onPing: (payload) => {
-        if (!this.closed && this.socket.writable) {
-          this.socket.write(encodePongFrame(payload));
+        if (this.closed || !this.socket.writable) return;
+        const now = Date.now();
+        if (now - this._pingWindowStart >= 1000) {
+          this._pingWindowStart = now;
+          this._pingCount = 0;
         }
+        this._pingCount += 1;
+        if (this._pingCount > 10) {
+          this.close(1008, 'Ping rate limit exceeded');
+          return;
+        }
+        if ((this.socket.writableLength || 0) > MAX_SEND_BUFFER) {
+          this.close(1008, 'Backpressure limit exceeded');
+          return;
+        }
+        this.socket.write(encodePongFrame(payload));
       },
       onPong: (payload) => this._emit('pong', payload),
       onClose: (code, reason) => {
@@ -372,6 +394,10 @@ export class WsConnection {
 
   ping(payload = Buffer.alloc(0)) {
     if (this.closed || !this.socket.writable) return false;
+    if ((this.socket.writableLength || 0) > MAX_SEND_BUFFER) {
+      this.close(1008, 'Backpressure limit exceeded');
+      return false;
+    }
     this.socket.write(encodePingFrame(payload));
     return true;
   }
@@ -401,7 +427,7 @@ export class WsConnection {
 /**
  * Checks whether a WebSocket Origin header matches the server Host or an explicit allowlist.
  */
-function isAllowedWsOrigin(req, allowedOrigins = null) {
+function isAllowedWsOrigin(req, allowedOrigins = null, trustProxy = false) {
   const rawOrigin = req.headers?.origin;
   if (!rawOrigin) return true; // Non-browser clients / same-host CLI tests omit Origin
 
@@ -414,7 +440,15 @@ function isAllowedWsOrigin(req, allowedOrigins = null) {
 
   const normalizedOrigin = originUrl.origin;
   const hostHeader = String(req.headers?.host || '').trim().toLowerCase();
-  if (hostHeader && originUrl.host.toLowerCase() === hostHeader) {
+  const isSecure =
+    Boolean(req.socket?.encrypted) ||
+    (trustProxy && String(req.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https');
+  const expectedProto = isSecure ? 'https:' : 'http:';
+  if (
+    hostHeader &&
+    originUrl.host.toLowerCase() === hostHeader &&
+    (originUrl.protocol === expectedProto || (!isSecure && originUrl.protocol === 'https:'))
+  ) {
     return true;
   }
 
@@ -433,7 +467,7 @@ function isAllowedWsOrigin(req, allowedOrigins = null) {
  * Performs the RFC-6455 HTTP 101 Switching Protocols handshake and returns a WsConnection,
  * or null if the upgrade request is invalid or fails Origin checks.
  */
-export function upgradeWebSocket(req, socket, head = Buffer.alloc(0), { allowedOrigins } = {}) {
+export function upgradeWebSocket(req, socket, head = Buffer.alloc(0), { allowedOrigins, trustProxy = false } = {}) {
   const upgrade = String(req.headers?.upgrade || '').toLowerCase();
   const connection = String(req.headers?.connection || '').toLowerCase();
   const version = String(req.headers?.['sec-websocket-version'] || '').trim();
@@ -453,7 +487,7 @@ export function upgradeWebSocket(req, socket, head = Buffer.alloc(0), { allowedO
     return null;
   }
 
-  if (!isAllowedWsOrigin(req, allowedOrigins)) {
+  if (!isAllowedWsOrigin(req, allowedOrigins, trustProxy)) {
     if (socket.writable) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     } else {

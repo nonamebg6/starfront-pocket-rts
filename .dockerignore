@@ -1,6 +1,14 @@
 .git
 tests
 node_modules
+exported-assets
+old-resources
+tools
+scripts
+.githooks
+.impeccable
+*.md
+render.yaml
 *.log
 .DS_Store
 Thumbs.db

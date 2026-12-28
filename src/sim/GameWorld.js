@@ -23,13 +23,24 @@ import { CombatSystem } from './CombatSystem.js';
 import { FogOfWar } from './FogOfWar.js';
 import { Pathing } from './Pathing.js';
 
-const VALID_ORDER_TYPES = new Set(Object.values(ORDER_TYPES));
+const VALID_ORDER_TYPES = new Set([
+  ORDER_TYPES.MOVE,
+  ORDER_TYPES.ATTACK_MOVE,
+  ORDER_TYPES.ATTACK_TARGET,
+  ORDER_TYPES.HOLD,
+  ORDER_TYPES.HARVEST,
+]);
+const MAX_SUPPLY_CAP = 200;
+const MAX_ARMY_HISTORY_SAMPLES = 240;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
 function safeCoord(value, fallback, min, max) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    return clamp(fallback, min, max);
+  }
   const num = Number(value);
   return Number.isFinite(num) ? clamp(num, min, max) : clamp(fallback, min, max);
 }
@@ -38,7 +49,9 @@ function normalizeIdList(ids, maxCount = 200) {
   const raw = Array.isArray(ids) ? ids : ids != null ? [ids] : [];
   const out = [];
   const seen = new Set();
-  for (const id of raw) {
+  const scanLimit = Math.min(raw.length, maxCount * 2);
+  for (let i = 0; i < scanLimit; i++) {
+    const id = raw[i];
     if ((typeof id !== 'string' && typeof id !== 'number') || seen.has(id)) continue;
     seen.add(id);
     out.push(id);
@@ -106,8 +119,16 @@ export class GameWorld {
 
     this.entities = [];
     this.entitiesById = new Map();
+    this._buildings = [];
+    this._units = [];
+    this._pathGridDirty = true;
+    this._fogDirty = true;
     this.resources = map.resources.map((r) => ({ ...r }));
     this.resourcesById = new Map(this.resources.map((r) => [r.id, r]));
+    this._lastKnownResourceAmount = [
+      new Map(this.resources.map((r) => [r.id, r.amount])),
+      new Map(this.resources.map((r) => [r.id, r.amount])),
+    ];
 
     this.projectiles = [];
     this.effects = [];
@@ -388,6 +409,9 @@ export class GameWorld {
       isDead: false,
     };
     this.entities.push(building);
+    this._buildings.push(building);
+    this._pathGridDirty = true;
+    this._fogDirty = true;
     this.entitiesById.set(id, building);
     return building;
   }
@@ -478,6 +502,8 @@ export class GameWorld {
       isDead: false,
     };
     this.entities.push(unit);
+    this._units.push(unit);
+    this._fogDirty = true;
     this.entitiesById.set(id, unit);
     return unit;
   }
@@ -544,6 +570,8 @@ export class GameWorld {
       isDead: false,
     };
     this.entities.push(unit);
+    this._units.push(unit);
+    this._fogDirty = true;
     this.entitiesById.set(id, unit);
     return unit;
   }
@@ -672,7 +700,9 @@ export class GameWorld {
     const ry = tileY * TILE_SIZE;
     const rw = tileW * TILE_SIZE;
     const rh = tileH * TILE_SIZE;
-    for (const u of this.entities) {
+    const units = this._units || this.entities;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
       if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.isFlying) continue;
       const r = u.radius || 9;
       if (u.x + r > rx && u.x - r < rx + rw && u.y + r > ry && u.y - r < ry + rh) {
@@ -685,6 +715,7 @@ export class GameWorld {
         else if (m === rightD) u.x = clamp(rx + rw + r + 2, r, WORLD_WIDTH - r);
         else if (m === topD) u.y = clamp(ry - r - 2, r, WORLD_HEIGHT - r);
         else u.y = clamp(ry + rh + r + 2, r, WORLD_HEIGHT - r);
+        this.pathing._pushOutOfObstacles(this, u);
       }
     }
   }
@@ -1009,15 +1040,22 @@ export class GameWorld {
     building.isDead = true;
     this.entities = this.entities.filter((e) => !e.isDead);
     this.entitiesById.delete(building.id);
+    this._rebuildEntityPartitions();
+    this._pathGridDirty = true;
 
     this._recomputeTeamSupplyAndStats();
     this.pathing.updateGrid(this);
+    this._pathGridDirty = false;
     this.fog.update(this);
+    this._fogDirty = false;
     this.pushAudioForTeam(t, 'salvage', building.x, building.y);
     return { ok: true };
   }
 
   setRallyPoint(team, buildingIds, x, y) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
     const t = team === 1 ? 1 : 0;
     const ids = normalizeIdList(buildingIds, 50);
     const rx = safeCoord(x, WORLD_WIDTH * 0.5, 12, WORLD_WIDTH - 12);
@@ -1036,6 +1074,9 @@ export class GameWorld {
   }
 
   assignSquad(team, unitIds, squadName) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
     const t = team === 1 ? 1 : 0;
     const ids = normalizeIdList(unitIds, 200);
     const normalized = squadName === 'A' || squadName === 'B' ? squadName : null;
@@ -1085,6 +1126,9 @@ export class GameWorld {
   }
 
   commandUnits(team, unitIds, order) {
+    if (this.status !== MATCH_STATUS.PLAYING) {
+      return { ok: false, reason: 'Match has ended' };
+    }
     const t = team === 1 ? 1 : 0;
     const ids = normalizeIdList(unitIds, 200);
     if (!order || !VALID_ORDER_TYPES.has(order.type)) {
@@ -1100,14 +1144,20 @@ export class GameWorld {
         continue;
       }
 
-      u.pendingAbility = null;
-      u.healTargetId = null;
-      u.autoTargetId = null;
-      u.guardPos = null;
-      u._pathGoal = null;
-      u._repathTimer = 0;
+      // M.U.L.E.s are temporary harvesters only (prevents remote scouting/Watchtower hold abuse)
+      if (u.isMule && order.type !== ORDER_TYPES.HARVEST) {
+        continue;
+      }
 
-      if (order.type === ORDER_TYPES.HARVEST && u.isWorker) {
+      if (order.type === ORDER_TYPES.HARVEST) {
+        if (!u.isWorker) continue;
+        u.pendingAbility = null;
+        u.healTargetId = null;
+        u.autoTargetId = null;
+        u.guardPos = null;
+        u._pathGoal = null;
+        u._repathTimer = 0;
+
         let res = order.targetResourceId ? this.getResourceById(order.targetResourceId) : null;
         if (!res && order.x != null && order.y != null) {
           res = this._findNearestResource(
@@ -1135,6 +1185,46 @@ export class GameWorld {
         continue;
       }
 
+      if (order.type === ORDER_TYPES.ATTACK_TARGET) {
+        if (!order.targetId) continue;
+        const target = this.getEntityById(order.targetId);
+        const visible =
+          target &&
+          !target.isDead &&
+          target.hp > 0 &&
+          target.team !== t &&
+          (target.kind === ENTITY_KINDS.BUILDING
+            ? this.fog?._isBuildingSeen(t, target)
+            : this.isWorldVisibleToTeam(t, target.x, target.y));
+        if (!visible) {
+          continue;
+        }
+        u.pendingAbility = null;
+        u.healTargetId = null;
+        u.autoTargetId = null;
+        u.guardPos = null;
+        u._pathGoal = null;
+        u.targetResourceId = null;
+        u.harvestState = null;
+        u.order = ORDER_TYPES.ATTACK_TARGET;
+        u.targetEntityId = target.id;
+        u.targetX = safeCoord(target.x, u.x, 10, WORLD_WIDTH - 10);
+        u.targetY = safeCoord(target.y, u.y, 10, WORLD_HEIGHT - 10);
+        u.moveTarget = { x: u.targetX, y: u.targetY };
+        u.wantsMove = true;
+        u.path = [];
+        u._repathTimer = 0;
+        count += 1;
+        continue;
+      }
+
+      u.pendingAbility = null;
+      u.healTargetId = null;
+      u.autoTargetId = null;
+      u.guardPos = null;
+      u._pathGoal = null;
+      u._repathTimer = 0;
+
       // Clear harvest state for non-harvest orders
       u.targetResourceId = null;
       u.harvestState = null;
@@ -1151,32 +1241,7 @@ export class GameWorld {
         continue;
       }
 
-      if (order.type === ORDER_TYPES.ATTACK_TARGET && order.targetId) {
-        const target = this.getEntityById(order.targetId);
-        const visible =
-          target &&
-          !target.isDead &&
-          target.hp > 0 &&
-          target.team !== t &&
-          (target.kind === ENTITY_KINDS.BUILDING
-            ? this.fog?._isBuildingSeen(t, target)
-            : this.isWorldVisibleToTeam(t, target.x, target.y));
-        if (!visible) {
-          continue;
-        }
-        u.order = ORDER_TYPES.ATTACK_TARGET;
-        u.targetEntityId = target.id;
-        u.targetX = safeCoord(target.x, u.x, 10, WORLD_WIDTH - 10);
-        u.targetY = safeCoord(target.y, u.y, 10, WORLD_HEIGHT - 10);
-        u.moveTarget = { x: u.targetX, y: u.targetY };
-        u.wantsMove = true;
-        u.path = [];
-        u._repathTimer = 0;
-        count += 1;
-        continue;
-      }
-
-      // Collect MOVE, ATTACK_MOVE, RETREAT for group formation spread
+      // Collect MOVE, ATTACK_MOVE for group formation spread
       moveGroup.push(u);
     }
 
@@ -1358,6 +1423,7 @@ export class GameWorld {
     const t = team === 1 ? 1 : 0;
     const ids = normalizeIdList(unitIds, 200);
     let activated = 0;
+    let didBlink = false;
 
     for (const id of ids) {
       const u = this.getEntityById(id);
@@ -1407,6 +1473,7 @@ export class GameWorld {
         const ty = safeCoord(target?.y, u.y, 8, WORLD_HEIGHT - 8);
         const range = def.ability.range || 210;
         if (Math.hypot(tx - u.x, ty - u.y) <= range) {
+          u.pendingAbility = null;
           u.abilityCooldown = def.ability.cooldown || 16;
           this.combat.executeYamato(this, u, tx, ty);
         } else {
@@ -1452,8 +1519,10 @@ export class GameWorld {
         const cdMult = this.hasUpgrade(t, 'astral_resonance')
           ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
           : 1;
+        u.pendingAbility = null;
         u.abilityCooldown = (def.ability.cooldown || 12) * cdMult;
         this.combat.executeChiBlink(this, u, tx, ty);
+        didBlink = true;
         activated += 1;
       } else if (abilityId === 'astral_storm') {
         const tx = safeCoord(target?.x, u.x, 8, WORLD_WIDTH - 8);
@@ -1463,6 +1532,7 @@ export class GameWorld {
           ? BALANCE.lotus.upgrades.astral_resonance.cooldownMultiplier
           : 1;
         if (Math.hypot(tx - u.x, ty - u.y) <= range) {
+          u.pendingAbility = null;
           u.abilityCooldown = (def.ability.cooldown || 16) * cdMult;
           this.combat.executeAstralStorm(this, u, tx, ty);
         } else {
@@ -1472,6 +1542,11 @@ export class GameWorld {
         }
         activated += 1;
       }
+    }
+
+    if (didBlink) {
+      this.fog.update(this);
+      this._fogDirty = false;
     }
 
     return { ok: activated > 0, activated };
@@ -1495,11 +1570,21 @@ export class GameWorld {
       return { ok: false, reason: 'Insufficient energy' };
     }
 
-    teamState.energy -= energyCost;
-    teamState.commandCooldowns[abilityId] = def.cooldown;
-
     const tx = safeCoord(target?.x, WORLD_WIDTH / 2, 16, WORLD_WIDTH - 16);
     const ty = safeCoord(target?.y, WORLD_HEIGHT / 2, 16, WORLD_HEIGHT - 16);
+
+    // Require vision or home build zone for M.U.L.E. Drop (prevents blind Fog-of-War base scouting / Watchtower capture)
+    if (abilityId === 'mule_drop') {
+      const bz = this.map.buildZones?.[t];
+      const dropRow = Math.floor(ty / TILE_SIZE);
+      const inHomeZone = Boolean(bz && dropRow >= bz.minRow && dropRow <= bz.maxRow);
+      if (!inHomeZone && !this.fog.isWorldVisibleToTeam(t, tx, ty)) {
+        return { ok: false, reason: 'Requires vision to deploy M.U.L.E.' };
+      }
+    }
+
+    teamState.energy -= energyCost;
+    teamState.commandCooldowns[abilityId] = def.cooldown;
 
     if (
       abilityId === 'scanner_sweep' ||
@@ -1608,10 +1693,13 @@ export class GameWorld {
   }
 
   applyPlayerCommand(team, cmd) {
-    if (!cmd || typeof cmd !== 'object') {
-      return { ok: false, reason: 'Empty command' };
+    if (!cmd || typeof cmd !== 'object' || typeof cmd.type !== 'string') {
+      return { ok: false, reason: 'Invalid command' };
     }
-    const t = team === 1 ? 1 : 0;
+    if (team !== 0 && team !== 1) {
+      return { ok: false, reason: 'Invalid team' };
+    }
+    const t = team;
 
     switch (cmd.type) {
       case 'build':
@@ -1674,8 +1762,10 @@ export class GameWorld {
   }
 
   _hasCompletedGasExtractorOn(team, resourceId) {
-    return this.entities.some(
-      (e) =>
+    const buildings = this._buildings || this.entities;
+    for (let i = 0; i < buildings.length; i++) {
+      const e = buildings[i];
+      if (
         e.kind === ENTITY_KINDS.BUILDING &&
         !e.isDead &&
         e.hp > 0 &&
@@ -1683,7 +1773,11 @@ export class GameWorld {
         e.isGasExtractor &&
         e.isConstructed &&
         e.resourceId === resourceId
-    );
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   _assignWorkersToCompletedExtractor(building) {
@@ -1722,7 +1816,9 @@ export class GameWorld {
   _updateWorkers(dt) {
     const harvestMult = this.getHarvestMultiplier();
 
-    for (const u of this.entities) {
+    const units = this._units || this.entities;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
       if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0) continue;
 
       if (u.lifeTimer !== null) {
@@ -1767,7 +1863,9 @@ export class GameWorld {
       if (u.harvestState === 'returning') {
         let nearestBase = null;
         let baseDist = Infinity;
-        for (const b of this.entities) {
+        const buildings = this._buildings || this.entities;
+        for (let bi = 0; bi < buildings.length; bi++) {
+          const b = buildings[bi];
           if (
             b.kind === ENTITY_KINDS.BUILDING &&
             !b.isDead &&
@@ -2111,7 +2209,16 @@ export class GameWorld {
             : 1;
         item.remaining -= dt * tutRate * chronoRate;
         if (item.remaining <= 0) {
+          if (item.kind === 'unit' && !this._isZeroCostForTeam(b.team)) {
+            const uDef = getUnitDef(b.factionId, item.typeId);
+            const ts = this.teams[b.team];
+            if (uDef && ts && ts.supplyUsed + (uDef.supplyCost || 0) > ts.supplyCap) {
+              item.remaining = 0;
+              continue;
+            }
+          }
           this._completeBuildingQueueHead(b);
+          this._recomputeTeamSupplyAndStats();
         }
       }
     }
@@ -2124,8 +2231,10 @@ export class GameWorld {
     let c0 = 0;
     let c1 = 0;
 
-    for (const u of this.entities) {
-      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0) continue;
+    const units = this._units || this.entities;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0 || u.isMule) continue;
       const dx = u.x - wt.x;
       const dy = u.y - wt.y;
       if (dx * dx + dy * dy <= rSq) {
@@ -2191,18 +2300,32 @@ export class GameWorld {
     }
 
     for (let t = 0; t < 2; t++) {
+      this.teams[t].supplyCap = Math.min(MAX_SUPPLY_CAP, this.teams[t].supplyCap);
       this.teams[t].supplyUsed = Math.round(this.teams[t].supplyUsed * 10) / 10;
       this.teams[t].stats.armyValue = Math.round(this.teams[t].stats.armyValue);
     }
   }
 
   _sampleArmyHistory() {
-    this.armyValueHistory.push({
-      t: Math.round(this.time),
-      team0: this.teams[0].stats.armyValue,
-      team1: this.teams[1].stats.armyValue,
-    });
+    if (this.armyValueHistory.length < MAX_ARMY_HISTORY_SAMPLES) {
+      this.armyValueHistory.push({
+        t: Math.round(this.time),
+        team0: this.teams[0].stats.armyValue,
+        team1: this.teams[1].stats.armyValue,
+      });
+    }
     this._nextHistorySampleTime = this.time + 5;
+  }
+
+  _rebuildEntityPartitions() {
+    this._buildings.length = 0;
+    this._units.length = 0;
+    for (let i = 0; i < this.entities.length; i++) {
+      const e = this.entities[i];
+      if (e.isDead || e.hp <= 0) continue;
+      if (e.kind === ENTITY_KINDS.BUILDING) this._buildings.push(e);
+      else if (e.kind === ENTITY_KINDS.UNIT) this._units.push(e);
+    }
   }
 
   _checkWinConditions() {
@@ -2419,15 +2542,23 @@ export class GameWorld {
       }
     }
 
+    this._rebuildEntityPartitions();
     this._updateBuildings(dt);
     this._updateWorkers(dt);
     this._updateWatchtower(dt);
 
-    // Update grid & fog before combat
-    this.pathing.updateGrid(this);
-    this.fog.update(this);
+    // Update pathing grid only when buildings changed; update fog pre-combat only if entities were freshly spawned
+    if (this._pathGridDirty) {
+      this.pathing.updateGrid(this);
+      this._pathGridDirty = false;
+    }
+    if (this._fogDirty) {
+      this.fog.update(this);
+      this._fogDirty = false;
+    }
 
     this.combat.update(this, dt);
+    this._rebuildEntityPartitions();
     this.pathing.stepMovement(this, dt, (w, u) => this.combat.getEffectiveMoveSpeed(w, u));
 
     // Transition finished MOVE/RETREAT orders to IDLE
@@ -2472,20 +2603,24 @@ export class GameWorld {
     }
 
     // Prune dead entities
-    let removedAny = false;
+    let removedBuilding = false;
     for (let i = this.entities.length - 1; i >= 0; i--) {
-      if (this.entities[i].isDead || this.entities[i].hp <= 0) {
-        this.entitiesById.delete(this.entities[i].id);
+      const ent = this.entities[i];
+      if (ent.isDead || ent.hp <= 0) {
+        if (ent.kind === ENTITY_KINDS.BUILDING) removedBuilding = true;
+        this.entitiesById.delete(ent.id);
         this.entities.splice(i, 1);
-        removedAny = true;
       }
     }
-    if (removedAny) {
+    this._rebuildEntityPartitions();
+    if (removedBuilding || this._pathGridDirty) {
       this.pathing.updateGrid(this);
+      this._pathGridDirty = false;
     }
 
-    // Update fog after movement & deaths
+    // Update fog once per tick after movement & deaths
     this.fog.update(this);
+    this._fogDirty = false;
     this._recomputeTeamSupplyAndStats();
 
     if (this.time >= this._nextHistorySampleTime) {
@@ -2658,6 +2793,26 @@ export class GameWorld {
     const audioEvents = this.teamAudioQueues[team].splice(0);
     const alerts = this.teamAlertQueues[team].splice(0);
 
+    const knownRes = this._lastKnownResourceAmount[team];
+    const serializedResources = this.resources.map((r) => {
+      const visible = this.fog.isWorldVisibleToTeam(team, r.x, r.y);
+      if (visible) {
+        knownRes.set(r.id, r.amount);
+      }
+      const knownAmt = knownRes.has(r.id) ? knownRes.get(r.id) : r.amount;
+      return { ...r, amount: knownAmt };
+    });
+
+    const wt = this.watchtower;
+    const wtVisible = wt ? this.fog.isWorldVisibleToTeam(team, wt.x, wt.y) : false;
+    const serializedWatchtower = wt
+      ? {
+          ...wt,
+          captureTeam: wtVisible ? wt.captureTeam : null,
+          captureProgress: wtVisible ? wt.captureProgress : 0,
+        }
+      : null;
+
     return {
       viewerTeam: team,
       mapId: this.mapId,
@@ -2671,16 +2826,17 @@ export class GameWorld {
       winReason: this.winReason,
       entities,
       ghostBuildings,
-      fogGrid: Array.from(this.fog.getGridForTeam(team)),
+      fogGrid: new Uint8Array(this.fog.getGridForTeam(team)),
+      fogVersion: this.fog.version,
       fogEnabled: this.fog.enabled !== false,
       zeroCost: this._isZeroCostForTeam(team),
       teamState,
-      resources: this.resources.map((r) => ({ ...r })),
+      resources: serializedResources,
       projectiles,
       effects,
       visionZones,
       firingReveals,
-      watchtower: { ...this.watchtower },
+      watchtower: serializedWatchtower,
       audioEvents,
       alerts,
       endStats:

@@ -63,19 +63,28 @@ function rampExp(param, val, time) {
   }
 }
 
+let _cachedAudioCtor = null;
+let _cachedCanOgg = false;
+
 export function selectPreferredUrls(files) {
   if (!Array.isArray(files) || files.length === 0) return [];
   if (typeof Audio === 'undefined') return [...files];
 
-  let canOgg = false;
-  try {
-    const probe = new Audio();
-    canOgg = Boolean(probe.canPlayType?.('audio/ogg; codecs="vorbis"') || probe.canPlayType?.('audio/ogg; codecs="opus"'));
-  } catch {
-    canOgg = false;
+  if (_cachedAudioCtor !== Audio) {
+    _cachedAudioCtor = Audio;
+    _cachedCanOgg = false;
+    try {
+      const probe = new Audio();
+      _cachedCanOgg = Boolean(
+        probe.canPlayType?.('audio/ogg; codecs="vorbis"') ||
+          probe.canPlayType?.('audio/ogg; codecs="opus"')
+      );
+    } catch {
+      _cachedCanOgg = false;
+    }
   }
 
-  if (canOgg) return [...files];
+  if (_cachedCanOgg) return [...files];
   // Safari / iOS: prioritize .mp3/.m4a ahead of .ogg
   return [...files].sort((a, b) => {
     const aOgg = a.endsWith('.ogg') ? 1 : 0;
@@ -103,6 +112,7 @@ export class MusicEngine {
 
     // File buffer cache: trackId -> { status: 'loading' | 'file' | 'procedural', buffer, url }
     this._trackCache = new Map();
+    this._trackPromises = new Map();
     this._discoveredMusicFiles = null; // null = unknown, object = { [trackId]: string[] }
     this._activeFileSource = null;
     this._activeFileGain = null;
@@ -197,8 +207,9 @@ export class MusicEngine {
     rampLinear(gain.gain, role === 'bass' ? 0.12 : role === 'counter' ? 0.09 : 0.11, t + 0.01);
     rampExp(gain.gain, 0.0001, t + dur);
 
+    let lp = null;
     if (typeof ctx.createBiquadFilter === 'function') {
-      const lp = ctx.createBiquadFilter();
+      lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       setParam(lp.frequency, role === 'bass' ? 720 : role === 'counter' ? 1100 : 1700, t);
       if (role === 'bass') rampExp(lp.frequency, 220, t + dur);
@@ -208,6 +219,11 @@ export class MusicEngine {
       osc.connect(gain);
     }
     gain.connect(this._outputNode);
+    osc.onended = () => {
+      try { osc.disconnect?.(); } catch {}
+      try { lp?.disconnect?.(); } catch {}
+      try { gain.disconnect?.(); } catch {}
+    };
     osc.start(t);
     osc.stop(t + dur + 0.02);
     return true;
@@ -384,8 +400,29 @@ export class MusicEngine {
    */
   resetCache() {
     this._trackCache.clear();
+    this._trackPromises.clear();
     if (this._ctx && this._enabled && this._state !== 'none') {
       this._applyStatePlayback(this._state);
+    }
+  }
+
+  suspendForBackground() {
+    this._stopLobbyAmbience();
+    if (this._seqTimer != null) {
+      clearInterval(this._seqTimer);
+      this._seqTimer = null;
+    }
+  }
+
+  resumeFromBackground() {
+    if (!this._ctx || !this._enabled || this._state === 'none') return;
+    if (this._state === 'lobby') {
+      this._startLobbyAmbience();
+      return;
+    }
+    if (this._seqState !== 'none' && this._seqTimer == null && typeof setInterval === 'function') {
+      this._seqNextStepTime = (this._ctx.currentTime || 0) + 0.05;
+      this._seqTimer = setInterval(() => this._scheduleAhead(), 50);
     }
   }
 
@@ -411,6 +448,9 @@ export class MusicEngine {
       return existing;
     }
 
+    const inflight = this._trackPromises.get(stateId);
+    if (inflight) return inflight;
+
     const def = MUSIC_MANIFEST[stateId];
     if (!def) {
       const entry = { status: 'procedural', buffer: null, url: null };
@@ -421,45 +461,54 @@ export class MusicEngine {
     const loadingEntry = { status: 'loading', buffer: null, url: null };
     this._trackCache.set(stateId, loadingEntry);
 
-    // If server manifest discovery succeeded, only fetch files actually present on disk (zero 404s)
-    const candidateFiles =
-      this._discoveredMusicFiles !== null
-        ? Array.isArray(this._discoveredMusicFiles[stateId])
-          ? this._discoveredMusicFiles[stateId]
-          : []
-        : def.files;
+    const loadTask = (async () => {
+      // If server manifest discovery succeeded, only fetch files actually present on disk (zero 404s)
+      const candidateFiles =
+        this._discoveredMusicFiles !== null
+          ? Array.isArray(this._discoveredMusicFiles[stateId])
+            ? this._discoveredMusicFiles[stateId]
+            : []
+          : def.files;
 
-    const urls = selectPreferredUrls(candidateFiles);
-    for (const url of urls) {
-      try {
-        const res = await fetch(url, { cache: 'no-cache' });
-        if (!res.ok) continue;
-        const arr = await res.arrayBuffer();
-        if (!arr || arr.byteLength < 64) continue;
-        const buffer = await this._ctx.decodeAudioData(arr.slice(0));
-        if (buffer && buffer.duration > 0.2) {
-          const loaded = { status: 'file', buffer, url };
-          this._trackCache.set(stateId, loaded);
-          return loaded;
+      const urls = selectPreferredUrls(candidateFiles);
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: 'default' });
+          if (!res.ok) continue;
+          const arr = await res.arrayBuffer();
+          if (!arr || arr.byteLength < 64) continue;
+          const buffer = await this._ctx.decodeAudioData(arr.slice(0));
+          if (buffer && buffer.duration > 0.2) {
+            const loaded = { status: 'file', buffer, url };
+            this._trackCache.set(stateId, loaded);
+            return loaded;
+          }
+        } catch {
+          // File missing or unsupported codec: try next candidate
         }
-      } catch {
-        // File missing or unsupported codec: try next candidate
       }
-    }
 
-    // If tiebreaker has no dedicated file but overtime has a real file, reuse overtime smoothly
-    if (def.fallbackFileTrack) {
-      const fb = this._trackCache.get(def.fallbackFileTrack);
-      if (fb && fb.status === 'file' && fb.buffer) {
-        const reused = { status: 'file', buffer: fb.buffer, url: fb.url, playbackRate: 1.035 };
-        this._trackCache.set(stateId, reused);
-        return reused;
+      // If tiebreaker has no dedicated file but overtime has a real file, reuse overtime smoothly
+      if (def.fallbackFileTrack) {
+        const fb = this._trackCache.get(def.fallbackFileTrack);
+        if (fb && fb.status === 'file' && fb.buffer) {
+          const reused = { status: 'file', buffer: fb.buffer, url: fb.url, playbackRate: 1.035 };
+          this._trackCache.set(stateId, reused);
+          return reused;
+        }
       }
-    }
 
-    const fallback = { status: 'procedural', buffer: null, url: null };
-    this._trackCache.set(stateId, fallback);
-    return fallback;
+      const fallback = { status: 'procedural', buffer: null, url: null };
+      this._trackCache.set(stateId, fallback);
+      return fallback;
+    })().finally(() => {
+      if (this._trackPromises.get(stateId) === loadTask) {
+        this._trackPromises.delete(stateId);
+      }
+    });
+
+    this._trackPromises.set(stateId, loadTask);
+    return loadTask;
   }
 
   _applyStatePlayback(stateId) {
@@ -592,10 +641,16 @@ export class MusicEngine {
       setParam(gain.gain, gain.gain.value ?? 0.5, now);
       rampLinear(gain.gain, 0.0001, now + fadeSec);
     }
+    src.onended = () => {
+      try { src.disconnect?.(); } catch {}
+      try { gain?.disconnect?.(); } catch {}
+    };
     try {
       src.stop(now + fadeSec + 0.04);
     } catch {
       // Already stopped
+      try { src.disconnect?.(); } catch {}
+      try { gain?.disconnect?.(); } catch {}
     }
   }
 
@@ -716,6 +771,10 @@ export class MusicEngine {
         rampLinear(gain.gain, 0, t + padDur);
         osc.connect(gain);
         gain.connect(out);
+        osc.onended = () => {
+          try { osc.disconnect?.(); } catch {}
+          try { gain.disconnect?.(); } catch {}
+        };
         osc.start(t);
         osc.stop(t + padDur + 0.03);
       }
@@ -736,8 +795,9 @@ export class MusicEngine {
       rampExp(gain.gain, 0.0005, t + dur);
       rampLinear(gain.gain, 0, t + dur + 0.012);
 
+      let lp = null;
       if (typeof ctx.createBiquadFilter === 'function') {
-        const lp = ctx.createBiquadFilter();
+        lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
         setParam(lp.frequency, state === 'tiebreaker' ? 840 : state === 'overtime' ? 680 : 540, t);
         rampExp(lp.frequency, 210, t + dur);
@@ -749,6 +809,11 @@ export class MusicEngine {
       }
 
       gain.connect(out);
+      osc.onended = () => {
+        try { osc.disconnect?.(); } catch {}
+        try { lp?.disconnect?.(); } catch {}
+        try { gain.disconnect?.(); } catch {}
+      };
       osc.start(t);
       osc.stop(t + dur + 0.022);
     }
@@ -766,8 +831,9 @@ export class MusicEngine {
       rampExp(gain.gain, 0.0005, t + dur);
       rampLinear(gain.gain, 0, t + dur + 0.012);
 
+      let lp = null;
       if (typeof ctx.createBiquadFilter === 'function') {
-        const lp = ctx.createBiquadFilter();
+        lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
         setParam(lp.frequency, 1100, t);
         setParam(lp.Q, 0.7, t);
@@ -778,6 +844,11 @@ export class MusicEngine {
       }
 
       gain.connect(out);
+      osc.onended = () => {
+        try { osc.disconnect?.(); } catch {}
+        try { lp?.disconnect?.(); } catch {}
+        try { gain.disconnect?.(); } catch {}
+      };
       osc.start(t);
       osc.stop(t + dur + 0.022);
     }
@@ -795,6 +866,10 @@ export class MusicEngine {
       rampLinear(gain.gain, 0, t + 0.12);
       osc.connect(gain);
       gain.connect(out);
+      osc.onended = () => {
+        try { osc.disconnect?.(); } catch {}
+        try { gain.disconnect?.(); } catch {}
+      };
       osc.start(t);
       osc.stop(t + 0.13);
     }
@@ -811,8 +886,9 @@ export class MusicEngine {
         rampLinear(sGain.gain, 0.075, t + 0.005);
         rampExp(sGain.gain, 0.0005, t + 0.068);
         rampLinear(sGain.gain, 0, t + 0.082);
+        let bp = null;
         if (typeof ctx.createBiquadFilter === 'function') {
-          const bp = ctx.createBiquadFilter();
+          bp = ctx.createBiquadFilter();
           bp.type = 'bandpass';
           setParam(bp.frequency, 1480, t);
           rampExp(bp.frequency, 780, t + 0.07);
@@ -823,6 +899,11 @@ export class MusicEngine {
           src.connect(sGain);
         }
         sGain.connect(out);
+        src.onended = () => {
+          try { src.disconnect?.(); } catch {}
+          try { bp?.disconnect?.(); } catch {}
+          try { sGain.disconnect?.(); } catch {}
+        };
         const maxOff = Math.max(0, (snareBuf.duration || 0.8) - 0.12);
         src.start(t, Math.random() * maxOff, 0.092);
       }
@@ -843,8 +924,9 @@ export class MusicEngine {
       );
       rampExp(gain.gain, 0.0005, t + 0.026);
       rampLinear(gain.gain, 0, t + 0.036);
+      let bp = null;
       if (typeof ctx.createBiquadFilter === 'function') {
-        const bp = ctx.createBiquadFilter();
+        bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
         setParam(bp.frequency, 5200, t);
         setParam(bp.Q, 1.4, t);
@@ -854,6 +936,11 @@ export class MusicEngine {
         src.connect(gain);
       }
       gain.connect(out);
+      src.onended = () => {
+        try { src.disconnect?.(); } catch {}
+        try { bp?.disconnect?.(); } catch {}
+        try { gain.disconnect?.(); } catch {}
+      };
       const maxOff = Math.max(0, (hatBuf.duration || 0.8) - 0.1);
       src.start(t, Math.random() * maxOff, 0.044);
     }
@@ -871,8 +958,9 @@ export class MusicEngine {
       rampExp(gain.gain, 0.0005, t + dur);
       rampLinear(gain.gain, 0, t + dur + 0.014);
 
+      let lp = null;
       if (typeof ctx.createBiquadFilter === 'function') {
-        const lp = ctx.createBiquadFilter();
+        lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
         setParam(lp.frequency, 1650, t);
         setParam(lp.Q, 0.8, t);
@@ -883,6 +971,11 @@ export class MusicEngine {
       }
 
       gain.connect(out);
+      osc.onended = () => {
+        try { osc.disconnect?.(); } catch {}
+        try { lp?.disconnect?.(); } catch {}
+        try { gain.disconnect?.(); } catch {}
+      };
       osc.start(t);
       osc.stop(t + dur + 0.024);
     }

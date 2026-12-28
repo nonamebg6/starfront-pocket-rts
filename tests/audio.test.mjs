@@ -587,3 +587,50 @@ test('Verdant Mutants audio verification: every attack, unit ability, command po
   assert.ok(ctx.created.oscillators > prevOsc + 15, 'Expected oscillators generated across Verdant Mutants voices');
   assert.ok(ctx.created.bufferSources > prevBuf + 10, 'Expected filtered pink-air buffers across Verdant Mutants voices');
 });
+
+test('Audio lifecycle & sanitization regressions: mute suspends context, background stops timers, and MusicPatterns strips newlines/dollar patterns', () => {
+  // 1. Mute suspends AudioContext; unlock() while muted returns false and keeps context suspended
+  const ctx = createMockAudioContext();
+  const engine = new SoundEngine();
+  engine._ensureContext(ctx);
+  assert.equal(ctx.state, 'running');
+
+  engine.setMuted(true);
+  assert.equal(ctx.state, 'suspended', 'Muting SoundEngine must suspend AudioContext');
+  assert.equal(engine.unlock(), false, 'unlock() while muted must skip resuming context');
+  assert.equal(ctx.state, 'suspended');
+
+  engine.setMuted(false);
+  assert.equal(ctx.state, 'running', 'Unmuting SoundEngine must resume AudioContext');
+
+  // 2. Background suspend clears active lobby ambient & battle sequencer timers; resume restores them
+  engine.setMusicState('lobby');
+  assert.notEqual(engine._music._lobbyAmbientTimer, null);
+  engine.suspendForBackground();
+  assert.equal(ctx.state, 'suspended');
+  assert.equal(engine._music._lobbyAmbientTimer, null, 'Background suspend must clear lobby ambient timer');
+  engine.resumeFromBackground();
+  assert.equal(ctx.state, 'running');
+  assert.notEqual(engine._music._lobbyAmbientTimer, null, 'Background resume must restore lobby ambient timer');
+
+  engine.setMusicState('battle');
+  assert.notEqual(engine._music._seqTimer, null);
+  engine.suspendForBackground();
+  assert.equal(engine._music._seqTimer, null, 'Background suspend must stop procedural sequencer interval');
+  engine.resumeFromBackground();
+  assert.notEqual(engine._music._seqTimer, null, 'Background resume must restart procedural sequencer interval');
+  engine._music.dispose();
+
+  // 3. MusicPatterns strips control chars / line breaks from section labels and preserves $& safely
+  const raw = JSON.parse(JSON.stringify(DEFAULT_MUSIC_PATTERNS));
+  raw.battle.sections.A1.label = "Drop\nconsole.log('pwn') // $& \u2028\u2029End";
+  const sanitized = sanitizeMusicPatterns(raw);
+  assert.equal(
+    /[\r\n\u2028\u2029]/.test(sanitized.battle.sections.A1.label),
+    false,
+    'Sanitized section label must not contain newline or line separator characters'
+  );
+  const literal = formatPatternsLiteral(sanitized);
+  assert.equal(literal.includes("\nconsole.log('pwn')"), false, 'Serialized JS literal must not inject code lines');
+  assert.equal(literal.includes('$&'), true, 'Dollar replacement sequences in labels must serialize literally');
+});

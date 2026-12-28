@@ -325,6 +325,19 @@ export function resolveInitialLobbyMode({ isFirstVisit = false, onlineCount = 1 
   return typeof onlineCount === 'number' && onlineCount > 1 ? 'mp' : 'ai';
 }
 
+export function parseInviteRoomCode(search = '') {
+  try {
+    const params = new URLSearchParams(String(search || ''));
+    const raw = params.get('room');
+    if (!raw) return null;
+    const clean = raw.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length !== 4 || clean === 'AUTO') return null;
+    return clean;
+  } catch {
+    return null;
+  }
+}
+
 export class HUDController {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -335,7 +348,7 @@ export class HUDController {
       aiFaction: 'random',
       difficulty: 'veteran',
       aiPersonality: 'random',
-      mapId: 'random',
+      mapId: 'twin_bridges',
       tutorialPartId: 'part0_orientation',
     };
 
@@ -382,9 +395,22 @@ export class HUDController {
     this._completedTutParts = this._loadCompletedTutParts();
     this._settings = this._loadSettings();
     this._cardDrag = null;
+    this._cardDragListenersAttached = false;
+    this._onCardDragMove = null;
+    this._onCardDragUp = null;
+    this._onCardDragCancel = null;
     this._suppressCardClickUntil = 0;
-    this._guideTab = 'howto';
+    this._guideTab = 'settings';
     this._isInMatchGuide = false;
+    this._dualPanelMq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(min-width: 960px) and (min-aspect-ratio: 11/10)')
+        : null;
+    this._lastPlacementLabelKey = '';
+    this._lastHudVals = { minerals: null, gas: null, supply: null, energy: null, armyCount: null };
+    this._tutPtrTagSize = { label: null, w: 84, h: 22 };
+    this._tutMapTagSize = { label: null, w: 100, h: 34 };
+    this._eventAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
     this._lastBaseSig = '';
     this._constructLayoutSig = '';
@@ -401,6 +427,10 @@ export class HUDController {
     this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
+    this._lastPlacementLabelKey = '';
+    this._lastHudVals = { minerals: null, gas: null, supply: null, energy: null, armyCount: null };
+    this._clearCardDrag();
+    this._cancelActiveHold?.();
     this._testFogEnabled = true;
     this._testInstantBuild = false;
     this._testZeroCost = false;
@@ -459,7 +489,11 @@ export class HUDController {
       hudSupplyPill: id('hud-supply-pill'),
       hudEnergy: id('hud-energy'),
       btnPower0: id('btn-power-0'),
+      btnPower0Ico: id('btn-power-0')?.querySelector('.pwr-ico') || null,
+      btnPower0Cost: id('btn-power-0')?.querySelector('.pwr-cost') || null,
       btnPower1: id('btn-power-1'),
+      btnPower1Ico: id('btn-power-1')?.querySelector('.pwr-ico') || null,
+      btnPower1Cost: id('btn-power-1')?.querySelector('.pwr-cost') || null,
       hudClock: id('hud-clock'),
       hudClockPhase: id('hud-clock')?.querySelector('.clock-phase') || null,
       hudClockTime: id('hud-clock')?.querySelector('.clock-time') || null,
@@ -512,6 +546,9 @@ export class HUDController {
       buildFilterBar: id('build-filter-bar'),
       baseContent: id('base-content'),
       armyRow1: id('army-row-1'),
+      armySubsetBtns: id('army-row-1') ? Array.from(id('army-row-1').querySelectorAll('[data-subset]')) : [],
+      armyOrderBtns: id('army-row-1') ? Array.from(id('army-row-1').querySelectorAll('[data-order]')) : [],
+      armySquadBtns: id('army-row-1') ? Array.from(id('army-row-1').querySelectorAll('[data-assign-squad]')) : [],
       armyRow2: id('army-row-2'),
       btnArmyDeselect: id('btn-army-deselect'),
       armyDeselectCnt: id('army-deselect-cnt'),
@@ -885,7 +922,7 @@ export class HUDController {
             Math.abs(dy) > Math.abs(dx) * 1.35 &&
             (!panelRect || e.clientX <= panelRect.right)
           ) {
-            this._cardDrag = null;
+            this._clearCardDrag();
             return;
           }
           const pulledRight = dx > 12 && Math.abs(dx) >= Math.abs(dy) * 0.75;
@@ -898,7 +935,7 @@ export class HUDController {
             Math.abs(dx) > Math.abs(dy) * 1.15 &&
             (!deckRect || e.clientY >= deckRect.top)
           ) {
-            this._cardDrag = null;
+            this._clearCardDrag();
             return;
           }
           const pulledUp = dy < -12 && Math.abs(dy) >= Math.abs(dx) * 0.85;
@@ -911,7 +948,7 @@ export class HUDController {
           this.showToastHtml(
             `Need ${renderCostHtml(d.def.mineralCost, d.def.gasCost || 0)}`
           );
-          this._cardDrag = null;
+          this._clearCardDrag();
           return;
         }
         d.dragging = true;
@@ -973,12 +1010,14 @@ export class HUDController {
           this.cancelTransientModes();
         }
       }
-      this._cardDrag = null;
+      this._clearCardDrag();
     };
 
-    window.addEventListener('pointermove', onCardDragMove, { passive: false });
-    window.addEventListener('pointerup', (e) => onCardDragEnd(e, false));
-    window.addEventListener('pointercancel', (e) => onCardDragEnd(e, true));
+    const onCardDragUp = (e) => onCardDragEnd(e, false);
+    const onCardDragCancel = (e) => onCardDragEnd(e, true);
+    this._onCardDragMove = onCardDragMove;
+    this._onCardDragUp = onCardDragUp;
+    this._onCardDragCancel = onCardDragCancel;
 
     // Army Row 1: Subsets, Orders, Bind, Unit Ability & Big Deselect
     el.btnArmyDeselect?.addEventListener('click', () => this.deselectArmy());
@@ -1116,14 +1155,18 @@ export class HUDController {
         this.closeGuideModal();
       }
     });
-    window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      if (el.guideModal && !el.guideModal.classList.contains('hidden')) {
-        this.closeGuideModal();
-      } else if (el.testSettingsModal && !el.testSettingsModal.classList.contains('hidden')) {
-        this.closeTestSettingsModal();
-      }
-    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Escape') return;
+        if (el.guideModal && !el.guideModal.classList.contains('hidden')) {
+          this.closeGuideModal();
+        } else if (el.testSettingsModal && !el.testSettingsModal.classList.contains('hidden')) {
+          this.closeTestSettingsModal();
+        }
+      },
+      this._eventAbort ? { signal: this._eventAbort.signal } : undefined
+    );
     el.btnPauseResume?.addEventListener('click', () => this.closeGuideModal());
     el.btnPauseQuit?.addEventListener('click', () => {
       this.closeGuideModal();
@@ -1143,8 +1186,9 @@ export class HUDController {
 
     // Keep Settings Fullscreen toggle synced when user exits fullscreen via Back gesture / Escape
     const syncFs = () => this._syncFullscreenToggleDom();
-    document.addEventListener('fullscreenchange', syncFs);
-    document.addEventListener('webkitfullscreenchange', syncFs);
+    const fsOpts = this._eventAbort ? { signal: this._eventAbort.signal } : undefined;
+    document.addEventListener('fullscreenchange', syncFs, fsOpts);
+    document.addEventListener('webkitfullscreenchange', syncFs, fsOpts);
 
     // Testing Game Settings Dock & Modal (hover uncovers/covers, single click opens)
     el.testSettingsDock?.addEventListener('pointerenter', (e) => {
@@ -1298,7 +1342,9 @@ export class HUDController {
     try {
       const raw = window.localStorage?.getItem('starfront_tutorial_done_v1');
       const parsed = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(parsed) ? parsed : []);
+      if (!Array.isArray(parsed)) return new Set();
+      const validIds = new Set(TUTORIAL_PARTS.map((p) => p.id));
+      return new Set(parsed.filter((id) => typeof id === 'string' && validIds.has(id)));
     } catch {
       return new Set();
     }
@@ -1426,11 +1472,42 @@ export class HUDController {
   }
 
   _isDesktopDualPanel() {
+    if (this._dualPanelMq) return this._dualPanelMq.matches;
     return (
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(min-width: 960px) and (min-aspect-ratio: 11/10)').matches
     );
+  }
+
+  _startCardDrag(dragState) {
+    this._clearCardDrag();
+    this._cardDrag = dragState;
+    if (!this._cardDragListenersAttached && typeof window !== 'undefined' && this._onCardDragMove) {
+      this._cardDragListenersAttached = true;
+      window.addEventListener('pointermove', this._onCardDragMove, { passive: false });
+      window.addEventListener('pointerup', this._onCardDragUp);
+      window.addEventListener('pointercancel', this._onCardDragCancel);
+    }
+  }
+
+  _clearCardDrag() {
+    if (this._cardDrag?.card) {
+      this._cardDrag.card.classList.remove('dragging');
+    }
+    this._cardDrag = null;
+    if (this._cardDragListenersAttached && typeof window !== 'undefined' && this._onCardDragMove) {
+      this._cardDragListenersAttached = false;
+      window.removeEventListener('pointermove', this._onCardDragMove, { passive: false });
+      window.removeEventListener('pointerup', this._onCardDragUp);
+      window.removeEventListener('pointercancel', this._onCardDragCancel);
+    }
+  }
+
+  destroy() {
+    this._clearCardDrag();
+    this._cancelActiveHold?.();
+    this._eventAbort?.abort();
   }
 
   _isFullscreenSupported() {
@@ -1630,15 +1707,32 @@ export class HUDController {
       }
     }
 
+    const nextLbl = uiTarget.label || 'TAP HERE';
+    const labelChanged = el.tutorialPointerLabel && el.tutorialPointerLabel.textContent !== nextLbl;
+    const wasHidden = el.tutorialPointer.classList.contains('hidden');
+
+    // Batch layout reads before style/class writes to avoid forced synchronous reflow
     const rect = targetEl.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       el.tutorialPointer.classList.add('hidden');
       return;
     }
 
-    el.tutorialPointer.classList.remove('hidden');
-
     const ring = el.tutorialPointerRing;
+    const tag = el.tutorialPointerTag;
+    const placeBelow = rect.top < window.innerHeight * 0.45;
+
+    if (wasHidden) el.tutorialPointer.classList.remove('hidden');
+    if (labelChanged) el.tutorialPointerLabel.textContent = nextLbl;
+
+    let tagW = this._tutPtrTagSize.w;
+    let tagH = this._tutPtrTagSize.h;
+    if (wasHidden || labelChanged || this._tutPtrTagSize.label !== nextLbl) {
+      tagW = tag.offsetWidth || 84;
+      tagH = tag.offsetHeight || 22;
+      this._tutPtrTagSize = { label: nextLbl, w: tagW, h: tagH };
+    }
+
     const nextRingLeft = `${Math.round(rect.left - 3)}px`;
     const nextRingTop = `${Math.round(rect.top - 3)}px`;
     const nextRingW = `${Math.round(rect.width + 6)}px`;
@@ -1648,18 +1742,9 @@ export class HUDController {
     if (ring.style.width !== nextRingW) ring.style.width = nextRingW;
     if (ring.style.height !== nextRingH) ring.style.height = nextRingH;
 
-    const tag = el.tutorialPointerTag;
-    const nextLbl = uiTarget.label || 'TAP HERE';
-    if (el.tutorialPointerLabel && el.tutorialPointerLabel.textContent !== nextLbl) {
-      el.tutorialPointerLabel.textContent = nextLbl;
-    }
-
-    const placeBelow = rect.top < window.innerHeight * 0.45;
     tag.classList.toggle('below', placeBelow);
     tag.classList.toggle('above', !placeBelow);
 
-    const tagW = tag.offsetWidth || 84;
-    const tagH = tag.offsetHeight || 22;
     const rawLeft = rect.left + rect.width * 0.5 - tagW * 0.5;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - tagW - 8, rawLeft));
     const topPos = placeBelow
@@ -1686,13 +1771,21 @@ export class HUDController {
       return;
     }
 
-    if (el.tutorialMapLabel && el.tutorialMapLabel.textContent !== beacon.label) {
+    const wasHidden = tag.classList.contains('hidden');
+    const labelChanged = el.tutorialMapLabel && el.tutorialMapLabel.textContent !== beacon.label;
+    if (labelChanged) {
       el.tutorialMapLabel.textContent = beacon.label;
     }
-    tag.classList.remove('hidden');
+    if (wasHidden) tag.classList.remove('hidden');
 
-    const tagW = tag.offsetWidth || 100;
-    const tagH = tag.offsetHeight || 34;
+    let tagW = this._tutMapTagSize.w;
+    let tagH = this._tutMapTagSize.h;
+    if (wasHidden || labelChanged || this._tutMapTagSize.label !== beacon.label) {
+      tagW = tag.offsetWidth || 100;
+      tagH = tag.offsetHeight || 34;
+      this._tutMapTagSize = { label: beacon.label, w: tagW, h: tagH };
+    }
+
     const arenaLeft = screenPos.arenaLeft ?? 0;
     const arenaRight = screenPos.arenaRight ?? 360;
     const arenaTop = screenPos.arenaTop ?? 0;
@@ -1726,6 +1819,20 @@ export class HUDController {
     if (mode !== 'ai' && mode !== 'mp' && mode !== 'tutorial' && mode !== 'test') return;
     this.lobbyConfig.mode = mode;
     this._syncLobbyUI();
+  }
+
+  applyInviteRoomCode(code) {
+    const clean = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (clean.length !== 4 || clean === 'AUTO') return false;
+    this._userChoseLobbyMode = true;
+    this.lobbyConfig.mode = 'mp';
+    this.clearMpError();
+    if (this._el.inputRoomCode) {
+      this._el.inputRoomCode.value = clean;
+      this._el.inputRoomCode.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    this._syncLobbyUI();
+    return true;
   }
 
   setOnlineCount(count) {
@@ -1842,12 +1949,24 @@ export class HUDController {
   showLobbyScreen() {
     this.uiState.screen = 'lobby';
     this._endShown = false;
+    this._latestSnapshot = null;
+    this._aiMatchInfo = null;
+    this._clearCardDrag();
+    this._cancelActiveHold?.();
+    this._suppressCardClickUntil = 0;
+    this.uiState.selectedBuildingId = null;
+    this.uiState.allArmyMode = false;
+    this.uiState.selectedUnitTypes.clear();
+    this.uiState.lassoUnitIds = null;
+    this.uiState.selectedUnitIds.clear();
+    this.uiState.hasSelectedArmy = false;
     this.hideHudInfo();
     this.hideCenterReminders();
     this.updateTutorialBanner(null);
     this.cancelTransientModes();
     this.hidePostMatch();
     this.closeGuideModal();
+    this.closeTestSettingsModal();
     this.setTestSettingsState(null);
     this._el.btnIdleWorkers?.classList.add('hidden');
     this._el.lobbyScreen?.classList.remove('hidden');
@@ -1878,6 +1997,10 @@ export class HUDController {
     this._lastTroopCardTap = null;
     this._lastTutPointerSel = null;
     this._lastTutUiTarget = null;
+    this._lastPlacementLabelKey = '';
+    this._lastHudVals = { minerals: null, gas: null, supply: null, energy: null, armyCount: null };
+    this._clearCardDrag();
+    this._cancelActiveHold?.();
     this._testFogEnabled = true;
     this._testInstantBuild = false;
     this._testZeroCost = false;
@@ -2092,6 +2215,8 @@ export class HUDController {
   }
 
   cancelTransientModes() {
+    this._clearCardDrag();
+    this._cancelActiveHold?.();
     this.uiState.placementMode = null;
     this.uiState.targetingAbility = null;
     this.uiState.settingRally = false;
@@ -2099,6 +2224,7 @@ export class HUDController {
     this.setDeckDragCancelVisible(false);
     this.hideHudInfo();
     this._lastBaseSig = '';
+    this._lastPlacementLabelKey = '';
     this._updateOverlayBars();
   }
 
@@ -2226,7 +2352,7 @@ export class HUDController {
         targetEl.classList.remove('hold-charging');
         // Cancel any pending card drag so releasing or drifting after hold never builds/drops
         if (this._cardDrag && this._cardDrag.card === targetEl && !this._cardDrag.dragging) {
-          this._cardDrag = null;
+          this._clearCardDrag();
         }
         this._suppressCardClickUntil =
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 450;
@@ -2508,7 +2634,8 @@ export class HUDController {
 
     const viewerTeam = snapshot.viewerTeam === 1 ? 1 : 0;
     const friendlyUnits = this._getFriendlyUnits(snapshot, viewerTeam);
-    if (this._el.armyTabCount) {
+    if (this._el.armyTabCount && this._lastHudVals.armyCount !== friendlyUnits.length) {
+      this._lastHudVals.armyCount = friendlyUnits.length;
       this._el.armyTabCount.textContent = String(friendlyUnits.length);
     }
 
@@ -2524,10 +2651,6 @@ export class HUDController {
 
     this._updateOverlayBars();
     this._updateIdleWorkerButton(snapshot);
-
-    if (this._lastTutUiTarget) {
-      this._updateTutorialPointer(this._lastTutUiTarget);
-    }
 
     if (
       snapshot.status === MATCH_STATUS.ENDED &&
@@ -2551,14 +2674,27 @@ export class HUDController {
     const supUsed = Math.floor(ts.supplyUsed ?? 0);
     const supCap = Math.floor(ts.supplyCap ?? 0);
     const energy = Math.floor(ts.energy ?? 0);
+    const supStr = `${supUsed}/${supCap}`;
 
-    if (el.hudMinerals) el.hudMinerals.textContent = String(minerals);
-    if (el.hudGas) el.hudGas.textContent = String(gas);
-    if (el.hudSupply) el.hudSupply.textContent = `${supUsed}/${supCap}`;
+    if (el.hudMinerals && this._lastHudVals.minerals !== minerals) {
+      this._lastHudVals.minerals = minerals;
+      el.hudMinerals.textContent = String(minerals);
+    }
+    if (el.hudGas && this._lastHudVals.gas !== gas) {
+      this._lastHudVals.gas = gas;
+      el.hudGas.textContent = String(gas);
+    }
+    if (el.hudSupply && this._lastHudVals.supply !== supStr) {
+      this._lastHudVals.supply = supStr;
+      el.hudSupply.textContent = supStr;
+    }
     if (el.hudSupplyPill) {
       el.hudSupplyPill.classList.toggle('supply-blocked', supUsed >= supCap && supCap < 200);
     }
-    if (el.hudEnergy) el.hudEnergy.textContent = String(energy);
+    if (el.hudEnergy && this._lastHudVals.energy !== energy) {
+      this._lastHudVals.energy = energy;
+      el.hudEnergy.textContent = String(energy);
+    }
 
     // Match clock
     const t = snapshot.time || 0;
@@ -2613,12 +2749,16 @@ export class HUDController {
     // 2 Commander powers
     const isZeroCost = Boolean(snapshot.zeroCost);
     const abilities = faction ? Object.values(faction.commandAbilities || {}) : [];
-    const btns = [el.btnPower0, el.btnPower1];
-    btns.forEach((btn, idx) => {
+    const powerSlots = [
+      [el.btnPower0, el.btnPower0Ico, el.btnPower0Cost],
+      [el.btnPower1, el.btnPower1Ico, el.btnPower1Cost],
+    ];
+    for (let idx = 0; idx < powerSlots.length; idx++) {
+      const [btn, cachedIco, cachedCost] = powerSlots[idx];
       const ab = abilities[idx];
-      if (!btn || !ab) return;
+      if (!btn || !ab) continue;
       const effCost = isZeroCost ? 0 : ab.energyCost;
-      btn.dataset.abilityId = ab.id;
+      if (btn.dataset.abilityId !== ab.id) btn.dataset.abilityId = ab.id;
       btn.classList.toggle('swarm-pwr', factionId === 'swarm');
       btn.classList.toggle('lotus-pwr', factionId === 'lotus');
       const cd = Math.ceil(ts.commandCooldowns?.[ab.id] || 0);
@@ -2631,8 +2771,8 @@ export class HUDController {
       btn.disabled = snapshot.status !== MATCH_STATUS.PLAYING;
       const nextTitle = `${ab.name} (${effCost} Energy): ${ab.description}`;
       if (btn.title !== nextTitle) btn.title = nextTitle;
-      const icoEl = btn.querySelector('.pwr-ico');
-      const costEl = btn.querySelector('.pwr-cost');
+      const icoEl = cachedIco || btn.querySelector('.pwr-ico');
+      const costEl = cachedCost || btn.querySelector('.pwr-cost');
       if (icoEl && icoEl.dataset.icoKey !== ab.icon) {
         icoEl.dataset.icoKey = ab.icon;
         icoEl.innerHTML = renderIcon(ab.icon);
@@ -2645,7 +2785,7 @@ export class HUDController {
             ? `<span>${cd}s</span>`
             : `${renderIcon('energy', 'ico-xs')}<span>${effCost}</span>`;
       }
-    });
+    }
   }
 
   _onCommanderPowerClick(idx) {
@@ -2825,7 +2965,7 @@ export class HUDController {
         card.addEventListener('pointerdown', (e) => {
           if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
           if (card.dataset.locked === '1') return;
-          this._cardDrag = {
+          this._startCardDrag({
             pointerId: e.pointerId ?? 1,
             pointerType: e.pointerType || 'mouse',
             typeId,
@@ -2834,7 +2974,7 @@ export class HUDController {
             startX: e.clientX,
             startY: e.clientY,
             dragging: false,
-          };
+          });
         });
 
         card.addEventListener('click', () => {
@@ -3162,22 +3302,24 @@ export class HUDController {
 
     // Update Inspector DOM in-place so rapid taps never get dropped
     const refs = this._inspectorRefs;
-    const hpCur = Math.ceil(building.hp);
-    const shdCur = Math.ceil(building.shield || 0);
+    const hpCur = Math.max(0, Math.ceil(Number(building.hp) || 0));
+    const maxHp = Math.max(0, Math.ceil(Number(building.maxHp) || 0));
+    const shdCur = Math.max(0, Math.ceil(Number(building.shield) || 0));
+    const maxShd = Math.max(0, Math.ceil(Number(building.maxShield) || 0));
     if (building.isConstructed) {
       const hpHtml =
-        building.maxShield > 0
-          ? `<span class="insp-hp-val">${hpCur}/${building.maxHp}</span><span class="insp-shd-val">${shdCur}/${building.maxShield}</span>`
-          : `<span class="insp-hp-val">${hpCur}/${building.maxHp} HP</span>`;
+        maxShd > 0
+          ? `<span class="insp-hp-val">${hpCur}/${maxHp}</span><span class="insp-shd-val">${shdCur}/${maxShd}</span>`
+          : `<span class="insp-hp-val">${hpCur}/${maxHp} HP</span>`;
       if (refs.hpEl.innerHTML !== hpHtml) {
         refs.hpEl.innerHTML = hpHtml;
       }
       refs.hpEl.title =
-        building.maxShield > 0
-          ? `HP ${hpCur}/${building.maxHp} · Shield ${shdCur}/${building.maxShield}`
-          : `HP ${hpCur}/${building.maxHp}`;
+        maxShd > 0
+          ? `HP ${hpCur}/${maxHp} · Shield ${shdCur}/${maxShd}`
+          : `HP ${hpCur}/${maxHp}`;
     } else {
-      const buildLabel = `${Math.round((building.buildProgress || 0) * 100)}%`;
+      const buildLabel = `${Math.round((Number(building.buildProgress) || 0) * 100)}%`;
       if (refs.hpEl.textContent !== buildLabel) {
         refs.hpEl.textContent = buildLabel;
       }
@@ -3215,17 +3357,26 @@ export class HUDController {
           i === 0 && item.totalTime > 0
             ? ` ${Math.min(99, Math.round(((item.totalTime - item.remaining) / item.totalTime) * 100))}%`
             : '';
-        slot.className = 'queue-slot';
-        slot.disabled = false;
-        slot.dataset.hasItem = '1';
-        slot.title = 'Tap to cancel (100% refund)';
-        slot.innerHTML = `${renderIcon(itemDef?.icon || 'hourglass', 'ico-sm')}<span>${pct}</span>${renderIcon('close', 'ico-sm')}`;
+        const iconKey = itemDef?.icon || 'hourglass';
+        const slotKey = `item:${iconKey}:${pct}`;
+        if (slot.dataset.slotKey !== slotKey) {
+          slot.dataset.slotKey = slotKey;
+          slot.className = 'queue-slot';
+          slot.disabled = false;
+          slot.dataset.hasItem = '1';
+          slot.title = 'Tap to cancel (100% refund)';
+          slot.innerHTML = `${renderIcon(iconKey, 'ico-sm')}<span>${pct}</span>${renderIcon('close', 'ico-sm')}`;
+        }
       } else {
-        slot.className = 'queue-slot empty';
-        slot.disabled = true;
-        slot.dataset.hasItem = '0';
-        slot.title = '';
-        slot.textContent = `${i + 1}`;
+        const emptyKey = `empty:${i}`;
+        if (slot.dataset.slotKey !== emptyKey) {
+          slot.dataset.slotKey = emptyKey;
+          slot.className = 'queue-slot empty';
+          slot.disabled = true;
+          slot.dataset.hasItem = '0';
+          slot.title = '';
+          slot.textContent = `${i + 1}`;
+        }
       }
     }
 
@@ -3278,9 +3429,13 @@ export class HUDController {
           costEl.classList.toggle('cost-done', isDone);
           costEl.classList.toggle('cost-unaffordable', !isDone && !canAfford);
           card.classList.toggle('is-unaffordable', !isDone && !canAfford);
-          costEl.innerHTML = isDone
-            ? `${renderIcon('check', 'ico-sm')}<span>Active</span>`
-            : renderCostHtml(effMin, effGas);
+          const upgCostKey = isDone ? 'done' : `${effMin}:${effGas}`;
+          if (costEl.dataset.costKey !== upgCostKey) {
+            costEl.dataset.costKey = upgCostKey;
+            costEl.innerHTML = isDone
+              ? `${renderIcon('check', 'ico-sm')}<span>Active</span>`
+              : renderCostHtml(effMin, effGas);
+          }
         }
       }
     }
@@ -3636,10 +3791,12 @@ export class HUDController {
   _syncArmyRow1Buttons() {
     const row1 = this._el.armyRow1;
     if (!row1) return;
-    row1.querySelectorAll('[data-subset]').forEach((btn) => {
+    const subsetBtns = this._el.armySubsetBtns?.length ? this._el.armySubsetBtns : row1.querySelectorAll('[data-subset]');
+    subsetBtns.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.subset === this.uiState.subsetMode);
     });
-    row1.querySelectorAll('[data-order]').forEach((btn) => {
+    const orderBtns = this._el.armyOrderBtns?.length ? this._el.armyOrderBtns : row1.querySelectorAll('[data-order]');
+    orderBtns.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.order === this.uiState.orderMode);
     });
 
@@ -3649,7 +3806,8 @@ export class HUDController {
     const friendlyUnits = snap ? this._getFriendlyUnits(snap, vt) : [];
     const selIds = this.uiState.selectedUnitIds;
     const selUnits = selIds && selIds.size > 0 ? friendlyUnits.filter((u) => selIds.has(u.id)) : [];
-    row1.querySelectorAll('[data-assign-squad]').forEach((btn) => {
+    const squadBtns = this._el.armySquadBtns?.length ? this._el.armySquadBtns : row1.querySelectorAll('[data-assign-squad]');
+    squadBtns.forEach((btn) => {
       const tag = btn.dataset.assignSquad;
       const isAssigned = selUnits.length > 0 && selUnits.every((u) => u.squad === tag);
       btn.classList.toggle('active', isAssigned);
@@ -3800,14 +3958,25 @@ export class HUDController {
         const factionId = this._latestSnapshot?.factionId || this.lobbyConfig.playerFaction;
         const bName = getBuildingDef(factionId, pm.buildingTypeId)?.name || pm.buildingTypeId;
         if (el.placementStatusLabel) {
-          if (pm.tileX == null) {
-            el.placementStatusLabel.innerHTML = `${renderIcon('pin', 'ico-sm')}<span>Place ${escapeHtml(bName)} — tap/drag map</span>`;
-          } else if (pm.valid) {
-            el.placementStatusLabel.innerHTML = `${renderIcon('check', 'ico-sm')}<span>${escapeHtml(bName)} (${pm.tileX},${pm.tileY})</span>`;
-          } else {
-            el.placementStatusLabel.innerHTML = `${renderIcon('cancel', 'ico-sm')}<span>${escapeHtml(pm.reason)}</span>`;
+          const nextKey =
+            pm.tileX == null
+              ? `idle:${bName}`
+              : pm.valid
+                ? `ok:${bName}:${pm.tileX},${pm.tileY}`
+                : `err:${pm.reason || ''}`;
+          if (this._lastPlacementLabelKey !== nextKey) {
+            this._lastPlacementLabelKey = nextKey;
+            if (pm.tileX == null) {
+              el.placementStatusLabel.innerHTML = `${renderIcon('pin', 'ico-sm')}<span>Place ${escapeHtml(bName)} — tap/drag map</span>`;
+            } else if (pm.valid) {
+              el.placementStatusLabel.innerHTML = `${renderIcon('check', 'ico-sm')}<span>${escapeHtml(bName)} (${pm.tileX},${pm.tileY})</span>`;
+            } else {
+              el.placementStatusLabel.innerHTML = `${renderIcon('cancel', 'ico-sm')}<span>${escapeHtml(pm.reason)}</span>`;
+            }
           }
         }
+      } else {
+        this._lastPlacementLabelKey = '';
       }
     }
 
@@ -3887,7 +4056,7 @@ export class HUDController {
   openGuideModal(inMatch = false) {
     this.closeTestSettingsModal();
     this._isInMatchGuide = inMatch;
-    this._guideTab = inMatch ? 'settings' : 'howto';
+    this._guideTab = 'settings';
     this._el.inmatchPauseBar?.classList.toggle('hidden', !inMatch);
     if (this._el.guideVersionBadge) {
       this._el.guideVersionBadge.textContent = APP_VERSION_LABEL;
@@ -3895,7 +4064,7 @@ export class HUDController {
     if (this._el.guideModalTitle) {
       this._el.guideModalTitle.innerHTML = inMatch
         ? `${renderIcon('pause', 'ico-sm')}<span>PAUSE &amp; SETTINGS</span>`
-        : `${renderIcon('guide', 'ico-sm')}<span>TECH TREE &amp; HOW TO PLAY</span>`;
+        : `${renderIcon('settings', 'ico-sm')}<span>SETTINGS &amp; TECH</span>`;
     }
     this._renderGuideModalBody();
     this._el.guideModal?.classList.remove('hidden');
@@ -4402,6 +4571,7 @@ export class HUDController {
       sudden_death: 'OVERTIME SUDDEN DEATH',
       tiebreaker: 'TIEBREAKER',
       surrender: 'SURRENDER',
+      disconnect: 'OPPONENT DISCONNECTED',
     };
     const reasonText = reasonMap[snapshot.winReason] || String(snapshot.winReason || 'MATCH ENDED').toUpperCase();
     const durStr = formatClock(endStats?.duration ?? snapshot.time ?? 0);

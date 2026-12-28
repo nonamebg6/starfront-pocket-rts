@@ -427,8 +427,12 @@ function sanitizeSection(srcSec, fallbackSec) {
   const s = srcSec && typeof srcSec === 'object' ? srcSec : fb;
   const rawPad = s.padRoot;
   const padNum = rawPad === null || rawPad === undefined || rawPad === '' ? null : Number(rawPad);
+  const rawLabel =
+    typeof s.label === 'string'
+      ? s.label.replace(/[\r\n\u2028\u2029\x00-\x1f\x7f]/g, ' ').trim().slice(0, 48)
+      : '';
   return {
-    label: typeof s.label === 'string' && s.label.trim() ? s.label.trim().slice(0, 48) : fb.label,
+    label: rawLabel || fb.label,
     padRoot: padNum != null && Number.isFinite(padNum) && padNum >= 40 && padNum <= 1000 ? Math.round(padNum * 100) / 100 : null,
     bass: sanitizeNoteArray(s.bass, 16, fb.bass),
     motif: sanitizeNoteArray(s.motif, 16, fb.motif),
@@ -526,7 +530,10 @@ export function formatPatternsLiteral(patterns) {
     lines.push(`    arrangement: ${fmtStrRow(p.arrangement)},`);
     lines.push('    sections: {');
     for (const [secId, sec] of Object.entries(p.sections)) {
-      const safeLabel = String(sec.label || secId).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safeLabel = String(sec.label || secId)
+        .replace(/[\r\n\u2028\u2029\x00-\x1f\x7f]/g, ' ')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'");
       lines.push(`      ${secId}: {`);
       lines.push(`        label: '${safeLabel}',`);
       lines.push(`        padRoot: ${sec.padRoot === null ? 'null' : sec.padRoot},`);

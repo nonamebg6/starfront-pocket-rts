@@ -71,8 +71,14 @@ export class SoundEngine {
     this._alertPlayingUntil = 0;
     this._alertTimer = null;
     this._stingerCache = new Map(); // id -> { status: 'loading' | 'file' | 'procedural', buffer, url }
+    this._stingerPromises = new Map();
     this._discoveredStingerFiles = null;
     this._manifestProbeStarted = false;
+    this._manifestPromise = null;
+  }
+
+  isContextRunning() {
+    return Boolean(this._ctx && this._ctx.state === 'running');
   }
 
   _hasAudioSupport() {
@@ -175,6 +181,7 @@ export class SoundEngine {
    * Must be called from a user gesture on mobile/desktop browsers to unlock audio.
    */
   unlock() {
+    if (this._muted || this._masterVolume <= 0) return false;
     const ctx = this._ensureContext();
     if (!ctx) return false;
     if (ctx.state === 'suspended' && !this._backgroundSuspended && typeof ctx.resume === 'function') {
@@ -192,6 +199,11 @@ export class SoundEngine {
 
   suspendForBackground() {
     this._backgroundSuspended = true;
+    if (this._alertTimer != null) {
+      clearTimeout(this._alertTimer);
+      this._alertTimer = null;
+    }
+    this._music.suspendForBackground?.();
     if (!this._ctx || typeof this._ctx.suspend !== 'function') return;
     if (this._ctx.state === 'running') {
       try {
@@ -205,14 +217,18 @@ export class SoundEngine {
 
   resumeFromBackground() {
     this._backgroundSuspended = false;
-    if (!this._ctx || typeof this._ctx.resume !== 'function') return;
-    if (this._ctx.state === 'suspended') {
+    if (this._muted || this._masterVolume <= 0) return;
+    if (this._ctx && typeof this._ctx.resume === 'function' && this._ctx.state === 'suspended') {
       try {
         const p = this._ctx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } catch {
         // Ignore
       }
+    }
+    this._music.resumeFromBackground?.();
+    if (this._alertQueue.length > 0) {
+      this._pumpAlertQueue();
     }
   }
 
@@ -243,7 +259,30 @@ export class SoundEngine {
     setNodeGain(this._uiGain, this._uiVolume);
     setNodeGain(this._alertsGain, this._alertsVolume);
     setNodeGain(this._musicGain, this._musicVolume);
-    this._music.setEnabled(!this._muted && this._masterVolume > 0 && this._musicVolume > 0);
+    const audioActive = !this._muted && this._masterVolume > 0;
+    this._music.setEnabled(audioActive && this._musicVolume > 0);
+    if (!audioActive) {
+      if (this._alertTimer != null) {
+        clearTimeout(this._alertTimer);
+        this._alertTimer = null;
+      }
+      this._alertQueue.length = 0;
+      if (this._ctx.state === 'running' && typeof this._ctx.suspend === 'function') {
+        try {
+          const p = this._ctx.suspend();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Ignore
+        }
+      }
+    } else if (!this._backgroundSuspended && this._ctx.state === 'suspended' && typeof this._ctx.resume === 'function') {
+      try {
+        const p = this._ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {
+        // Ignore
+      }
+    }
   }
 
   setMuted(muted) {
@@ -468,7 +507,13 @@ export class SoundEngine {
   }
 
   _canPlayVoice(kind, now, { bypassCooldown = false } = {}) {
-    this._voiceEndTimes = this._voiceEndTimes.filter((end) => end > now);
+    let write = 0;
+    for (let i = 0; i < this._voiceEndTimes.length; i++) {
+      if (this._voiceEndTimes[i] > now) {
+        this._voiceEndTimes[write++] = this._voiceEndTimes[i];
+      }
+    }
+    this._voiceEndTimes.length = write;
     const meta = SFX_BY_ID[kind];
     const priority = meta?.priority ?? 1;
     const cooldown = meta?.cooldownSec ?? DEFAULT_COOLDOWN_SEC;
@@ -561,6 +606,7 @@ export class SoundEngine {
 
   _pumpAlertQueue() {
     if (!this._ctx || this._alertQueue.length === 0) return;
+    if (this._backgroundSuspended || this._ctx.state === 'suspended') return;
     if (this._muted || this._masterVolume <= 0 || this._alertsVolume <= 0) {
       this._alertQueue.length = 0;
       return;
@@ -607,6 +653,13 @@ export class SoundEngine {
       const src = this._ctx.createBufferSource();
       src.buffer = cached.buffer;
       src.connect(this._alertsGain || this._masterGain);
+      src.onended = () => {
+        try {
+          src.disconnect();
+        } catch {
+          // Ignore
+        }
+      };
       src.start(now);
       dur = Math.min(3.5, Math.max(0.15, cached.buffer.duration));
     } else {
@@ -635,51 +688,68 @@ export class SoundEngine {
   _discoverAssetsOnce() {
     if (this._manifestProbeStarted || typeof window === 'undefined') return;
     this._manifestProbeStarted = true;
-    fetchAvailableAudioManifest().then((manifest) => {
-      if (!manifest) return;
-      this._discoveredStingerFiles = manifest.stingers;
-      this._music.setDiscoveredFiles(manifest.music);
-      // Eagerly decode any stinger files that actually exist on disk (zero 404s)
-      for (const id of Object.keys(manifest.stingers)) {
-        if (Object.hasOwn(STINGER_MANIFEST, id) && manifest.stingers[id]?.length > 0) {
-          this._preloadStinger(id);
+    this._manifestPromise = fetchAvailableAudioManifest()
+      .then((manifest) => {
+        if (!manifest) return null;
+        this._discoveredStingerFiles = manifest.stingers;
+        this._music.setDiscoveredFiles(manifest.music);
+        // Eagerly decode any stinger files that actually exist on disk (zero 404s)
+        for (const id of Object.keys(manifest.stingers)) {
+          if (Object.hasOwn(STINGER_MANIFEST, id) && manifest.stingers[id]?.length > 0) {
+            this._preloadStinger(id);
+          }
         }
-      }
-    });
+        return manifest;
+      })
+      .catch(() => null);
   }
 
-  async _preloadStinger(kind) {
+  _preloadStinger(kind) {
     if (!this._ctx || typeof fetch !== 'function') {
       this._stingerCache.set(kind, { status: 'procedural', buffer: null, url: null });
-      return;
+      return Promise.resolve();
     }
+    const existing = this._stingerCache.get(kind);
+    if (existing && existing.status !== 'loading') return Promise.resolve();
+    const inflight = this._stingerPromises.get(kind);
+    if (inflight) return inflight;
+
     const def = STINGER_MANIFEST[kind];
-    if (!def) return;
+    if (!def) return Promise.resolve();
 
     this._stingerCache.set(kind, { status: 'loading', buffer: null, url: null });
-    const candidateFiles =
-      this._discoveredStingerFiles !== null
-        ? Array.isArray(this._discoveredStingerFiles[kind])
-          ? this._discoveredStingerFiles[kind]
-          : []
-        : def.files;
-    const urls = selectPreferredUrls(candidateFiles);
-    for (const url of urls) {
-      try {
-        const res = await fetch(url, { cache: 'no-cache' });
-        if (!res.ok) continue;
-        const arr = await res.arrayBuffer();
-        if (!arr || arr.byteLength < 64) continue;
-        const buffer = await this._ctx.decodeAudioData(arr.slice(0));
-        if (buffer && buffer.duration > 0.05) {
-          this._stingerCache.set(kind, { status: 'file', buffer, url });
-          return;
-        }
-      } catch {
-        // Missing optional file
+    const task = (async () => {
+      if (this._manifestPromise) {
+        await this._manifestPromise;
       }
-    }
-    this._stingerCache.set(kind, { status: 'procedural', buffer: null, url: null });
+      const candidateFiles =
+        this._discoveredStingerFiles !== null
+          ? Array.isArray(this._discoveredStingerFiles[kind])
+            ? this._discoveredStingerFiles[kind]
+            : []
+          : def.files;
+      const urls = selectPreferredUrls(candidateFiles);
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { cache: 'default' });
+          if (!res.ok) continue;
+          const arr = await res.arrayBuffer();
+          if (!arr || arr.byteLength < 64) continue;
+          const buffer = await this._ctx.decodeAudioData(arr.slice(0));
+          if (buffer && buffer.duration > 0.05) {
+            this._stingerCache.set(kind, { status: 'file', buffer, url });
+            return;
+          }
+        } catch {
+          // Missing optional file
+        }
+      }
+      this._stingerCache.set(kind, { status: 'procedural', buffer: null, url: null });
+    })().finally(() => {
+      this._stingerPromises.delete(kind);
+    });
+    this._stingerPromises.set(kind, task);
+    return task;
   }
 
   /**

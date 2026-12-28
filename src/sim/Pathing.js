@@ -105,6 +105,27 @@ const DIRS = [
   [-1, -1, Math.SQRT2],
 ];
 
+const LOS_OFFSETS = new Int8Array([0, 0, 4, 0, -4, 0, 0, 4, 0, -4]);
+const OCTILE_DIAG_MINUS_1 = Math.SQRT2 - 1;
+const SPATIAL_CELL_SIZE = 60;
+const SPATIAL_COLS = Math.ceil(WORLD_WIDTH / SPATIAL_CELL_SIZE);
+const SPATIAL_ROWS = Math.ceil(WORLD_HEIGHT / SPATIAL_CELL_SIZE);
+
+function octileDist(dc, dr) {
+  const ac = dc < 0 ? -dc : dc;
+  const ar = dr < 0 ? -dr : dr;
+  return ac > ar ? ac + OCTILE_DIAG_MINUS_1 * ar : ar + OCTILE_DIAG_MINUS_1 * ac;
+}
+
+function hashEntityId(id) {
+  const s = String(id || '');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 31 + s.charCodeAt(i)) | 0;
+  }
+  return h < 0 ? -h : h;
+}
+
 export class Pathing {
   constructor(map) {
     this.map = map;
@@ -136,6 +157,7 @@ export class Pathing {
     this._parent = new Int32Array(this.tileCount);
     this._closed = new Uint8Array(this.tileCount);
     this._bfsVisited = new Uint8Array(this.tileCount);
+    this._spatialBuckets = Array.from({ length: SPATIAL_COLS * SPATIAL_ROWS }, () => []);
   }
 
   updateGrid(world) {
@@ -209,17 +231,10 @@ export class Pathing {
       const t = i / steps;
       const px = ax + dx * t;
       const py = ay + dy * t;
-      // Check center and a small lateral safety band so units don't clip corners
-      const offsets = [
-        [0, 0],
-        [4, 0],
-        [-4, 0],
-        [0, 4],
-        [0, -4],
-      ];
-      for (const [ox, oy] of offsets) {
-        const col = Math.floor((px + ox) / TILE_SIZE);
-        const row = Math.floor((py + oy) / TILE_SIZE);
+      // Check center and a small lateral safety band so units don't clip corners (zero allocations)
+      for (let o = 0; o < LOS_OFFSETS.length; o += 2) {
+        const col = Math.floor((px + LOS_OFFSETS[o]) / TILE_SIZE);
+        const row = Math.floor((py + LOS_OFFSETS[o + 1]) / TILE_SIZE);
         if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) return false;
         if (grid[row * this.cols + col] !== 0) return false;
       }
@@ -265,13 +280,19 @@ export class Pathing {
       ? [rawGoalCol, rawGoalRow]
       : this._findNearestWalkableTile(grid, rawGoalCol, rawGoalRow);
 
+    const finalGoalX = goalWasWalkable ? clamp(goalX, 8, WORLD_WIDTH - 8) : (goalCol + 0.5) * TILE_SIZE;
+    const finalGoalY = goalWasWalkable ? clamp(goalY, 8, WORLD_HEIGHT - 8) : (goalRow + 0.5) * TILE_SIZE;
+
     if (startCol === goalCol && startRow === goalRow) {
-      return [
-        {
-          x: goalWasWalkable ? clamp(goalX, 8, WORLD_WIDTH - 8) : (goalCol + 0.5) * TILE_SIZE,
-          y: goalWasWalkable ? clamp(goalY, 8, WORLD_HEIGHT - 8) : (goalRow + 0.5) * TILE_SIZE,
-        },
-      ];
+      return [{ x: finalGoalX, y: finalGoalY }];
+    }
+
+    // Fast straight-line path shortcut when unobstructed
+    if (
+      grid[startRow * this.cols + startCol] === 0 &&
+      this._hasLineOfSight(grid, startX, startY, finalGoalX, finalGoalY)
+    ) {
+      return [{ x: finalGoalX, y: finalGoalY }];
     }
 
     const startIdx = startRow * this.cols + startCol;
@@ -283,7 +304,7 @@ export class Pathing {
     this._closed.fill(0);
 
     this._gScore[startIdx] = 0;
-    const hStart = Math.hypot(goalCol - startCol, goalRow - startRow);
+    const hStart = octileDist(goalCol - startCol, goalRow - startRow);
     this._heap.push(startIdx, hStart);
 
     let found = false;
@@ -323,7 +344,7 @@ export class Pathing {
         if (tentativeG < this._gScore[nIdx]) {
           this._gScore[nIdx] = tentativeG;
           this._parent[nIdx] = curr;
-          const h = Math.hypot(goalCol - nc, goalRow - nr);
+          const h = octileDist(goalCol - nc, goalRow - nr);
           this._heap.push(nIdx, tentativeG + h);
         }
       }
@@ -408,7 +429,9 @@ export class Pathing {
     }
 
     // Resolve overlap against blocking buildings (ignoring friendly auto-lowering depots)
-    for (const b of world.entities) {
+    const buildings = world._buildings || world.entities;
+    for (let i = 0; i < buildings.length; i++) {
+      const b = buildings[i];
       if (b.kind !== ENTITY_KINDS.BUILDING || b.isDead || b.hp <= 0) continue;
       if (b.autoLowersForAllies && b.team === unit.team) continue;
 
@@ -446,11 +469,25 @@ export class Pathing {
   }
 
   stepMovement(world, dt, getEffectiveSpeed) {
-    const units = [];
-    for (const e of world.entities) {
-      if (e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0) {
-        units.push(e);
+    const units = world._units || [];
+    if (!world._units) {
+      for (const e of world.entities) {
+        if (e.kind === ENTITY_KINDS.UNIT && !e.isDead && e.hp > 0) {
+          units.push(e);
+        }
       }
+    }
+
+    // Build spatial hash buckets once per tick for O(1) neighbor boids queries
+    const buckets = this._spatialBuckets;
+    for (let b = 0; b < buckets.length; b++) {
+      buckets[b].length = 0;
+    }
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      const cx = clamp((u.x / SPATIAL_CELL_SIZE) | 0, 0, SPATIAL_COLS - 1);
+      const cy = clamp((u.y / SPATIAL_CELL_SIZE) | 0, 0, SPATIAL_ROWS - 1);
+      buckets[cy * SPATIAL_COLS + cx].push(i);
     }
 
     // 1. Desired velocity along path + boids local separation steering
@@ -488,7 +525,7 @@ export class Pathing {
           if (needReplan) {
             u.path = this.findPath(u.team, u.x, u.y, target.x, target.y);
             u._pathGoal = { x: target.x, y: target.y };
-            u._repathTimer = 0.45;
+            u._repathTimer = 0.42 + (hashEntityId(u.id) % 6) * 0.04;
           }
           u._repathTimer -= dt;
 
@@ -512,29 +549,45 @@ export class Pathing {
         }
       }
 
-      // Local boids separation from nearby units on the same plane (ground vs air)
+      // Local boids separation from nearby units via 3x3 spatial cell neighborhood
       let sepX = 0;
       let sepY = 0;
       if (speed > 0) {
         const uRad = u.radius || 9;
-        for (let j = 0; j < units.length; j++) {
-          if (i === j) continue;
-          const other = units[j];
-          if (Boolean(other.isFlying) !== Boolean(u.isFlying)) continue;
-          const minSep = uRad + (other.radius || 9) + 2;
-          const dx = u.x - other.x;
-          const dy = u.y - other.y;
-          const dSq = dx * dx + dy * dy;
-          if (dSq < minSep * minSep) {
-            if (dSq > 0.001) {
-              const d = Math.sqrt(dSq);
-              const strength = (minSep - d) / minSep;
-              sepX += (dx / d) * strength;
-              sepY += (dy / d) * strength;
-            } else {
-              const baseAngle = i < j ? (i * 1.618 + j) % 6.283 : (j * 1.618 + i) % 6.283 + Math.PI;
-              sepX += Math.cos(baseAngle) * 0.5;
-              sepY += Math.sin(baseAngle) * 0.5;
+        const uFly = Boolean(u.isFlying);
+        const cx = clamp((u.x / SPATIAL_CELL_SIZE) | 0, 0, SPATIAL_COLS - 1);
+        const cy = clamp((u.y / SPATIAL_CELL_SIZE) | 0, 0, SPATIAL_ROWS - 1);
+        const minCx = cx > 0 ? cx - 1 : 0;
+        const maxCx = cx < SPATIAL_COLS - 1 ? cx + 1 : SPATIAL_COLS - 1;
+        const minCy = cy > 0 ? cy - 1 : 0;
+        const maxCy = cy < SPATIAL_ROWS - 1 ? cy + 1 : SPATIAL_ROWS - 1;
+
+        for (let ny = minCy; ny <= maxCy; ny++) {
+          const rowOff = ny * SPATIAL_COLS;
+          for (let nx = minCx; nx <= maxCx; nx++) {
+            const cell = buckets[rowOff + nx];
+            for (let k = 0; k < cell.length; k++) {
+              const j = cell[k];
+              if (i === j) continue;
+              const other = units[j];
+              if (Boolean(other.isFlying) !== uFly) continue;
+              const minSep = uRad + (other.radius || 9) + 2;
+              const dx = u.x - other.x;
+              const dy = u.y - other.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < minSep * minSep) {
+                if (dSq > 0.001) {
+                  const d = Math.sqrt(dSq);
+                  const strength = (minSep - d) / minSep;
+                  sepX += (dx / d) * strength;
+                  sepY += (dy / d) * strength;
+                } else {
+                  const baseAngle =
+                    i < j ? (i * 1.618 + j) % 6.283 : ((j * 1.618 + i) % 6.283) + Math.PI;
+                  sepX += Math.cos(baseAngle) * 0.5;
+                  sepY += Math.sin(baseAngle) * 0.5;
+                }
+              }
             }
           }
         }
@@ -585,15 +638,21 @@ export class Pathing {
 
     const bz = this.map.buildZones[team];
     const expR = this.map.buildZones.expansionRadiusTiles ?? 6;
-    const friendlyMainBases = world.entities.filter(
-      (e) =>
+    const allBuildings = world._buildings || world.entities;
+    const friendlyMainBases = [];
+    for (let i = 0; i < allBuildings.length; i++) {
+      const e = allBuildings[i];
+      if (
         e.kind === ENTITY_KINDS.BUILDING &&
         !e.isDead &&
         e.hp > 0 &&
         e.team === team &&
         e.isMainBase &&
         e.isConstructed
-    );
+      ) {
+        friendlyMainBases.push(e);
+      }
+    }
 
     if (buildingDef.isGasExtractor) {
       const geyser = world.resources.find(
@@ -609,26 +668,7 @@ export class Pathing {
         return { ok: false, reason: 'Must place on an open gas geyser' };
       }
 
-      const occupied = world.entities.some(
-        (e) =>
-          e.kind === ENTITY_KINDS.BUILDING &&
-          !e.isDead &&
-          e.hp > 0 &&
-          rectsOverlap(
-            e.tileX,
-            e.tileY,
-            e.tileW,
-            e.tileH,
-            geyser.tileX,
-            geyser.tileY,
-            geyser.tileW,
-            geyser.tileH
-          )
-      );
-      if (occupied) {
-        return { ok: false, reason: 'Geyser already has an extractor' };
-      }
-
+      // Check territory & Fog of War BEFORE checking dynamic geyser occupancy (prevents FoW scouting oracle)
       const inBuildZone =
         geyser.tileY >= bz.minRow && geyser.tileY + geyser.tileH - 1 <= bz.maxRow;
       const nearBase = friendlyMainBases.some((base) => {
@@ -653,18 +693,37 @@ export class Pathing {
         return { ok: false, reason: 'Requires vision to build outside home zone' };
       }
 
+      const occupied = allBuildings.some(
+        (e) =>
+          e.kind === ENTITY_KINDS.BUILDING &&
+          !e.isDead &&
+          e.hp > 0 &&
+          rectsOverlap(
+            e.tileX,
+            e.tileY,
+            e.tileW,
+            e.tileH,
+            geyser.tileX,
+            geyser.tileY,
+            geyser.tileW,
+            geyser.tileH
+          )
+      );
+      if (occupied) {
+        return { ok: false, reason: 'Geyser already has an extractor' };
+      }
+
       return { ok: true, geyser, tileX: geyser.tileX, tileY: geyser.tileY };
     }
 
     const w = buildingDef.tileW;
     const h = buildingDef.tileH;
 
-    // Bounds check (0..26, 0..47)
+    // 1. Static checks first (bounds, blocked terrain, static resources)
     if (tileX < 0 || tileY < 0 || tileX + w > this.cols || tileY + h > this.rows) {
       return { ok: false, reason: 'Out of map bounds' };
     }
 
-    // No blockedTiles overlap
     if (this.map.blockedTiles) {
       for (const rect of this.map.blockedTiles) {
         if (rectsOverlap(tileX, tileY, w, h, rect.col, rect.row, rect.w, rect.h)) {
@@ -673,15 +732,6 @@ export class Pathing {
       }
     }
 
-    // No building overlap
-    for (const e of world.entities) {
-      if (e.kind !== ENTITY_KINDS.BUILDING || e.isDead || e.hp <= 0) continue;
-      if (rectsOverlap(tileX, tileY, w, h, e.tileX, e.tileY, e.tileW, e.tileH)) {
-        return { ok: false, reason: 'Overlaps existing structure' };
-      }
-    }
-
-    // No resource overlap + mineral-lane protection
     for (const r of world.resources) {
       if (rectsOverlap(tileX, tileY, w, h, r.tileX, r.tileY, r.tileW, r.tileH)) {
         return { ok: false, reason: 'Overlaps resource node' };
@@ -694,7 +744,7 @@ export class Pathing {
       }
     }
 
-    // Territory check
+    // 2. Territory & Fog-of-War vision checks BEFORE dynamic entity overlap (prevents FoW scouting oracle)
     const inBuildZone = tileY >= bz.minRow && tileY + h - 1 <= bz.maxRow;
     const cx = (tileX + w / 2) * TILE_SIZE;
     const cy = (tileY + h / 2) * TILE_SIZE;
@@ -716,37 +766,72 @@ export class Pathing {
       return { ok: false, reason: 'Requires vision to build outside home zone' };
     }
 
-    if (inBuildZone || nearFriendlyBase) {
-      return { ok: true, tileX, tileY };
-    }
-
-    // Main base expansion rule: walkable 3x3 spot within 7 tiles of a gold_mineral node if no enemy combat unit within 90px
-    if (buildingDef.isMainBase) {
-      const nearGold = world.resources.some(
+    const isGoldExpansionSpot =
+      !inBuildZone &&
+      !nearFriendlyBase &&
+      buildingDef.isMainBase &&
+      world.resources.some(
         (r) =>
           r.kind === 'gold_mineral' &&
           rectChebyshevDist(tileX, tileY, w, h, r.tileX, r.tileY, r.tileW, r.tileH) <= 7
       );
-      if (!nearGold) {
-        return { ok: false, reason: 'Expansion HQ must be within 7 tiles of gold minerals' };
-      }
 
-      const enemyThreat = world.entities.some(
-        (e) =>
-          e.kind === ENTITY_KINDS.UNIT &&
-          !e.isDead &&
-          e.hp > 0 &&
-          e.team !== team &&
-          !e.isWorker &&
-          Math.hypot(e.x - cx, e.y - cy) <= 90
-      );
-      if (enemyThreat) {
-        return { ok: false, reason: 'Enemy combat units contesting expansion' };
-      }
+    if (!inBuildZone && !nearFriendlyBase && !isGoldExpansionSpot) {
+      return {
+        ok: false,
+        reason: buildingDef.isMainBase
+          ? 'Expansion HQ must be within 7 tiles of gold minerals'
+          : 'Outside buildable territory',
+      };
+    }
 
+    // 3. Dynamic checks: existing buildings & enemy unit obstruction (only checked after territory/vision pass)
+    for (let i = 0; i < allBuildings.length; i++) {
+      const e = allBuildings[i];
+      if (e.kind !== ENTITY_KINDS.BUILDING || e.isDead || e.hp <= 0) continue;
+      if (rectsOverlap(tileX, tileY, w, h, e.tileX, e.tileY, e.tileW, e.tileH)) {
+        return { ok: false, reason: 'Overlaps existing structure' };
+      }
+    }
+
+    // Prevent dropping buildings directly onto visible enemy ground units (stops Sieged/Burrowed displacement exploit)
+    const rx = tileX * TILE_SIZE;
+    const ry = tileY * TILE_SIZE;
+    const rw = w * TILE_SIZE;
+    const rh = h * TILE_SIZE;
+    const allUnits = world._units || world.entities;
+    for (let i = 0; i < allUnits.length; i++) {
+      const u = allUnits[i];
+      if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.hp <= 0 || u.team === team || u.isFlying) {
+        continue;
+      }
+      const r = u.radius || 9;
+      if (u.x + r > rx && u.x - r < rx + rw && u.y + r > ry && u.y - r < ry + rh) {
+        if (!world.fog || world.fog.isWorldVisibleToTeam(team, u.x, u.y)) {
+          return { ok: false, reason: 'Blocked by enemy units' };
+        }
+      }
+    }
+
+    if (inBuildZone || nearFriendlyBase) {
       return { ok: true, tileX, tileY };
     }
 
-    return { ok: false, reason: 'Outside buildable territory' };
+    // Main base expansion rule: no visible enemy combat unit within 90px
+    const enemyThreat = allUnits.some(
+      (e) =>
+        e.kind === ENTITY_KINDS.UNIT &&
+        !e.isDead &&
+        e.hp > 0 &&
+        e.team !== team &&
+        !e.isWorker &&
+        (!world.fog || world.fog.isWorldVisibleToTeam(team, e.x, e.y)) &&
+        Math.hypot(e.x - cx, e.y - cy) <= 90
+    );
+    if (enemyThreat) {
+      return { ok: false, reason: 'Enemy combat units contesting expansion' };
+    }
+
+    return { ok: true, tileX, tileY };
   }
 }

@@ -154,11 +154,22 @@ function getTeamHq(world, team) {
 }
 
 function getNearestResource(world, kind, nearX, nearY) {
-  return (
-    (world?.resources || [])
-      .filter((r) => r.kind === kind && (r.amount == null || r.amount > 0))
-      .sort((a, b) => Math.hypot(a.x - nearX, a.y - nearY) - Math.hypot(b.x - nearX, b.y - nearY))[0] || null
-  );
+  const resources = world?.resources;
+  if (!resources || resources.length === 0) return null;
+  let best = null;
+  let bestDistSq = Infinity;
+  for (let i = 0; i < resources.length; i++) {
+    const r = resources[i];
+    if (r.kind !== kind || (r.amount != null && r.amount <= 0)) continue;
+    const dx = r.x - nearX;
+    const dy = r.y - nearY;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      best = r;
+    }
+  }
+  return best;
 }
 
 function findTeamBuilding(world, team, typeId) {
@@ -436,6 +447,7 @@ export class TutorialController {
     this._mineralHarvestCmdTime = 0;
     this._goldHarvestWorkerIds = [];
     this._lastUiState = null;
+    this._beaconCache = null;
 
     this.steps = this._buildStepsForPart(this.part.id);
     if (typeof this.steps[0]?.onEnter === 'function') {
@@ -444,22 +456,36 @@ export class TutorialController {
   }
 
   _beaconNearHq(w, buildingTypeId, dxPx, dyPx, label) {
+    let bldgCount = 0;
+    const entities = w?.entities || [];
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.kind === ENTITY_KINDS.BUILDING && !e.isDead) bldgCount++;
+    }
+    const cacheKey = `${buildingTypeId}:${bldgCount}:${label}`;
+    if (this._beaconCache && this._beaconCache.key === cacheKey) {
+      return this._beaconCache.value;
+    }
     const spot = findOpenTileNearHq(w, 0, buildingTypeId, []);
+    let result;
     if (spot) {
       const f = getFaction(this.playerFaction);
       const bDef = f?.buildings?.[buildingTypeId];
-      return {
+      result = {
         x: (spot.tileX + (bDef?.tileW || 2) * 0.5) * TILE_SIZE,
         y: (spot.tileY + (bDef?.tileH || 2) * 0.5) * TILE_SIZE,
         label,
       };
+    } else {
+      const hq = getTeamHq(w, 0);
+      result = {
+        x: clamp((hq?.x ?? 270) + dxPx, 40, WORLD_WIDTH - 40),
+        y: clamp((hq?.y ?? 840) + dyPx, 40, WORLD_HEIGHT - 40),
+        label,
+      };
     }
-    const hq = getTeamHq(w, 0);
-    return {
-      x: clamp((hq?.x ?? 270) + dxPx, 40, WORLD_WIDTH - 40),
-      y: clamp((hq?.y ?? 840) + dyPx, 40, WORLD_HEIGHT - 40),
-      label,
-    };
+    this._beaconCache = { key: cacheKey, value: result };
+    return result;
   }
 
   _guideBuild(uiState, buildingTypeId, requiredFilter = null) {

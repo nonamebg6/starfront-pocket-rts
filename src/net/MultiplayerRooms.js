@@ -3,10 +3,26 @@ import { GameWorld } from '../sim/GameWorld.js';
 import { getRandomFactionId, resolveFactionId } from '../data/factions.js';
 import { getRandomMapId, resolveMapId } from '../data/maps.js';
 
+import { MAX_SEND_BUFFER } from './WsProtocol.js';
+
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // Excludes O and I to prevent O/0 and I/1 confusion
 const TICK_MS = 50; // 20 Hz simulation loop
 const TICK_DT = 0.05;
 const PING_INTERVAL_MS = 25000; // Keep WebSocket connections alive through cloud reverse proxies
+
+function packFogGridBase64(fogGrid) {
+  if (!fogGrid || !fogGrid.length) return '';
+  const byteLen = Math.ceil(fogGrid.length / 4);
+  const packed = Buffer.allocUnsafe(byteLen);
+  for (let i = 0, b = 0; i < fogGrid.length; i += 4, b++) {
+    const v0 = (fogGrid[i] || 0) & 3;
+    const v1 = (fogGrid[i + 1] || 0) & 3;
+    const v2 = (fogGrid[i + 2] || 0) & 3;
+    const v3 = (fogGrid[i + 3] || 0) & 3;
+    packed[b] = v0 | (v1 << 2) | (v2 << 4) | (v3 << 6);
+  }
+  return packed.toString('base64');
+}
 
 function normalizeFaction(factionId) {
   return resolveFactionId(factionId);
@@ -47,6 +63,7 @@ export class MultiplayerRooms {
     this.maxMessagesPerSec = opts.maxMessagesPerSec ?? 60;
     this.maxRoomActionsPer10s = opts.maxRoomActionsPer10s ?? 12;
     this.idleRoomTimeoutMs = opts.idleRoomTimeoutMs ?? 15 * 60 * 1000;
+    this.endedRoomTimeoutMs = opts.endedRoomTimeoutMs ?? 5 * 60 * 1000;
     this.pongTimeoutMs = opts.pongTimeoutMs ?? 60 * 1000;
 
     this._pingInterval = setInterval(() => {
@@ -83,6 +100,20 @@ export class MultiplayerRooms {
           } else {
             this.rooms.delete(room.code);
           }
+        } else if (room.endedAt && now - room.endedAt > this.endedRoomTimeoutMs) {
+          this._stopRoomLoop(room);
+          for (const c of room.clients) {
+            if (c) {
+              c.roomCode = null;
+              c.team = null;
+              this._send(c, {
+                type: 'error',
+                code: 'ROOM_EXPIRED',
+                message: 'Finished match room expired',
+              });
+            }
+          }
+          this.rooms.delete(room.code);
         }
       }
     }, PING_INTERVAL_MS);
@@ -181,6 +212,14 @@ export class MultiplayerRooms {
   }
 
   _handleMessage(client, msg) {
+    if (typeof msg.type !== 'string') {
+      this._send(client, {
+        type: 'error',
+        code: 'UNKNOWN_TYPE',
+        message: 'Invalid message type',
+      });
+      return;
+    }
     switch (msg.type) {
       case 'create_room':
         this._onCreateRoom(client, msg);
@@ -351,6 +390,16 @@ export class MultiplayerRooms {
     client.faction = faction;
     client.randomFaction = randomFaction;
 
+    // Check room capacity BEFORE popping opponent so a queued player is never silently dropped
+    if (this.rooms.size >= this.maxRooms) {
+      this._send(client, {
+        type: 'error',
+        code: 'SERVER_BUSY',
+        message: 'Server room capacity reached; try again shortly',
+      });
+      return;
+    }
+
     // Pop first still-connected waiting opponent
     let opponent = null;
     while (this.quickMatchQueue.length > 0) {
@@ -381,21 +430,14 @@ export class MultiplayerRooms {
       return;
     }
 
-    if (this.rooms.size >= this.maxRooms) {
-      this._send(client, {
-        type: 'error',
-        code: 'SERVER_BUSY',
-        message: 'Server room capacity reached; try again shortly',
-      });
-      return;
-    }
-
     // Quick Match always picks a random arena map
     const chosenMapId = getRandomMapId();
     let code;
     try {
       code = generateRoomCode(this.rooms);
     } catch {
+      opponent.inQueue = true;
+      this.quickMatchQueue.unshift(opponent);
       this._send(client, {
         type: 'error',
         code: 'SERVER_BUSY',
@@ -453,6 +495,7 @@ export class MultiplayerRooms {
       team1Faction,
       mapId: room.mapId,
     });
+    room.endedAt = null;
     room.rematchVotes.clear();
 
     const startBase = {
@@ -485,21 +528,43 @@ export class MultiplayerRooms {
     this._broadcastTeamSnapshots(room);
 
     if (room.world.status === 'ended') {
+      room.endedAt = Date.now();
       this._stopRoomLoop(room);
     }
+  }
+
+  _prepareWireSnapshot(snap) {
+    if (!snap || !snap.fogGrid) return snap;
+    const { fogGrid, ...rest } = snap;
+    return {
+      ...rest,
+      fogGridLen: fogGrid.length,
+      fogGridB64: packFogGridBase64(fogGrid),
+    };
   }
 
   _broadcastTeamSnapshots(room) {
     if (!room.world) return;
     const c0 = room.clients[0];
     const c1 = room.clients[1];
+    const isEnded = room.world.status === 'ended';
 
-    if (c0 && !c0.closed && !c0.ws.closed) {
-      const snap0 = room.world.serializeForTeam(0);
+    if (
+      c0 &&
+      !c0.closed &&
+      !c0.ws.closed &&
+      (isEnded || (c0.ws.socket?.writableLength || 0) < MAX_SEND_BUFFER * 0.5)
+    ) {
+      const snap0 = this._prepareWireSnapshot(room.world.serializeForTeam(0));
       this._send(c0, { type: 'state', snapshot: snap0 });
     }
-    if (c1 && !c1.closed && !c1.ws.closed) {
-      const snap1 = room.world.serializeForTeam(1);
+    if (
+      c1 &&
+      !c1.closed &&
+      !c1.ws.closed &&
+      (isEnded || (c1.ws.socket?.writableLength || 0) < MAX_SEND_BUFFER * 0.5)
+    ) {
+      const snap1 = this._prepareWireSnapshot(room.world.serializeForTeam(1));
       this._send(c1, { type: 'state', snapshot: snap1 });
     }
   }
@@ -541,6 +606,7 @@ export class MultiplayerRooms {
     this._send(client, { type: 'cmd_ack', ok, reason });
 
     if (room.world.status === 'ended') {
+      room.endedAt = Date.now();
       this._broadcastTeamSnapshots(room);
       this._stopRoomLoop(room);
     }
@@ -550,6 +616,8 @@ export class MultiplayerRooms {
     if (!client.roomCode || (client.team !== 0 && client.team !== 1)) return;
     const room = this.rooms.get(client.roomCode);
     if (!room || !room.clients[0] || !room.clients[1]) return;
+    if (!room.world || room.world.status !== 'ended') return;
+    if (room.rematchVotes.has(client.team)) return;
 
     room.rematchVotes.add(client.team);
     const other = room.clients[1 - client.team];
@@ -601,10 +669,16 @@ export class MultiplayerRooms {
 
     const other = room.clients[0] || room.clients[1];
     if (other && !other.closed && !other.ws.closed) {
+      const otherTeam = other.team;
+      const matchWasPlaying = Boolean(room.world && room.world.status === 'playing');
       other.roomCode = null;
       other.team = null;
       if (notifyOpponent) {
-        this._send(other, { type: 'opponent_left', code: room.code });
+        this._send(other, {
+          type: 'opponent_left',
+          code: room.code,
+          ...(matchWasPlaying ? { winnerTeam: otherTeam, winReason: 'disconnect' } : {}),
+        });
       }
     }
 

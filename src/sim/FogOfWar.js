@@ -21,6 +21,8 @@ export class FogOfWar {
 
     // Map<entityId, { id, typeId, factionId, team, tileX, tileY, tileW, tileH, x, y }>
     this.ghostBuildings = [new Map(), new Map()];
+    this._aliveEnemyBuildingIds = new Set();
+    this.version = 1;
   }
 
   _revealCircle(grid, wx, wy, radius) {
@@ -52,6 +54,7 @@ export class FogOfWar {
 
   setEnabled(enabled, world = null) {
     this.enabled = Boolean(enabled);
+    this.version += 1;
     if (!this.enabled) {
       for (let team = 0; team < 2; team++) {
         this.grids[team].fill(FOG_STATE.VISIBLE);
@@ -77,6 +80,9 @@ export class FogOfWar {
       return;
     }
 
+    // Keep lightweight change detection via version bump whenever fog updates
+    this.version += 1;
+
     for (let team = 0; team < 2; team++) {
       const grid = this.grids[team];
       // Reset previously visible tiles back to EXPLORED.
@@ -85,16 +91,21 @@ export class FogOfWar {
           grid[i] = FOG_STATE.EXPLORED;
         }
       }
+    }
 
-      // Friendly units and structures reveal their sightRange.
-      for (const entity of world.entities) {
-        if (entity.isDead || entity.hp <= 0) continue;
-        if (entity.team !== team) continue;
-        const sight = entity.sightRange || 0;
-        if (sight > 0) {
-          this._revealCircle(grid, entity.x, entity.y, sight);
-        }
+    // Single pass over world.entities for both teams
+    const entities = world.entities;
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
+      if (entity.isDead || entity.hp <= 0) continue;
+      const sight = entity.sightRange || 0;
+      if (sight > 0 && (entity.team === 0 || entity.team === 1)) {
+        this._revealCircle(this.grids[entity.team], entity.x, entity.y, sight);
       }
+    }
+
+    for (let team = 0; team < 2; team++) {
+      const grid = this.grids[team];
 
       // Captured Watchtower grants vision to its owner.
       if (world.watchtower && world.watchtower.ownerTeam === team) {
@@ -108,7 +119,8 @@ export class FogOfWar {
 
       // Active temporary vision zones (scanner_sweep / watcher_spore).
       if (world.visionZones) {
-        for (const vz of world.visionZones) {
+        for (let i = 0; i < world.visionZones.length; i++) {
+          const vz = world.visionZones[i];
           if (vz.team === team && vz.remaining > 0) {
             this._revealCircle(grid, vz.x, vz.y, vz.radius);
           }
@@ -117,7 +129,8 @@ export class FogOfWar {
 
       // Active brief shooter reveals when units fire from Fog of War.
       if (world.firingReveals) {
-        for (const fr of world.firingReveals) {
+        for (let i = 0; i < world.firingReveals.length; i++) {
+          const fr = world.firingReveals[i];
           if (fr.team === team && fr.remaining > 0) {
             this._revealCircle(grid, fr.x, fr.y, fr.radius);
           }
@@ -145,17 +158,20 @@ export class FogOfWar {
 
   _updateGhostsForTeam(team, world) {
     const ghosts = this.ghostBuildings[team];
-    const aliveEnemyBuildings = new Map();
+    const aliveIds = this._aliveEnemyBuildingIds;
+    aliveIds.clear();
 
-    for (const entity of world.entities) {
+    const list = world._buildings || world.entities;
+    for (let i = 0; i < list.length; i++) {
+      const entity = list[i];
       if (
         entity.kind === ENTITY_KINDS.BUILDING &&
         !entity.isDead &&
         entity.hp > 0 &&
         entity.team !== team
       ) {
-        aliveEnemyBuildings.set(entity.id, entity);
-        if (this._isBuildingSeen(team, entity)) {
+        aliveIds.add(entity.id);
+        if (!ghosts.has(entity.id) && this._isBuildingSeen(team, entity)) {
           ghosts.set(entity.id, {
             id: entity.id,
             typeId: entity.typeId,
@@ -174,7 +190,7 @@ export class FogOfWar {
 
     // Clear ghosts once their center/footprint is VISIBLE and the building no longer exists.
     for (const [id, ghost] of ghosts.entries()) {
-      if (!aliveEnemyBuildings.has(id) && this._isBuildingSeen(team, ghost)) {
+      if (!aliveIds.has(id) && this._isBuildingSeen(team, ghost)) {
         ghosts.delete(id);
       }
     }

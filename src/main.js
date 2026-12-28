@@ -9,7 +9,7 @@ import { SoundEngine } from './audio/SoundEngine.js';
 import { NetClient } from './net/NetClient.js';
 import { ArenaRenderer } from './render/ArenaRenderer.js';
 import { findClosestVisibleEnemyNear, InputController } from './input/InputController.js';
-import { HUDController, resolveInitialLobbyMode } from './ui/HUDController.js';
+import { HUDController, parseInviteRoomCode, resolveInitialLobbyMode } from './ui/HUDController.js';
 import {
   getNextTutorialPartId,
   getTutorialPart,
@@ -50,27 +50,49 @@ function normalizeAudioEvents(events) {
 function adaptSnapshotForRenderer(snapshot) {
   if (!snapshot) return null;
 
-  const entities = (snapshot.entities || []).map((ent) => {
-    if ((ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) && ent.rallyPoint) {
-      return {
+  const rawEntities = snapshot.entities || [];
+  let entities = rawEntities;
+  for (let i = 0; i < rawEntities.length; i++) {
+    const ent = rawEntities[i];
+    if ((ent.kind === ENTITY_KINDS.BUILDING || ent.tileW != null) && ent.rallyPoint && (ent.rallyX !== ent.rallyPoint.x || ent.rallyY !== ent.rallyPoint.y)) {
+      if (entities === rawEntities) entities = rawEntities.slice();
+      entities[i] = {
         ...ent,
         rallyX: ent.rallyPoint.x,
         rallyY: ent.rallyPoint.y,
       };
     }
-    return ent;
-  });
+  }
 
-  const projectiles = (snapshot.projectiles || []).map((p) => ({
-    ...p,
-    projectileType:
-      p.projectileType || (p.kind === 'glaive_bounce' ? 'glaive' : p.kind || 'laser'),
-  }));
+  const rawProjectiles = snapshot.projectiles || [];
+  let projectiles = rawProjectiles;
+  for (let i = 0; i < rawProjectiles.length; i++) {
+    const p = rawProjectiles[i];
+    if (!p.projectileType) {
+      if (projectiles === rawProjectiles) projectiles = rawProjectiles.slice();
+      projectiles[i] = {
+        ...p,
+        projectileType: p.kind === 'glaive_bounce' ? 'glaive' : p.kind || 'laser',
+      };
+    }
+  }
 
-  const effects = (snapshot.effects || []).map((fx) => ({
-    ...fx,
-    maxDuration: fx.maxDuration ?? fx.duration ?? 0.35,
-  }));
+  const rawEffects = snapshot.effects || [];
+  let effects = rawEffects;
+  for (let i = 0; i < rawEffects.length; i++) {
+    const fx = rawEffects[i];
+    if (fx.maxDuration == null) {
+      if (effects === rawEffects) effects = rawEffects.slice();
+      effects[i] = {
+        ...fx,
+        maxDuration: fx.duration ?? 0.35,
+      };
+    }
+  }
+
+  if (entities === rawEntities && projectiles === rawProjectiles && effects === rawEffects) {
+    return snapshot;
+  }
 
   return {
     ...snapshot,
@@ -106,6 +128,11 @@ class StarfrontApp {
     this._tutAutoNextTimer = null;
     this._matchLaunchSeq = 0;
     this._appReady = false;
+    this._endedFramePainted = false;
+    this._lastTutorialPollMs = 0;
+    this._guideModalEl = document.getElementById('guide-modal');
+    this._testSettingsModalEl = document.getElementById('test-settings-modal');
+    this._tutorialBannerEl = document.getElementById('tutorial-banner');
 
     this.hud = new HUDController({
       onUiSound: (kind) => {
@@ -521,7 +548,14 @@ class StarfrontApp {
     this._wireNetworkEvents();
     this._bindGlobalListeners();
     this._registerServiceWorker();
-    this._initFirstVisitStartupMode();
+    const inviteRoomCode = parseInviteRoomCode(window.location?.search || '');
+    if (inviteRoomCode) {
+      this._initialModeResolved = true;
+      this.hud.applyInviteRoomCode(inviteRoomCode);
+      this._stripInviteQueryParam();
+    } else {
+      this._initFirstVisitStartupMode();
+    }
     this._startPresenceHeartbeat();
     const initialSettings = this.hud.getSettings();
     this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
@@ -622,7 +656,14 @@ class StarfrontApp {
   }
 
   _bindGlobalListeners() {
-    const unlockOnce = () => this.sound.unlock();
+    const unlockOnce = () => {
+      if (this.sound.isMuted() || this.sound.getMasterVolume() <= 0) return;
+      this.sound.unlock();
+      if (this.sound.isContextRunning?.()) {
+        window.removeEventListener('pointerdown', unlockOnce);
+        window.removeEventListener('keydown', unlockOnce);
+      }
+    };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
 
@@ -703,6 +744,18 @@ class StarfrontApp {
       gen = 1;
     }
     return { sid, gen };
+  }
+
+  _stripInviteQueryParam() {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('room')) return;
+      url.searchParams.delete('room');
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    } catch {
+      // Ignore history API restrictions
+    }
   }
 
   _initFirstVisitStartupMode() {
@@ -899,10 +952,24 @@ class StarfrontApp {
       }
     });
 
-    this.net.on('opponent_left', () => {
+    this.net.on('opponent_left', (msg) => {
       if (this.hud.uiState.screen === 'game') {
-        this.hud.showToast('Opponent left the match!', 3200);
-        this.hud.setPostMatchMpStatus('Opponent disconnected.', true);
+        const snap = this.currentSnapshot || {};
+        if (snap.status !== MATCH_STATUS.ENDED) {
+          this._stopLoop();
+          this.sound.setMusicState('none');
+          const endedSnap = {
+            ...snap,
+            status: MATCH_STATUS.ENDED,
+            viewerTeam: this.viewerTeam,
+            winnerTeam: msg?.winnerTeam ?? this.viewerTeam,
+            winReason: msg?.winReason || 'disconnect',
+          };
+          this.currentSnapshot = endedSnap;
+          this.hud.cancelTransientModes();
+          this.hud.showPostMatch(endedSnap);
+        }
+        this.hud.setPostMatchMpStatus('Opponent disconnected from match.', true);
       } else {
         this.hud.setMpRoomState({ visible: false });
         this.hud.showMpError('Opponent disconnected from room.');
@@ -1010,8 +1077,12 @@ class StarfrontApp {
 
   async startAiMatch(cfg, { isRematch = false } = {}) {
     const launchSeq = ++this._matchLaunchSeq;
+    this._initialModeResolved = true;
+    this._endedFramePainted = false;
+    this._lastTutorialPollMs = 0;
     this._clearTutorialAutoAdvance();
     this._stopLoop();
+    this.hud.hidePostMatch();
     this.renderer.pauseIdleWarmup();
 
     const isTesting = cfg.mode === 'test';
@@ -1303,6 +1374,7 @@ class StarfrontApp {
   dispatchCommand(cmd) {
     if (!cmd) return;
     this.tutorial?.onPlayerCommand(cmd);
+    this._lastTutorialPollMs = 0;
     if (this.mode === 'ai' && this.world) {
       const res = this.world.applyPlayerCommand(this.viewerTeam, cmd);
       if (res && res.ok === false && res.reason) {
@@ -1357,6 +1429,8 @@ class StarfrontApp {
 
   returnToLobby() {
     this._matchLaunchSeq += 1;
+    this._initialModeResolved = true;
+    this._endedFramePainted = false;
     this._clearTutorialAutoAdvance();
     this._stopLoop();
     this.input.detach();
@@ -1374,8 +1448,14 @@ class StarfrontApp {
     this.hud.updateTutorialBanner(null);
     this.hud.setTutorialRestoreAvailable(false);
     this.hud.setTestSettingsState(null);
-    this.hud.setMpRoomState({ visible: false });
     this.hud.showLobbyScreen();
+    this.hud.setMpRoomState({ visible: false });
+    this._syncViewportSize();
+    window.requestAnimationFrame(() => {
+      if (this.hud.uiState.screen === 'lobby') {
+        this._syncViewportSize();
+      }
+    });
     this.sound.setPaused(false);
     const pf = this.hud?.lobbyConfig?.playerFaction;
     if (pf && pf !== 'random') {
@@ -1388,24 +1468,33 @@ class StarfrontApp {
 
   _startLoop() {
     this._lastFrameMs = performance.now();
+    this._endedFramePainted = false;
     const tick = (nowMs) => {
       const rawDt = (nowMs - this._lastFrameMs) / 1000;
       this._lastFrameMs = nowMs;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
       let snap = null;
-      const guideOpen = !document.getElementById('guide-modal')?.classList.contains('hidden');
-      const testSettingsOpen = !document
-        .getElementById('test-settings-modal')
-        ?.classList.contains('hidden');
-      this.sound.setPaused(guideOpen || testSettingsOpen);
+      const guideOpen = Boolean(this._guideModalEl && !this._guideModalEl.classList.contains('hidden'));
+      const testSettingsOpen = Boolean(
+        this._testSettingsModalEl && !this._testSettingsModalEl.classList.contains('hidden')
+      );
+      const modalPaused = guideOpen || testSettingsOpen;
+      this.sound.setPaused(modalPaused);
+
+      // Pause rendering & snapshot serialization behind paused or post-match modals to save mobile GPU/battery
+      if (this.mode === 'ai' && (modalPaused || this._endedFramePainted)) {
+        this._rafId = requestAnimationFrame(tick);
+        return;
+      }
 
       if (this.mode === 'ai' && this.world) {
-        if (!guideOpen && !testSettingsOpen && this.world.status === MATCH_STATUS.PLAYING) {
+        if (this.world.status === MATCH_STATUS.PLAYING) {
           this.world.update(dt);
           this.ai?.update(dt);
         }
-        if (this.tutorial) {
+        if (this.tutorial && nowMs - this._lastTutorialPollMs >= 100) {
+          this._lastTutorialPollMs = nowMs;
           const tutRes = this.tutorial.update(this.world, this.hud.uiState);
           if (tutRes.advanced) {
             if (!tutRes.state?.noAssistance) {
@@ -1419,7 +1508,7 @@ class StarfrontApp {
               }
             }
           }
-          const wasBeaconHidden = document.getElementById('tutorial-banner')?.classList.contains('hidden');
+          const wasBeaconHidden = this._tutorialBannerEl?.classList.contains('hidden');
           this.hud.updateTutorialBanner(tutRes.state);
           if (tutRes.finished && !wasBeaconHidden) {
             this.renderer.resize();
@@ -1427,6 +1516,10 @@ class StarfrontApp {
         }
         snap = this.world.serializeForTeam(this.viewerTeam);
       } else if (this.mode === 'mp') {
+        if (this._endedFramePainted) {
+          this._rafId = requestAnimationFrame(tick);
+          return;
+        }
         snap = this.net.getInterpolatedView();
       }
 
@@ -1446,11 +1539,16 @@ class StarfrontApp {
           this.sound.processEvents(normalizeAudioEvents(adapted.audioEvents));
         }
         this.hud.updateFromSnapshot(adapted);
-        this.renderer.render(adapted, this.hud.uiState);
-        this.hud.updateTutorialMapTag(
-          this.hud.uiState.tutorialBeacon,
-          this.renderer.getTutorialBeaconScreenPos()
-        );
+        if (!modalPaused) {
+          this.renderer.render(adapted, this.hud.uiState);
+          this.hud.updateTutorialMapTag(
+            this.hud.uiState.tutorialBeacon,
+            this.renderer.getTutorialBeaconScreenPos()
+          );
+        }
+        if (adapted.status === MATCH_STATUS.ENDED) {
+          this._endedFramePainted = true;
+        }
       }
 
       this._rafId = requestAnimationFrame(tick);
@@ -1468,5 +1566,9 @@ class StarfrontApp {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  window.__starfrontApp = new StarfrontApp();
+  const app = new StarfrontApp();
+  const host = globalThis.location?.hostname || '';
+  if (host === '127.0.0.1' || host === 'localhost') {
+    window.__starfrontApp = app;
+  }
 });

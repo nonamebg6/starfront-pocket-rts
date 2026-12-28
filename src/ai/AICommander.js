@@ -151,6 +151,10 @@ export class AICommander {
     this._lastPushEndTime = -999;
     this._lastWtContestTime = -999;
     this._defendPeakThreatSupply = 0;
+    this._lastDefendOrderAt = -999;
+    this._lastDefendPos = null;
+    this._lastRetreatOrderAt = -999;
+    this._placeFailUntil = new Map();
     this._retreatUntil = -999;
     this._lastRallyUpdate = -999;
 
@@ -1474,13 +1478,20 @@ export class AICommander {
 
     const w = def.tileW || 2;
     const h = def.tileH || 2;
+    const now = this.world.time || 0;
+    const failKey = `${buildingTypeId}:${centerTx}:${centerTy}`;
+    const blockedUntil = this._placeFailUntil.get(failKey);
+    if (blockedUntil != null && now < blockedUntil) {
+      return false;
+    }
 
     for (let r = 0; r <= maxRadius; r++) {
       for (let dy = -r; dy <= r; dy++) {
         for (let dx = -r; dx <= r; dx++) {
           if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
-          const tx = clamp(centerTx + dx, 0, GRID_COLS - w);
-          const ty = clamp(centerTy + dy, 0, GRID_ROWS - h);
+          const tx = centerTx + dx;
+          const ty = centerTy + dy;
+          if (tx < 0 || ty < 0 || tx + w > GRID_COLS || ty + h > GRID_ROWS) continue;
           const check = this.world.canPlaceBuilding(this.team, buildingTypeId, tx, ty);
           if (check?.ok) {
             const res = this._applyCmd({
@@ -1489,11 +1500,15 @@ export class AICommander {
               tileX: tx,
               tileY: ty,
             });
-            if (res?.ok) return true;
+            if (res?.ok) {
+              this._placeFailUntil.delete(failKey);
+              return true;
+            }
           }
         }
       }
     }
+    this._placeFailUntil.set(failKey, now + 2.5);
     return false;
   }
 
@@ -1675,21 +1690,40 @@ export class AICommander {
       const homeDefenders = mainArmy.filter((u) => !this._isInEnemyHalf(u.x, u.y));
       const homeDefSupply = this._totalSupply(homeDefenders);
 
+      const defendMoved =
+        !this._lastDefendPos ||
+        distSq(this._lastDefendPos.x, this._lastDefendPos.y, threatEnemy.x, threatEnemy.y) > 36 * 36;
+      const shouldRefreshDefend =
+        defendMoved || matchTime - this._lastDefendOrderAt >= 0.85;
+
       if (isActivePush && threatSupply <= 4 && homeDefSupply >= Math.max(2, threatSupply * 1.25)) {
-        this._applyCmd({
-          type: 'command_units',
-          unitIds: homeDefenders.map((u) => u.id),
-          order: { type: ORDER_TYPES.ATTACK_MOVE, x: threatEnemy.x, y: threatEnemy.y },
-        });
+        const idleHome = homeDefenders.filter((u) => !u.order || u.order === ORDER_TYPES.IDLE);
+        if (shouldRefreshDefend || idleHome.length > 0) {
+          this._lastDefendOrderAt = matchTime;
+          this._lastDefendPos = { x: threatEnemy.x, y: threatEnemy.y };
+          const toSend = shouldRefreshDefend ? homeDefenders : idleHome;
+          this._applyCmd({
+            type: 'command_units',
+            unitIds: toSend.map((u) => u.id),
+            order: { type: ORDER_TYPES.ATTACK_MOVE, x: threatEnemy.x, y: threatEnemy.y },
+          });
+        }
         this._updateActivePush(mainArmy.filter((u) => this._isInEnemyHalf(u.x, u.y)), visibleEnemies, matchTime, isOvertime);
       } else {
+        const enteringDefend = this.posture !== 'DEFEND';
         this._setPosture('DEFEND', matchTime);
         this._defendPeakThreatSupply = Math.max(this._defendPeakThreatSupply, threatSupply);
-        this._applyCmd({
-          type: 'command_units',
-          unitIds: mainArmy.map((u) => u.id),
-          order: { type: ORDER_TYPES.ATTACK_MOVE, x: threatEnemy.x, y: threatEnemy.y },
-        });
+        const idleArmy = mainArmy.filter((u) => !u.order || u.order === ORDER_TYPES.IDLE);
+        if (enteringDefend || shouldRefreshDefend || idleArmy.length > 0) {
+          this._lastDefendOrderAt = matchTime;
+          this._lastDefendPos = { x: threatEnemy.x, y: threatEnemy.y };
+          const toSend = enteringDefend || shouldRefreshDefend ? mainArmy : idleArmy;
+          this._applyCmd({
+            type: 'command_units',
+            unitIds: toSend.map((u) => u.id),
+            order: { type: ORDER_TYPES.ATTACK_MOVE, x: threatEnemy.x, y: threatEnemy.y },
+          });
+        }
       }
     } else if (mainArmy.length > 0) {
       // Transition out of DEFEND: check for reactive COUNTER_ATTACK!
@@ -1791,8 +1825,9 @@ export class AICommander {
           if (d < closestD) closestD = d;
         }
       }
-      if (!nearOwn) {
+      if (!nearOwn && enemy.kind === ENTITY_KINDS.UNIT) {
         for (const w of ownWorkers) {
+          if (w.id === this._scoutUnitId || this._isInEnemyHalf(w.x, w.y)) continue;
           const d = distSq(enemy.x, enemy.y, w.x, w.y);
           if (d < 150 * 150) {
             nearOwn = true;
@@ -2021,11 +2056,19 @@ export class AICommander {
     const safePt = this._getPreferredStagingPoint(ownBuildings, 0);
     const stillInEnemyHalf = mainArmy.filter((u) => this._isInEnemyHalf(u.x, u.y));
     if (stillInEnemyHalf.length > 0) {
-      this._applyCmd({
-        type: 'command_units',
-        unitIds: stillInEnemyHalf.map((u) => u.id),
-        order: { type: ORDER_TYPES.MOVE, x: safePt.x, y: safePt.y },
-      });
+      const needRetreatCmd = stillInEnemyHalf.filter((u) => u.order !== ORDER_TYPES.MOVE);
+      const periodicRefresh = matchTime - this._lastRetreatOrderAt >= 0.9;
+      if (needRetreatCmd.length > 0 || periodicRefresh) {
+        this._lastRetreatOrderAt = matchTime;
+        const toSend = periodicRefresh ? stillInEnemyHalf : needRetreatCmd;
+        if (toSend.length > 0) {
+          this._applyCmd({
+            type: 'command_units',
+            unitIds: toSend.map((u) => u.id),
+            order: { type: ORDER_TYPES.MOVE, x: safePt.x, y: safePt.y },
+          });
+        }
+      }
     }
     if (matchTime >= this._retreatUntil || stillInEnemyHalf.length === 0) {
       this._setPosture('STAGE', matchTime);

@@ -32,14 +32,14 @@ const LOTUS_BUILDINGS_PATH = '/assets/buildings/lotus/lotus_buildings_bundle.jso
 const ARENAS_BUNDLE_PATH = '/assets/maps/arenas_bundle.json';
 
 const OUTLINE_OUTER_DIRS = Object.freeze(
-  Array.from({ length: 12 }, (_, i) => {
-    const a = (i * Math.PI * 2) / 12;
+  Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 8;
     return Object.freeze([Math.cos(a), Math.sin(a)]);
   })
 );
 const OUTLINE_INNER_DIRS = Object.freeze(
-  Array.from({ length: 6 }, (_, i) => {
-    const a = (i * Math.PI * 2) / 6 + Math.PI / 6;
+  Array.from({ length: 4 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 4 + Math.PI / 4;
     return Object.freeze([Math.cos(a), Math.sin(a)]);
   })
 );
@@ -1174,10 +1174,8 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
   // Step 2: Exterior-only silhouette outline stamped behind the sprite (zero interior darkening)
   const outlinePx = Number.isFinite(opts.outlinePx) ? opts.outlinePx : 0;
   if (outlinePx > 0) {
-    const maskCanvas =
-      opts.maskCanvas && opts.maskCanvas.width === w && opts.maskCanvas.height === h
-        ? opts.maskCanvas
-        : createCanvas(w, h);
+    const ownsMask = !(opts.maskCanvas && opts.maskCanvas.width === w && opts.maskCanvas.height === h);
+    const maskCanvas = ownsMask ? createCanvas(w, h) : opts.maskCanvas;
     const mctx = maskCanvas?.getContext?.('2d');
     if (maskCanvas && mctx) {
       mctx.globalCompositeOperation = 'source-over';
@@ -1196,7 +1194,7 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
         const dir = OUTLINE_OUTER_DIRS[i];
         ctx.drawImage(maskCanvas, dir[0] * outlinePx, dir[1] * outlinePx);
       }
-      if (outlinePx >= 2) {
+      if (outlinePx >= 2.8) {
         const innerR = outlinePx * 0.55;
         for (let i = 0; i < OUTLINE_INNER_DIRS.length; i++) {
           const dir = OUTLINE_INNER_DIRS[i];
@@ -1204,6 +1202,10 @@ export function applySpriteDepthAndOutline(cellCanvas, opts = {}) {
         }
       }
       ctx.restore();
+      if (ownsMask) {
+        maskCanvas.width = 0;
+        maskCanvas.height = 0;
+      }
     }
   }
 
@@ -1348,6 +1350,13 @@ export function bakeCharacterAtlas(parsed, partBitmaps, opts = {}) {
     }
   }
 
+  cellCanvas.width = 0;
+  cellCanvas.height = 0;
+  if (maskCanvas) {
+    maskCanvas.width = 0;
+    maskCanvas.height = 0;
+  }
+
   const shadowCanvas = opts.bakeShadow !== false ? bakeSilhouetteShadowAtlas(canvas) : null;
   const shadowFrameSize = shadowCanvas ? frameSize / 2 : 0;
 
@@ -1415,13 +1424,32 @@ export class CharacterBundleManager {
   _fetchBundleJson(src) {
     let p = this._bundleJsonCache.get(src);
     if (!p) {
-      p = fetch(src, { cache: 'no-cache' }).then((resp) => {
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        return resp.json();
-      });
+      p = fetch(src, { cache: 'default' })
+        .then((resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return resp.json();
+        })
+        .catch((err) => {
+          if (this._bundleJsonCache.get(src) === p) {
+            this._bundleJsonCache.delete(src);
+          }
+          throw err;
+        });
       this._bundleJsonCache.set(src, p);
     }
     return p;
+  }
+
+  _maybeReleaseBundleJson(src) {
+    if (!src || !this._bundleJsonCache.has(src)) return;
+    for (const [k, meta] of Object.entries(this._registry)) {
+      if (meta?.src !== src && meta?.enemySrc !== src) continue;
+      const entry = this._entries.get(k);
+      if (!entry || (entry.status !== 'ready' && entry.status !== 'error')) {
+        return;
+      }
+    }
+    this._bundleJsonCache.delete(src);
   }
 
   getAllKeys() {
@@ -1606,11 +1634,21 @@ export class CharacterBundleManager {
     } catch {
       record.status = 'error';
       return false;
+    } finally {
+      this._maybeReleaseBundleJson(meta.src);
+      if (meta.enemySrc) this._maybeReleaseBundleJson(meta.enemySrc);
     }
   }
 
   registerBakedAtlas(typeId, atlas, meta, enemyAtlas = null) {
     this._entries.set(typeId, { status: 'ready', meta, atlas, enemyAtlas });
+  }
+
+  hasFailedBundle(typeIdOrUnit) {
+    const key =
+      typeof typeIdOrUnit === 'string' ? typeIdOrUnit : resolveUnitBundleKey(typeIdOrUnit);
+    if (!key) return false;
+    return this._entries.get(key)?.status === 'error';
   }
 
   hasReadyBundle(typeIdOrUnit) {
@@ -1813,13 +1851,32 @@ export class BuildingBundleManager {
   _fetchBundleJson(src) {
     let p = this._bundleJsonCache.get(src);
     if (!p) {
-      p = fetch(src, { cache: 'no-cache' }).then((resp) => {
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        return resp.json();
-      });
+      p = fetch(src, { cache: 'default' })
+        .then((resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return resp.json();
+        })
+        .catch((err) => {
+          if (this._bundleJsonCache.get(src) === p) {
+            this._bundleJsonCache.delete(src);
+          }
+          throw err;
+        });
       this._bundleJsonCache.set(src, p);
     }
     return p;
+  }
+
+  _maybeReleaseBundleJson(src) {
+    if (!src || !this._bundleJsonCache.has(src)) return;
+    for (const [k, meta] of Object.entries(this._registry)) {
+      if (meta?.src !== src && meta?.enemySrc !== src) continue;
+      const entry = this._entries.get(k);
+      if (!entry || (entry.status !== 'ready' && entry.status !== 'error')) {
+        return;
+      }
+    }
+    this._bundleJsonCache.delete(src);
   }
 
   getAllKeys() {
@@ -2035,11 +2092,20 @@ export class BuildingBundleManager {
     } catch {
       record.status = 'error';
       return false;
+    } finally {
+      this._maybeReleaseBundleJson(meta.src);
+      if (meta.enemySrc) this._maybeReleaseBundleJson(meta.enemySrc);
     }
   }
 
   registerBakedBuilding(key, entry) {
     this._entries.set(key, { status: 'ready', ...entry });
+  }
+
+  hasFailedBundle(bOrKey) {
+    const key = typeof bOrKey === 'string' ? bOrKey : resolveBuildingBundleKey(bOrKey);
+    if (!key) return false;
+    return this._entries.get(key)?.status === 'error';
   }
 
   hasReadyBundle(bOrKey) {
@@ -2222,13 +2288,32 @@ export class MapBundleManager {
   _fetchBundleJson(src) {
     let p = this._bundleJsonCache.get(src);
     if (!p) {
-      p = fetch(src, { cache: 'no-cache' }).then((resp) => {
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        return resp.json();
-      });
+      p = fetch(src, { cache: 'default' })
+        .then((resp) => {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          return resp.json();
+        })
+        .catch((err) => {
+          if (this._bundleJsonCache.get(src) === p) {
+            this._bundleJsonCache.delete(src);
+          }
+          throw err;
+        });
       this._bundleJsonCache.set(src, p);
     }
     return p;
+  }
+
+  _maybeReleaseBundleJson(src) {
+    if (!src || !this._bundleJsonCache.has(src)) return;
+    for (const [k, meta] of Object.entries(this._registry)) {
+      if (meta?.src !== src) continue;
+      const entry = this._entries.get(k);
+      if (!entry || (entry.status !== 'ready' && entry.status !== 'error')) {
+        return;
+      }
+    }
+    this._bundleJsonCache.delete(src);
   }
 
   getAllKeys() {
@@ -2381,6 +2466,8 @@ export class MapBundleManager {
     } catch {
       record.status = 'error';
       return false;
+    } finally {
+      this._maybeReleaseBundleJson(meta.src);
     }
   }
 
@@ -2389,6 +2476,10 @@ export class MapBundleManager {
     if (this._onMapReady) {
       this._onMapReady(mapId);
     }
+  }
+
+  hasFailedMap(mapId) {
+    return this._entries.get(mapId)?.status === 'error';
   }
 
   hasReadyMap(mapId) {

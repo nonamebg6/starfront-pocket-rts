@@ -237,6 +237,9 @@
                     <span id="mp-room-code" class="orbit-room-code-val">----</span>
                     <span id="orbit-room-copied" class="orbit-room-copied hidden">COPIED!</span>
                   </button>
+                  <button id="orbit-btn-qr-code" class="chunky-btn btn-cyan orbit-mp-btn orbit-room-qr-btn" type="button" title="Hold to show QR invite" aria-label="Hold to show QR code">
+                    <span class="ico-slot" data-ico="qr_code" data-ico-class="ico-md"></span>
+                  </button>
                 </div>
                 <button id="btn-mp-cancel" class="chunky-btn btn-coral orbit-mp-btn orbit-room-leave-btn" type="button">Leave</button>
               </div>
@@ -445,7 +448,7 @@
       <div class="modal-card cartoon-panel">
         <div class="modal-header">
           <h2 id="guide-modal-title" class="modal-title"><span class="ico-slot" data-ico="settings"></span><span>SETTINGS &amp; TECH</span></h2>
-          <span id="guide-version-badge" class="guide-version-badge">v1.1.17 · Build 40</span>
+          <span id="guide-version-badge" class="guide-version-badge">v1.1.18 · Build 41</span>
           <button id="btn-close-guide" class="icon-btn btn-sm" type="button" aria-label="Close"><span class="ico-slot" data-ico="close" data-ico-class="ico-sm"></span></button>
         </div>
 
@@ -636,6 +639,19 @@
 
         <p id="loading-tip" class="loading-tip"></p>
         <script src="/src/ui/loading-tips.js"></script>
+      </div>
+    </div>
+
+    <!-- Press-and-Hold 1v1 Room QR Invite Popup -->
+    <div id="orbit-qr-overlay" class="orbit-qr-overlay hidden" role="dialog" aria-modal="true" aria-label="Room Invite QR Code">
+      <div class="orbit-qr-card">
+        <div class="orbit-qr-header">
+          <span class="orbit-qr-title">SCAN TO JOIN 1v1</span>
+          <span id="orbit-qr-code-badge" class="orbit-qr-code-badge">----</span>
+        </div>
+        <div id="orbit-qr-frame" class="orbit-qr-frame"></div>
+        <p class="orbit-qr-hint">Release finger to close</p>
+        <p id="orbit-qr-local-note" class="orbit-qr-local-note hidden">Localhost link — open via LAN IP or live URL so other phones can scan</p>
       </div>
     </div>
 

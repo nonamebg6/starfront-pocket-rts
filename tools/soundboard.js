@@ -174,7 +174,16 @@ function renderMusicEditor() {
 
   const head = document.createElement('div');
   head.className = 'arrangement-head';
-  head.innerHTML = `<span><strong>${arr.length} Bars (${durLabel})</strong> · Click any bar on the timeline to jump &amp; edit its section</span><span id="ed-bar-readout">Editing: ${sec.label}</span>`;
+  const headLeft = document.createElement('span');
+  const strong = document.createElement('strong');
+  strong.textContent = `${arr.length} Bars (${durLabel})`;
+  headLeft.appendChild(strong);
+  headLeft.appendChild(document.createTextNode(' · Click any bar on the timeline to jump & edit its section'));
+  const readoutSpan = document.createElement('span');
+  readoutSpan.id = 'ed-bar-readout';
+  readoutSpan.textContent = `Editing: ${sec.label}`;
+  head.appendChild(headLeft);
+  head.appendChild(readoutSpan);
   barWrap.appendChild(head);
 
   const timeline = document.createElement('div');
@@ -307,22 +316,44 @@ function renderMusicEditor() {
   addDrumRow('Snare', 'snareSteps', 'snare-pad');
   addDrumRow('Hi-Hat', 'hatSteps', 'hat-pad');
   syncMusicButtons();
+  lastHighlightedBar = -1;
+  lastHighlightedStep = -1;
+  rebuildPlayheadCaches();
+}
+
+let cachedBarEls = [];
+let cachedStepCells = new Map();
+let lastManifestSig = '';
+
+function rebuildPlayheadCaches() {
+  const tl = document.getElementById('ed-timeline-bars');
+  cachedBarEls = tl ? Array.from(tl.querySelectorAll('[data-bar]')) : [];
+  const grid = document.getElementById('ed-grid');
+  cachedStepCells = new Map();
+  if (grid) {
+    grid.querySelectorAll('[data-step]').forEach((el) => {
+      const s = Number(el.dataset.step);
+      if (!cachedStepCells.has(s)) cachedStepCells.set(s, []);
+      cachedStepCells.get(s).push(el);
+    });
+  }
 }
 
 function updatePlayheadHighlight() {
+  if (document.hidden || engine.getMusicState() === 'none') return;
   const ph = engine.getMusicPlayhead();
   const isThisTrack = ph.state === editorTrack;
   const activeBar = isThisTrack ? ph.bar : -1;
   const activeStep = isThisTrack && ph.sectionId === editorSection ? ph.step : -1;
 
   if (activeBar !== lastHighlightedBar) {
-    lastHighlightedBar = activeBar;
-    const tl = document.getElementById('ed-timeline-bars');
-    if (tl) {
-      tl.querySelectorAll('[data-bar]').forEach((el) => {
-        el.classList.toggle('is-now', Number(el.dataset.bar) === activeBar);
-      });
+    if (lastHighlightedBar >= 0 && cachedBarEls[lastHighlightedBar]) {
+      cachedBarEls[lastHighlightedBar].classList.remove('is-now');
     }
+    if (activeBar >= 0 && cachedBarEls[activeBar]) {
+      cachedBarEls[activeBar].classList.add('is-now');
+    }
+    lastHighlightedBar = activeBar;
     const readout = document.getElementById('ed-bar-readout');
     if (readout && isThisTrack && ph.sectionId) {
       readout.textContent = `Playing Bar ${activeBar + 1} (${ph.sectionId}) · Editing ${editorSection}`;
@@ -330,46 +361,66 @@ function updatePlayheadHighlight() {
   }
 
   if (activeStep !== lastHighlightedStep) {
-    lastHighlightedStep = activeStep;
-    const grid = document.getElementById('ed-grid');
-    if (grid) {
-      grid.querySelectorAll('[data-step]').forEach((el) => {
-        el.classList.toggle('is-playing', Number(el.dataset.step) === activeStep);
-      });
+    if (lastHighlightedStep >= 0) {
+      cachedStepCells.get(lastHighlightedStep)?.forEach((el) => el.classList.remove('is-playing'));
     }
+    if (activeStep >= 0) {
+      cachedStepCells.get(activeStep)?.forEach((el) => el.classList.add('is-playing'));
+    }
+    lastHighlightedStep = activeStep;
   }
 }
 
 function renderStatus() {
+  if (document.hidden) return;
   const diag = engine.getDiagnostics();
   const ctxPill = document.getElementById('ctx-status');
   if (ctxPill) {
-    ctxPill.textContent = `Audio: ${diag.contextState} · Music: ${diag.musicState}`;
+    const nextCtx = `Audio: ${diag.contextState} · Music: ${diag.musicState}`;
+    if (ctxPill.textContent !== nextCtx) ctxPill.textContent = nextCtx;
     ctxPill.classList.toggle('is-live', diag.contextState === 'running');
   }
   const voiceEl = document.getElementById('voice-counter');
   if (voiceEl) {
-    voiceEl.textContent = `Active Voices: ${diag.activeVoices} · Alert Queue: ${diag.alertQueueLength}`;
+    const nextVoice = `Active Voices: ${diag.activeVoices} · Alert Queue: ${diag.alertQueueLength}`;
+    if (voiceEl.textContent !== nextVoice) voiceEl.textContent = nextVoice;
   }
 
   const list = document.getElementById('manifest-status');
   if (!list) return;
-  const rows = [];
+  const sigParts = [];
+  for (const id of Object.keys(MUSIC_MANIFEST)) {
+    const st = diag.musicTracks[id];
+    sigParts.push(`m:${id}:${st?.status || 'procedural'}:${st?.url || ''}`);
+  }
+  for (const id of Object.keys(STINGER_MANIFEST)) {
+    const st = diag.stingers[id];
+    sigParts.push(`s:${id}:${st?.status || 'procedural'}:${st?.url || ''}`);
+  }
+  const sig = sigParts.join('|');
+  if (sig === lastManifestSig) return;
+  lastManifestSig = sig;
+
+  list.textContent = '';
+  const appendRow = (prefix, label, st) => {
+    const isFile = st?.status === 'file';
+    const row = document.createElement('div');
+    row.className = 'manifest-item';
+    const left = document.createElement('span');
+    left.textContent = `${prefix} · ${label}`;
+    const badge = document.createElement('span');
+    badge.className = `badge ${isFile ? 'badge-file' : 'badge-proc'}`;
+    badge.textContent = isFile ? `FILE (${st.url})` : 'PROCEDURAL';
+    row.appendChild(left);
+    row.appendChild(badge);
+    list.appendChild(row);
+  };
   for (const [id, def] of Object.entries(MUSIC_MANIFEST)) {
-    const st = diag.musicTracks[id] || { status: 'procedural', url: null };
-    const isFile = st.status === 'file';
-    rows.push(
-      `<div class="manifest-item"><span>Music · ${def.label}</span><span class="badge ${isFile ? 'badge-file' : 'badge-proc'}">${isFile ? `FILE (${st.url})` : 'PROCEDURAL'}</span></div>`
-    );
+    appendRow('Music', def.label, diag.musicTracks[id]);
   }
   for (const [id, def] of Object.entries(STINGER_MANIFEST)) {
-    const st = diag.stingers[id] || { status: 'procedural', url: null };
-    const isFile = st.status === 'file';
-    rows.push(
-      `<div class="manifest-item"><span>Stinger · ${def.label}</span><span class="badge ${isFile ? 'badge-file' : 'badge-proc'}">${isFile ? `FILE (${st.url})` : 'PROCEDURAL'}</span></div>`
-    );
+    appendRow('Stinger', def.label, diag.stingers[id]);
   }
-  list.innerHTML = rows.join('');
 }
 
 function renderCatalog() {
@@ -603,8 +654,9 @@ document.getElementById('btn-burst')?.addEventListener('click', () => {
   }
 });
 
-renderMusicEditor();
-renderCatalog();
-renderStatus();
-setInterval(renderStatus, 500);
-setInterval(updatePlayheadHighlight, 55);
+  renderMusicEditor();
+  rebuildPlayheadCaches();
+  renderCatalog();
+  renderStatus();
+  setInterval(renderStatus, 500);
+  setInterval(updatePlayheadHighlight, 55);

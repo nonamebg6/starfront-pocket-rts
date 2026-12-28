@@ -5067,3 +5067,232 @@ test('Melee attacks emit zero projectiles, sync strike & ranged projectile hits 
   assert.equal(instantT.windupSec, 0);
   assert.ok(instantT.startPhase > 0, 'firstAttackDelay === 0 should jump straight to instant muzzle-flash startPhase');
 });
+
+test('Security regressions: double-cast cooldown bypass, FoW placement oracle, resource/watchtower redaction, MULE restrictions, and malformed payloads', () => {
+  // 1. Yamato & Astral Storm double-cast cooldown bypass blocked (cannot queue or fire while on cooldown)
+  const wCap = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'lotus', mapId: 'twin_bridges' });
+  wCap.passiveEnemy = true;
+  wCap.fog.enabled = false;
+  const bc = wCap._createUnitEntity(0, 'battlecruiser', 270, 560);
+  const victim = wCap._createUnitEntity(1, 'avatar', 270, 460);
+  victim.hp = 2000;
+  victim.maxHp = 2000;
+
+  assert.equal(wCap.useUnitAbility(0, [bc.id], 'yamato', victim.x, victim.y).ok, true);
+  assert.ok(bc.abilityCooldown > 0, 'Yamato must put Battlecruiser on cooldown');
+  assert.equal(bc.pendingAbility, null, 'In-range Yamato cast must clear pendingAbility');
+  const projCountAfterFirst = wCap.projectiles.length;
+
+  const secondCast = wCap.useUnitAbility(0, [bc.id], 'yamato', 270, 120);
+  assert.equal(secondCast.ok, false, 'Second Yamato during cooldown must fail');
+  assert.equal(bc.pendingAbility, null, 'Out-of-range Yamato during cooldown must not queue pendingAbility');
+
+  // Even if pendingAbility was pre-queued before cooldown, CombatSystem must refuse firing on cooldown
+  bc.attackCooldown = 99;
+  bc.pendingAbility = { id: 'yamato', x: victim.x, y: victim.y };
+  wCap.update(0.05);
+  assert.equal(bc.pendingAbility, null, 'Pending Yamato while on cooldown must be cleared');
+  assert.equal(wCap.projectiles.length, projCountAfterFirst, 'No extra Yamato projectile may fire during cooldown');
+
+  // Astral Storm cooldown bypass & tick cap (must not run an extra 15th tick)
+  const av = wCap._createUnitEntity(1, 'avatar', 270, 380);
+  assert.equal(wCap.useUnitAbility(1, [av.id], 'astral_storm', 270, 440).ok, true);
+  assert.ok(av.abilityCooldown > 0);
+  assert.equal(av.pendingAbility, null);
+  assert.equal(wCap.useUnitAbility(1, [av.id], 'astral_storm', 270, 700).ok, false);
+  assert.equal(av.pendingAbility, null);
+
+  const storm = wCap.stormZones[wCap.stormZones.length - 1];
+  assert.ok(storm, 'Expected active astral_storm stormZone');
+  assert.ok(storm.ticksRemaining <= 14, `Astral storm ticksRemaining should be capped at 14, got ${storm.ticksRemaining}`);
+
+  // 2. FoW placement oracle: canPlaceBuilding rejects territory/vision before dynamic building occupancy
+  const wFog = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  wFog.teams[0].minerals = 2000;
+  wFog.teams[1].minerals = 2000;
+  wFog.fog.update(wFog);
+
+  const enemyExp = wFog.map.expansionHints.find((h) => h.team === 1);
+  assert.ok(enemyExp);
+  const enemyHatch = wFog.buildStructureOnTile(1, 'hatchery', enemyExp.tileX, enemyExp.tileY);
+  assert.equal(enemyHatch.ok, true, enemyHatch.reason);
+  wFog.fog.update(wFog);
+
+  const blindProbe = wFog.canPlaceBuilding(0, 'cc', enemyExp.tileX, enemyExp.tileY);
+  assert.equal(blindProbe.ok, false);
+  assert.match(
+    blindProbe.reason,
+    /vision/i,
+    `Blind probe over hidden enemy building must report vision denial, not occupancy: "${blindProbe.reason}"`
+  );
+
+  // 3. Fogged resource amount & Watchtower capture progress redaction
+  const enemyMineral = wFog.resources.find(
+    (r) => r.kind === 'mineral' && !wFog.fog.isWorldVisibleToTeam(0, r.x, r.y)
+  );
+  assert.ok(enemyMineral, 'Expected an enemy mineral node hidden in Team 0 fog');
+  const initialAmount = enemyMineral.amount;
+  wFog.serializeForTeam(0); // prime last-known resource map
+  enemyMineral.amount = 42;
+  const fogSnap0 = wFog.serializeForTeam(0);
+  const seenMineralHidden = fogSnap0.resources.find((r) => r.id === enemyMineral.id);
+  assert.equal(
+    seenMineralHidden.amount,
+    initialAmount,
+    'Depletion of fogged enemy mineral must not leak through serializeForTeam'
+  );
+
+  wFog.watchtower.captureTeam = 1;
+  wFog.watchtower.captureProgress = 0.65;
+  const wtHiddenSnap = wFog.serializeForTeam(0);
+  assert.equal(wtHiddenSnap.watchtower.captureTeam, null, 'Fogged watchtower must redact captureTeam');
+  assert.equal(wtHiddenSnap.watchtower.captureProgress, 0, 'Fogged watchtower must redact captureProgress');
+
+  // Once Team 0 scouts the mineral node, real depleted amount becomes visible
+  wFog._createUnitEntity(0, 'wraith', enemyMineral.x, enemyMineral.y);
+  wFog.fog.update(wFog);
+  const revealedSnap0 = wFog.serializeForTeam(0);
+  assert.equal(revealedSnap0.resources.find((r) => r.id === enemyMineral.id).amount, 42);
+
+  // 4. Opponent Yamato audio event is visibility-gated when cast & target are inside Fog of War
+  const wAud = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  wAud.fog.update(wAud);
+  wAud.serializeForTeam(0);
+  wAud.serializeForTeam(1);
+  const enemyBc = wAud._createUnitEntity(1, 'battlecruiser', 270, 140);
+  wAud.fog.update(wAud);
+  assert.equal(wAud.useUnitAbility(1, [enemyBc.id], 'yamato', 270, 210).ok, true);
+  const audSnap0 = wAud.serializeForTeam(0);
+  const audSnap1 = wAud.serializeForTeam(1);
+  assert.equal(
+    audSnap0.audioEvents.some((ev) => ev.kind === 'yamato'),
+    false,
+    'Hidden opponent Yamato cast must not leak audio event to Team 0'
+  );
+  assert.equal(
+    audSnap1.audioEvents.some((ev) => ev.kind === 'yamato'),
+    true,
+    'Casting team must still hear its own Yamato audio event'
+  );
+
+  // 5. M.U.L.E. Drop requires home zone or vision, rejects MOVE orders, and cannot capture Watchtower
+  wAud.teams[0].energy = 100;
+  const blindMule = wAud.useCommandAbility(0, 'mule_drop', { x: 270, y: 140 });
+  assert.equal(blindMule.ok, false, 'M.U.L.E. Drop must be rejected in unseen Fog of War');
+
+  const homeMuleRes = wAud.useCommandAbility(0, 'mule_drop', { x: 270, y: 820 });
+  assert.equal(homeMuleRes.ok, true, homeMuleRes.reason);
+  const mule = wAud.entities.find((e) => e.team === 0 && e.isMule);
+  assert.ok(mule, 'Expected spawned M.U.L.E.');
+  const muleMove = wAud.commandUnits(0, [mule.id], ORDER_TYPES.MOVE, 270, 480);
+  assert.equal(muleMove.ok, false, 'M.U.L.E. must not accept MOVE orders');
+
+  mule.x = wAud.watchtower.x;
+  mule.y = wAud.watchtower.y;
+  wAud.watchtower.captureTeam = null;
+  wAud.watchtower.captureProgress = 0;
+  wAud.update(0.5);
+  assert.equal(wAud.watchtower.captureProgress, 0, 'M.U.L.E. must not capture the Watchtower');
+
+  // 6. Malformed payloads: Object.create(null) coords don't throw, HARVEST blocked on combat unit,
+  //    ATTACK_TARGET without targetId does not fall through, and Chi Blink clears pendingAttack
+  const marine = wAud._createUnitEntity(0, 'marine', 220, 740);
+  const nullProto = Object.create(null);
+  assert.doesNotThrow(() => {
+    wAud.applyPlayerCommand(0, {
+      type: 'command_units',
+      unitIds: [marine.id],
+      order: ORDER_TYPES.MOVE,
+      x: nullProto,
+      y: nullProto,
+    });
+  });
+  assert.equal(wAud.commandUnits(0, [marine.id], ORDER_TYPES.HARVEST, 270, 860).ok, false);
+  marine.order = ORDER_TYPES.HOLD;
+  assert.equal(wAud.commandUnits(0, [marine.id], ORDER_TYPES.ATTACK_TARGET, 270, 480).ok, false);
+  assert.equal(marine.order, ORDER_TYPES.HOLD, 'Missing targetId on ATTACK_TARGET must not mutate order');
+  assert.equal(wAud.applyPlayerCommand(2, { type: 'surrender' }).ok, false);
+  assert.equal(wAud.applyPlayerCommand(0, { type: 12345 }).ok, false);
+
+  const wBlink = new GameWorld({ team0Faction: 'lotus', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const aco = wBlink._createUnitEntity(0, 'acolyte', 240, 740);
+  aco.pendingAttack = { targetId: 999, remaining: 0.25 };
+  assert.equal(wBlink.useUnitAbility(0, [aco.id], 'chi_blink', 240, 680).ok, true);
+  assert.equal(aco.pendingAttack, null, 'Chi Blink must cancel stale pendingAttack windup');
+
+  // 7. Capacity cap clamps at 200
+  const wCapMax = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  for (let i = 0; i < 30; i++) {
+    wCapMax.entities.push({
+      id: `fake_depot_${i}`,
+      kind: ENTITY_KINDS.BUILDING,
+      team: 0,
+      factionId: 'vanguard',
+      typeId: 'depot',
+      isConstructed: true,
+      isDead: false,
+      hp: 300,
+    });
+  }
+  wCapMax._recomputeTeamSupplyAndStats();
+  assert.equal(wCapMax.teams[0].supplyCap, 200, 'Team capacity cap must be clamped to 200');
+});
+
+test('Bundle manager & NetClient regressions: rejected JSON fetch clears cache, fogGridB64 unpacks cleanly, and fogVersion increments', async () => {
+  // 1. CharacterBundleManager clears rejected fetch promises so transient failures can recover
+  const origFetch = globalThis.fetch;
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('Simulated transient offline error');
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  };
+  try {
+    const mgr = new CharacterBundleManager({}, { autoPreload: false });
+    await assert.rejects(() => mgr._fetchBundleJson('/assets/test_transient.json'), /transient/i);
+    assert.equal(mgr._bundleJsonCache.has('/assets/test_transient.json'), false, 'Failed fetch must be evicted from cache');
+    const recovered = await mgr._fetchBundleJson('/assets/test_transient.json');
+    assert.deepEqual(recovered, { ok: true });
+    assert.equal(attempts, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // 2. NetClient unpacks 2-bit base64 fogGridB64 back into exact Uint8Array(GRID_COLS * GRID_ROWS)
+  const totalTiles = GRID_COLS * GRID_ROWS;
+  const rawFog = new Uint8Array(totalTiles);
+  for (let i = 0; i < totalTiles; i++) {
+    rawFog[i] = i % 3;
+  }
+  const packed = Buffer.allocUnsafe(Math.ceil(totalTiles / 4));
+  for (let i = 0, b = 0; i < totalTiles; i += 4, b++) {
+    packed[b] =
+      (rawFog[i] & 3) |
+      ((rawFog[i + 1] & 3) << 2) |
+      ((rawFog[i + 2] & 3) << 4) |
+      ((rawFog[i + 3] & 3) << 6);
+  }
+  const client = new NetClient();
+  client._pushSnapshot({
+    time: 1.0,
+    viewerTeam: 0,
+    fogGridB64: packed.toString('base64'),
+    fogGridLen: totalTiles,
+    entities: [],
+  });
+  const unpacked = client.getInterpolatedView();
+  assert.ok(unpacked.fogGrid instanceof Uint8Array, 'Unpacked fogGrid must be a Uint8Array');
+  assert.equal(unpacked.fogGrid.length, totalTiles);
+  for (let i = 0; i < totalTiles; i++) {
+    assert.equal(unpacked.fogGrid[i], rawFog[i], `Fog tile mismatch at index ${i}`);
+  }
+
+  // 3. GameWorld fogVersion increments on fog update and is present on serialized snapshots
+  const w = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const v0 = w.fog.version;
+  w.fog.update(w);
+  assert.ok(w.fog.version > v0, 'fog.version must increment when fog updates');
+  const snap = w.serializeForTeam(0);
+  assert.equal(snap.fogVersion, w.fog.version);
+  assert.ok(snap.fogGrid instanceof Uint8Array, 'serializeForTeam should return Uint8Array fogGrid');
+});

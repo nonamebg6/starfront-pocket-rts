@@ -9,6 +9,7 @@ import {
   renderPlanetHtml,
   renderWarshipHtml,
 } from './orbit-art.js';
+import { renderQrSvg } from './qr-code.js';
 
 const DIFF_ORDER = ['recruit', 'veteran', 'commander', 'grandmaster'];
 const DIFF_LABELS = {
@@ -48,13 +49,11 @@ function triggerProxy(container, selector) {
   if (btn) btn.click();
 }
 
-// Preload and decode all warship & planet PNGs (maps + tutorial chapters) once on boot so swaps never hitch
-const decodedAssets = [];
+// Preload core lobby warship & arena sprites (defer tutorial chapter planets until Tutorial mode)
 function preloadAndDecodeSprites() {
   const urls = new Set([
     ...Object.values(FACTION_META).map((m) => m.src),
     ...Object.values(MAP_META).map((m) => m.src),
-    ...Object.values(TUTORIAL_META).map((m) => m.src),
     '/assets/lobby/ship-1v1.png',
   ]);
   for (const src of urls) {
@@ -62,7 +61,6 @@ function preloadAndDecodeSprites() {
     img.decoding = 'async';
     img.src = src;
     img.decode?.().catch(() => {});
-    decodedAssets.push(img);
   }
 }
 
@@ -156,64 +154,79 @@ function bindSwipe(
     releaseDrag(didSwipe);
   };
 
-  targetEl.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button, input')) return;
-    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-    if (canSwipe && !canSwipe()) return;
-    if (isolate) e.stopPropagation();
-    startX = e.clientX;
-    startY = e.clientY;
-    activePointerId = e.pointerId;
-    try {
-      targetEl.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic pointer capture failures
-    }
-    if (dragEl) {
-      dragEl.style.transition = 'none';
-    }
-  });
-
-  targetEl.addEventListener('pointermove', (e) => {
-    if (startX === null || e.pointerId !== activePointerId) return;
-    if (isolate) e.stopPropagation();
-    if (!dragEl) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (diagonal) {
-      pendingX = Math.max(-maxDrag, Math.min(maxDrag, dx * 0.28));
-      pendingY = Math.max(-maxDrag, Math.min(maxDrag, dy * 0.22));
-    } else {
-      pendingX = Math.max(-maxDrag, Math.min(maxDrag, dx * 0.32));
-      pendingY = 0;
-    }
-    if (rafId === null) {
-      rafId = requestAnimationFrame(flushDrag);
-    }
-  });
-
-  targetEl.addEventListener('pointerup', (e) => {
-    if (startX === null || e.pointerId !== activePointerId) return;
-    if (isolate) e.stopPropagation();
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    try {
-      if (targetEl.hasPointerCapture(e.pointerId)) {
-        targetEl.releasePointerCapture(e.pointerId);
+  targetEl.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target.closest('button, input')) return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      if (canSwipe && !canSwipe()) return;
+      if (isolate) e.stopPropagation();
+      startX = e.clientX;
+      startY = e.clientY;
+      activePointerId = e.pointerId;
+      try {
+        targetEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer capture failures
       }
-    } catch {
-      // Ignore
-    }
-    const delta = diagonal ? dx * 0.85 - dy * 0.55 : dx;
-    const didSwipe = Math.abs(delta) >= threshold;
-    reset(didSwipe);
+      if (dragEl) {
+        dragEl.style.transition = 'none';
+      }
+    },
+    { passive: true }
+  );
 
-    if (!didSwipe) return;
-    if (delta < 0) onNext?.();
-    else onPrev?.();
-  });
+  targetEl.addEventListener(
+    'pointermove',
+    (e) => {
+      if (startX === null || e.pointerId !== activePointerId) return;
+      if (isolate) e.stopPropagation();
+      if (!dragEl) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (diagonal) {
+        pendingX = Math.max(-maxDrag, Math.min(maxDrag, dx * 0.28));
+        pendingY = Math.max(-maxDrag, Math.min(maxDrag, dy * 0.22));
+      } else {
+        pendingX = Math.max(-maxDrag, Math.min(maxDrag, dx * 0.32));
+        pendingY = 0;
+      }
+      if (rafId === null) {
+        rafId = requestAnimationFrame(flushDrag);
+      }
+    },
+    { passive: true }
+  );
 
-  targetEl.addEventListener('pointercancel', () => reset(false));
+  targetEl.addEventListener(
+    'pointerup',
+    (e) => {
+      if (startX === null || e.pointerId !== activePointerId) return;
+      if (isolate) e.stopPropagation();
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      try {
+        if (targetEl.hasPointerCapture(e.pointerId)) {
+          targetEl.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore
+      }
+      const delta = diagonal ? dx * 0.85 - dy * 0.55 : dx;
+      const didSwipe = Math.abs(delta) >= threshold;
+      reset(didSwipe);
+
+      if (!didSwipe) return;
+      if (delta < 0) onNext?.();
+      else onPrev?.();
+    },
+    { passive: true }
+  );
+
+  targetEl.addEventListener('pointercancel', () => reset(false), { passive: true });
+  targetEl.addEventListener('lostpointercapture', () => {
+    if (startX !== null) reset(false);
+  }, { passive: true });
 }
 
 function initOrbitLobby() {
@@ -232,6 +245,11 @@ function initOrbitLobby() {
   const inputRoomCode = $('input-room-code');
   const btnMpJoinProxy = $('btn-mp-join');
   const btnCopyCode = $('orbit-btn-copy-code');
+  const btnQrCode = $('orbit-btn-qr-code');
+  const qrOverlay = $('orbit-qr-overlay');
+  const qrFrame = $('orbit-qr-frame');
+  const qrCodeBadge = $('orbit-qr-code-badge');
+  const qrLocalNote = $('orbit-qr-local-note');
   const mpRoomCodeEl = $('mp-room-code');
   const mpCopiedBadge = $('orbit-room-copied');
   const btnLaunchBattle = $('btn-launch-battle');
@@ -330,8 +348,12 @@ function initOrbitLobby() {
     return Boolean(badge && !badge.classList.contains('hidden'));
   }
 
+  let lastDotsSig = '';
   function renderOrbitDots(order, activeId, isTut) {
     if (!planetDots) return;
+    const sig = `${isTut ? 't' : 'm'}:${activeId}:${order.map((id) => (isTut && isTutPartCompleted(id) ? '1' : '0')).join('')}`;
+    if (sig === lastDotsSig) return;
+    lastDotsSig = sig;
     planetDots.innerHTML = order
       .map((id) => {
         const cls = ['orbit-dot'];
@@ -342,14 +364,82 @@ function initOrbitLobby() {
       .join('');
   }
 
+  let qrActivePointerId = null;
+  let qrKeyboardHeld = false;
+  let lastQrUrl = '';
+
+  function getShareableRoomCode() {
+    const isRoomActive = Boolean(mpRoomBox && !mpRoomBox.classList.contains('hidden'));
+    if (!isRoomActive) return '';
+    const raw = (mpRoomCodeEl?.textContent || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.length !== 4 || raw === 'AUTO') return '';
+    return raw;
+  }
+
+  function buildRoomInviteUrl(code) {
+    try {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = '';
+      url.searchParams.set('room', code);
+      return url.toString();
+    } catch {
+      return `${window.location.origin}/?room=${code}`;
+    }
+  }
+
+  function showQrPopup() {
+    const code = getShareableRoomCode();
+    if (!code || !qrOverlay || !qrFrame) return;
+    const inviteUrl = buildRoomInviteUrl(code);
+    if (inviteUrl !== lastQrUrl) {
+      qrFrame.innerHTML = renderQrSvg(inviteUrl, { margin: 3 });
+      lastQrUrl = inviteUrl;
+    }
+    if (qrCodeBadge) qrCodeBadge.textContent = code;
+    if (qrLocalNote) {
+      const host = window.location?.hostname || '';
+      const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+      qrLocalNote.classList.toggle('hidden', !isLocal);
+    }
+    btnQrCode?.classList.add('is-holding');
+    qrOverlay.classList.remove('hidden');
+  }
+
+  let observer = null;
+
+  function hideQrPopup() {
+    qrActivePointerId = null;
+    qrKeyboardHeld = false;
+    if (btnQrCode?.classList.contains('is-holding')) {
+      btnQrCode.classList.remove('is-holding');
+    }
+    if (qrOverlay && !qrOverlay.classList.contains('hidden')) {
+      qrOverlay.classList.add('hidden');
+    }
+  }
+
   function syncVisuals() {
+    if (lobbyEl.classList.contains('hidden')) {
+      hideQrPopup();
+      observer?.takeRecords();
+      return;
+    }
     const mode = getMode();
     const isMp = mode === 'mp';
     const isTut = mode === 'tutorial';
     const isRoomActive = Boolean(mpRoomBox && !mpRoomBox.classList.contains('hidden'));
+    const shareableCode = getShareableRoomCode();
 
     lobbyEl.dataset.orbitMode = mode;
     mpPanel?.classList.toggle('is-room-active', isRoomActive);
+    const shouldHideQrBtn = !shareableCode;
+    if (btnQrCode && btnQrCode.classList.contains('hidden') !== shouldHideQrBtn) {
+      btnQrCode.classList.toggle('hidden', shouldHideQrBtn);
+    }
+    if (!shareableCode) {
+      hideQrPopup();
+    }
 
     const activeTutId = getActiveDataset(tutList, '[data-tut-part]', 'tutPart', 'part0_orientation');
     const tutMeta = TUTORIAL_META[activeTutId] || TUTORIAL_META.part0_orientation;
@@ -461,6 +551,7 @@ function initOrbitLobby() {
 
     // 6. Sync 1v1 Launch CTA when a 4-letter Room Code is typed
     syncMpLaunchLabel();
+    observer?.takeRecords();
   }
 
   function syncMpLaunchLabel() {
@@ -491,6 +582,75 @@ function initOrbitLobby() {
       mpCopiedBadge?.classList.add('hidden');
       mpRoomCodeEl?.classList.remove('hidden');
     }, 1200);
+  });
+
+  // Press-and-hold QR invite button: show while finger/mouse is held down, close immediately on release
+  btnQrCode?.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!getShareableRoomCode()) return;
+    e.preventDefault();
+    qrActivePointerId = e.pointerId;
+    showQrPopup();
+  });
+  btnQrCode?.addEventListener('contextmenu', (e) => e.preventDefault());
+  btnQrCode?.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (!getShareableRoomCode()) return;
+      e.preventDefault();
+      qrKeyboardHeld = true;
+      showQrPopup();
+    }
+  });
+  btnQrCode?.addEventListener('keyup', (e) => {
+    if (qrKeyboardHeld && (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape')) {
+      hideQrPopup();
+    }
+  });
+  btnQrCode?.addEventListener('blur', () => {
+    if (qrKeyboardHeld) hideQrPopup();
+  });
+
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (qrActivePointerId !== null && e.pointerId === qrActivePointerId) {
+        hideQrPopup();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    'pointercancel',
+    (e) => {
+      if (qrActivePointerId !== null && e.pointerId === qrActivePointerId) {
+        hideQrPopup();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    'touchend',
+    (e) => {
+      if (qrActivePointerId !== null && e.touches.length === 0) {
+        hideQrPopup();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    'touchcancel',
+    () => {
+      if (qrActivePointerId !== null) hideQrPopup();
+    },
+    { passive: true }
+  );
+  window.addEventListener('blur', () => {
+    if (qrActivePointerId !== null || qrKeyboardHeld) hideQrPopup();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && (qrActivePointerId !== null || qrKeyboardHeld)) {
+      hideQrPopup();
+    }
   });
 
   inputRoomCode?.addEventListener('input', () => {
@@ -658,10 +818,6 @@ function initOrbitLobby() {
     if (titleSpan && /HOW TO PLAY/i.test(titleSpan.textContent || '')) {
       titleSpan.textContent = 'SETTINGS & TECH';
     }
-    const activeTab = guideModal.querySelector('.guide-tab.active');
-    if (!activeTab) {
-      guideModal.querySelector('.guide-tab[data-gtab="settings"]')?.click();
-    }
     syncSettingsSliderFills();
   }
 
@@ -677,17 +833,20 @@ function initOrbitLobby() {
   }
   if (guideBody) {
     const guideBodyObserver = new MutationObserver(() => syncSettingsSliderFills());
-    guideBodyObserver.observe(guideBody, { childList: true, subtree: true });
+    guideBodyObserver.observe(guideBody, { childList: true });
   }
 
-  const observer = new MutationObserver(() => syncVisuals());
+  observer = new MutationObserver(() => syncVisuals());
+  observer.observe(lobbyEl, { attributes: true, attributeFilter: ['class'] });
+  if (mpRoomBox) {
+    observer.observe(mpRoomBox, { attributes: true, attributeFilter: ['class'] });
+  }
   [
     playerCards,
     aiPills,
     arenaCards,
     aiDiffPills,
     aiStylePills,
-    mpRoomBox,
     tutList,
     btnModeAi,
     btnModeMp,
@@ -699,14 +858,9 @@ function initOrbitLobby() {
     }
   });
 
-  requestAnimationFrame(() => {
-    const defaultTwinBtn = arenaCards?.querySelector('[data-map="twin_bridges"]');
-    const activeMap = getActiveDataset(arenaCards, '[data-map]', 'map', 'random');
-    if (defaultTwinBtn && activeMap === 'random') {
-      defaultTwinBtn.click();
-    }
-    syncVisuals();
-  });
+  if (mpRoomCodeEl) {
+    observer.observe(mpRoomCodeEl, { childList: true, characterData: true, subtree: true });
+  }
 
   syncVisuals();
 }

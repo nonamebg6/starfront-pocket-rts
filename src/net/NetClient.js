@@ -84,6 +84,30 @@ function interpolateEntityList(list, prevMap, alpha, keyPrefix = '') {
   });
 }
 
+function unpackFogGridBase64(b64, expectedLen = 1296) {
+  if (typeof b64 !== 'string' || !b64) return null;
+  let bytes;
+  if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+    bytes = Buffer.from(b64, 'base64');
+  } else if (typeof atob === 'function') {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } else {
+    return null;
+  }
+  const len = Number.isInteger(expectedLen) && expectedLen > 0 ? expectedLen : bytes.length * 4;
+  const out = new Uint8Array(len);
+  for (let i = 0, b = 0; i < len && b < bytes.length; b++) {
+    const v = bytes[b];
+    out[i++] = v & 3;
+    if (i < len) out[i++] = (v >> 2) & 3;
+    if (i < len) out[i++] = (v >> 4) & 3;
+    if (i < len) out[i++] = (v >> 6) & 3;
+  }
+  return out;
+}
+
 export class NetClient {
   constructor({ url } = {}) {
     this.url = url || null;
@@ -226,6 +250,9 @@ export class NetClient {
   }
 
   _pushSnapshot(snapshot) {
+    if (snapshot && !snapshot.fogGrid && snapshot.fogGridB64) {
+      snapshot.fogGrid = unpackFogGridBase64(snapshot.fogGridB64, snapshot.fogGridLen);
+    }
     this._prevSnapshot = this._currSnapshot;
     this._prevRecvMs = this._currRecvMs;
     this._prevEntityMap = buildEntityLookup(this._prevSnapshot);
