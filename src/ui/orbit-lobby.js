@@ -81,6 +81,29 @@ function playGpuTransition(el, fromTransform, duration = 240) {
   );
 }
 
+function recoverImageEl(img) {
+  if (!img) return;
+  const origSrc = img.dataset.starfrontSrc || img.getAttribute('src');
+  if (!origSrc) return;
+  if (!img.dataset.starfrontSrc) {
+    img.dataset.starfrontSrc = origSrc;
+  }
+  if (img.complete && img.naturalWidth === 0) {
+    const now = Date.now();
+    const lastRetry = Number(img.dataset.starfrontRetryAt || 0);
+    if (now - lastRetry < 1000) return;
+    img.dataset.starfrontRetryAt = String(now);
+    img.removeAttribute('src');
+    requestAnimationFrame(() => {
+      if (!img.getAttribute('src')) {
+        img.setAttribute('src', origSrc);
+      }
+    });
+  } else if (img.complete && img.naturalWidth > 0) {
+    img.decode?.().catch(() => {});
+  }
+}
+
 // Reuse a single persistent DOM node map per slot so swapping never destroys/re-decodes <img> tags
 function createSpriteSwapper(slotEl, keys, buildHtml) {
   const nodes = new Map();
@@ -90,6 +113,11 @@ function createSpriteSwapper(slotEl, keys, buildHtml) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'width:100%;height:100%;display:none;align-items:center;justify-content:center;';
       wrap.innerHTML = buildHtml(key);
+      const img = wrap.querySelector('img');
+      if (img) {
+        const origSrc = img.getAttribute('src');
+        if (origSrc) img.dataset.starfrontSrc = origSrc;
+      }
       slotEl.appendChild(wrap);
       nodes.set(key, wrap);
     }
@@ -104,12 +132,19 @@ function createSpriteSwapper(slotEl, keys, buildHtml) {
       const nextNode = nodes.get(key) || nodes.values().next().value;
       if (nextNode) {
         nextNode.style.display = 'flex';
+        recoverImageEl(nextNode.querySelector('img'));
         if (currentKey !== null && fromTransform) {
           playGpuTransition(nextNode, fromTransform, duration);
         }
       }
       currentKey = key;
       return true;
+    },
+    recoverAll() {
+      for (const wrap of nodes.values()) {
+        wrap.getAnimations?.().forEach((a) => a.cancel());
+        recoverImageEl(wrap.querySelector('img'));
+      }
     },
   };
 }
@@ -647,10 +682,30 @@ function initOrbitLobby() {
   window.addEventListener('blur', () => {
     if (qrActivePointerId !== null || qrKeyboardHeld) hideQrPopup();
   });
+  const recoverLobbyVisuals = () => {
+    playerSwapper.recoverAll();
+    enemySwapper.recoverAll();
+    planetSwapper.recoverAll();
+    peekPrevSwapper.recoverAll();
+    peekNextSwapper.recoverAll();
+    lobbyEl.querySelectorAll('img').forEach(recoverImageEl);
+    syncVisuals();
+  };
+
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && (qrActivePointerId !== null || qrKeyboardHeld)) {
-      hideQrPopup();
+    if (document.hidden) {
+      if (qrActivePointerId !== null || qrKeyboardHeld) {
+        hideQrPopup();
+      }
+    } else {
+      recoverLobbyVisuals();
     }
+  });
+  window.addEventListener('pageshow', () => {
+    recoverLobbyVisuals();
+  });
+  window.addEventListener('online', () => {
+    recoverLobbyVisuals();
   });
 
   inputRoomCode?.addEventListener('input', () => {

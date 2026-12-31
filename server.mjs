@@ -8,6 +8,7 @@ import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import { formatPatternsLiteral, sanitizeMusicPatterns } from './src/audio/MusicPatterns.js';
 import { upgradeWebSocket } from './src/net/WsProtocol.js';
 import { MultiplayerRooms } from './src/net/MultiplayerRooms.js';
+import { SupabaseAnalytics } from './src/net/SupabaseAnalytics.js';
 
 const gzipAsync = promisify(gzip);
 const brotliAsync = promisify(brotliCompress);
@@ -57,7 +58,11 @@ const ALLOWED_EXACT_PATHS = new Set([
   '/balance.js',
 ]);
 const DEV_TOOL_EXACT_PATHS = new Set(['/tools/soundboard.html', '/tools/soundboard.js']);
-const BLOCKED_EXACT_PATHS = new Set(['/src/net/MultiplayerRooms.js', '/src/net/WsProtocol.js']);
+const BLOCKED_EXACT_PATHS = new Set([
+  '/src/net/MultiplayerRooms.js',
+  '/src/net/WsProtocol.js',
+  '/src/net/SupabaseAnalytics.js',
+]);
 const ALLOWED_PREFIXES = ['/styles/', '/src/', '/assets/', '/old-resources/'];
 
 function isAllowedStaticPath(pathname, enableDevTools = false) {
@@ -179,19 +184,47 @@ async function scanAudioDir(rootDir, subDir) {
   return map;
 }
 
+function isSameOriginTelemetryRequest(req, allowedOrigins = null) {
+  const secFetchSite = String(req.headers?.['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+  const origin = req.headers?.origin;
+  if (origin) {
+    let parsed;
+    try {
+      parsed = new URL(String(origin));
+    } catch {
+      return false;
+    }
+    if (Array.isArray(allowedOrigins) && allowedOrigins.includes(parsed.origin)) {
+      return true;
+    }
+    const host = String(req.headers?.host || '').trim().toLowerCase();
+    if (!host || parsed.host.toLowerCase() !== host) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function createAppServer({
   rootDir,
   allowedOrigins,
   roomLimits,
+  analytics = null,
+  analyticsOptions = undefined,
   enableDevTools = false,
   trustProxy = process.env.TRUST_PROXY === '1' || process.env.RENDER === 'true',
 } = {}) {
   const baseDir = rootDir
     ? path.resolve(rootDir)
     : path.dirname(fileURLToPath(import.meta.url));
-  const rooms = new MultiplayerRooms(roomLimits);
+  const analyticsClient = analytics ?? new SupabaseAnalytics(analyticsOptions);
+  const rooms = new MultiplayerRooms({ ...(roomLimits || {}), analytics: analyticsClient });
   const presenceMap = new Map(); // sid -> { exp, gen, ip }
   const presenceIpRate = new Map(); // ip -> { start, count }
+  const telemetryIpRate = new Map(); // ip -> { start, count }
   const staticCache = new Map(); // fileReal -> { etag, raw, gzipped, brotli, bytes }
   let staticCacheBytes = 0;
   const MAX_STATIC_CACHE_ENTRIES = 160;
@@ -200,6 +233,8 @@ export function createAppServer({
   const MAX_PRESENCE_ENTRIES = 2000;
   const MAX_PRESENCE_PER_IP = 12;
   const MAX_PRESENCE_REQ_PER_10S = 40;
+  const MAX_TELEMETRY_REQ_PER_10S = 30;
+  const MAX_TELEMETRY_BODY_BYTES = 16384;
   const SID_RE = /^[A-Za-z0-9_-]{8,40}$/;
   let audioManifestCache = null; // { at, payload }
 
@@ -209,6 +244,9 @@ export function createAppServer({
     }
     for (const [ip, rate] of presenceIpRate) {
       if (now - rate.start >= 10000) presenceIpRate.delete(ip);
+    }
+    for (const [ip, rate] of telemetryIpRate) {
+      if (now - rate.start >= 10000) telemetryIpRate.delete(ip);
     }
   }
 
@@ -305,6 +343,117 @@ export function createAppServer({
         res.writeHead(400, {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Length': payload.length,
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+      }
+      return;
+    }
+
+    if (method === 'POST' && rawPathname === '/api/telemetry') {
+      if (!isSameOriginTelemetryRequest(req, allowedOrigins)) {
+        const payload = Buffer.from(JSON.stringify({ ok: false, error: 'Forbidden' }), 'utf8');
+        res.writeHead(403, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+        return;
+      }
+
+      const now = Date.now();
+      prunePresence(now);
+      const clientIp = getClientIp(req, trustProxy);
+      let ipRate = telemetryIpRate.get(clientIp);
+      if (!ipRate || now - ipRate.start >= 10000) {
+        ipRate = { start: now, count: 0 };
+        telemetryIpRate.set(clientIp, ipRate);
+      }
+      ipRate.count += 1;
+      if (ipRate.count > MAX_TELEMETRY_REQ_PER_10S) {
+        const payload = Buffer.from(JSON.stringify({ ok: false, error: 'Rate limited' }), 'utf8');
+        res.writeHead(429, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+        return;
+      }
+
+      const ctype = String(req.headers?.['content-type'] || '').toLowerCase();
+      if (ctype && !ctype.startsWith('application/json') && !ctype.startsWith('text/plain')) {
+        const payload = Buffer.from(
+          JSON.stringify({ ok: false, error: 'Unsupported content type' }),
+          'utf8'
+        );
+        res.writeHead(415, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+        return;
+      }
+
+      try {
+        const chunks = [];
+        let total = 0;
+        for await (const chunk of req) {
+          total += chunk.length;
+          if (total > MAX_TELEMETRY_BODY_BYTES) {
+            const payload = Buffer.from(
+              JSON.stringify({ ok: false, error: 'Payload too large' }),
+              'utf8'
+            );
+            res.writeHead(413, {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Content-Length': payload.length,
+              'Cache-Control': 'no-store',
+              ...SECURITY_HEADERS,
+            });
+            res.end(payload);
+            return;
+          }
+          chunks.push(chunk);
+        }
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const result = analyticsClient.ingestClientBatch(parsed);
+        if (!result.ok) {
+          const payload = Buffer.from(
+            JSON.stringify({ ok: false, error: 'Invalid telemetry payload' }),
+            'utf8'
+          );
+          res.writeHead(400, {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Content-Length': payload.length,
+            'Cache-Control': 'no-store',
+            ...SECURITY_HEADERS,
+          });
+          res.end(payload);
+          return;
+        }
+        const payload = Buffer.from(JSON.stringify(result), 'utf8');
+        res.writeHead(202, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
+          ...SECURITY_HEADERS,
+        });
+        res.end(payload);
+      } catch {
+        const payload = Buffer.from(
+          JSON.stringify({ ok: false, error: 'Malformed JSON payload' }),
+          'utf8'
+        );
+        res.writeHead(400, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': payload.length,
+          'Cache-Control': 'no-store',
           ...SECURITY_HEADERS,
         });
         res.end(payload);
@@ -545,9 +694,10 @@ export function createAppServer({
 
   server.on('close', () => {
     rooms.closeAll();
+    analyticsClient.close().catch(() => {});
   });
 
-  return { server, rooms };
+  return { server, rooms, analytics: analyticsClient };
 }
 
 function getLanIpv4Addresses() {
@@ -574,7 +724,7 @@ const isDirectRun =
 
 if (isDirectRun) {
   const port = Number(process.env.PORT) || 8080;
-  const { server, rooms } = createAppServer();
+  const { server, rooms, analytics } = createAppServer();
   server.listen(port, '0.0.0.0', () => {
     const addr = server.address();
     const actualPort = typeof addr === 'object' && addr ? addr.port : port;
@@ -583,12 +733,19 @@ if (isDirectRun) {
     for (const ip of getLanIpv4Addresses()) {
       console.log(`  LAN:   http://${ip}:${actualPort}`);
     }
+    if (analytics.isRemoteConfigured()) {
+      console.log(`  Analytics: Supabase enabled (env=${analytics.env})`);
+    } else if (analytics.localLogPath) {
+      console.log(`  Analytics: local log (${analytics.localLogPath})`);
+    }
   });
 
   const shutdown = (signal) => {
     console.log(`Received ${signal}, shutting down Starfront server...`);
     rooms.closeAll();
-    server.close(() => process.exit(0));
+    analytics.close().finally(() => {
+      server.close(() => process.exit(0));
+    });
     setTimeout(() => process.exit(0), 3000).unref();
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));

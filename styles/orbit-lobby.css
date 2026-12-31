@@ -36,9 +36,9 @@
 }
 
 .orbit-brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: auto;
+  height: 36px;
+  border-radius: 0;
 }
 
 .orbit-brand-title {
@@ -1335,7 +1335,6 @@
 }
 
 #guide-modal .settings-card,
-#guide-modal .guide-box,
 #test-settings-modal .settings-card {
   background: #251e4a;
   border: none;
@@ -1346,6 +1345,21 @@
   color: #f1f5f9;
 }
 
+/* Faction Tech sections: open vertical rhythm (eliminates redundant nested box layer & widens mobile stat cards) */
+#guide-modal .guide-box {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 0 4px;
+  gap: 10px;
+  color: #f1f5f9;
+}
+
+#guide-modal .guide-box + .guide-box {
+  margin-top: 10px;
+}
+
 #guide-modal .settings-card-title,
 #guide-modal .guide-box h4,
 #test-settings-modal .settings-card-title {
@@ -1354,8 +1368,8 @@
   font-size: 15px;
   font-weight: 400;
   letter-spacing: 0.03em;
-  padding-bottom: 8px;
-  border-bottom: 1.5px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 7px;
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.12);
 }
 
 #guide-modal .settings-row + .settings-row-stack {
@@ -1452,22 +1466,203 @@
   cursor: not-allowed;
 }
 
+#guide-modal .guide-list {
+  gap: 10px;
+}
+
 #guide-modal .guide-entry {
-  background: #1a1336;
-  border: none;
-  border-radius: 10px;
-  padding: 8px 10px;
-  gap: 5px;
+  background: #161030;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 11px 12px;
+  gap: 8px;
 }
 
 #guide-modal .guide-entry-name {
   color: #ffffff;
   font-size: 14.5px;
+  font-weight: 700;
+}
+
+#guide-modal .guide-twin-badge {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(250, 204, 21, 0.5);
+  color: #fef08a;
 }
 
 #guide-modal .guide-entry-cost {
   color: #7dd3fc;
   font-size: 13px;
+}
+
+#guide-modal .guide-entry-role {
+  color: #c7c4e2;
+  font-size: 12.5px;
+}
+
+#guide-modal .guide-entry-tags {
+  color: #9e9ac4;
+  font-size: 11.5px;
+}
+
+#guide-modal .guide-stat-row {
+  gap: 7px;
+}
+
+#guide-modal .guide-stat-cell {
+  background: #211942;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9px;
+  padding: 6px 9px;
+  gap: 2px;
+}
+
+#guide-modal .guide-stat-label {
+  font-size: 10px;
+  color: #a7a3cc;
+}
+
+#guide-modal .guide-stat-val {
+  font-size: 13.5px;
+  color: #f8fafc;
+}
+
+#guide-modal .guide-stat-cell.is-hp .guide-stat-val {
+  color: #86efac;
+}
+
+#guide-modal .guide-stat-shd {
+  color: #7dd3fc;
+}
+
+#guide-modal .guide-armor-dr {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #c7c4e2;
+}
+
+#guide-modal .guide-combat-band {
+  border-radius: 9px;
+  padding: 7px 9px;
+  gap: 5px;
+  background: #211942;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+#guide-modal .guide-combat-band.is-attack {
+  background: rgba(251, 113, 133, 0.11);
+  border-color: rgba(251, 113, 133, 0.28);
+}
+
+#guide-modal .guide-combat-band.is-siege {
+  background: rgba(251, 146, 60, 0.13);
+  border-color: rgba(251, 146, 60, 0.34);
+}
+
+#guide-modal .guide-combat-band.is-util {
+  background: rgba(250, 204, 21, 0.1);
+  border-color: rgba(250, 204, 21, 0.3);
+}
+
+#guide-modal .guide-combat-band.is-worker {
+  background: rgba(56, 189, 248, 0.09);
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+#guide-modal .guide-combat-dps {
+  font-size: 13.5px;
+  color: #f8fafc;
+}
+
+#guide-modal .guide-combat-band.is-attack .guide-combat-dps {
+  color: #fecaca;
+}
+
+#guide-modal .guide-combat-band.is-siege .guide-combat-dps {
+  color: #fed7aa;
+}
+
+#guide-modal .guide-combat-band.is-util .guide-combat-dps {
+  color: #fef08a;
+}
+
+#guide-modal .guide-combat-band.is-worker .guide-combat-dps {
+  color: #bae6fd;
+}
+
+#guide-modal .guide-combat-tag {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+#guide-modal .guide-combat-band.is-attack .guide-combat-tag {
+  background: rgba(251, 113, 133, 0.24);
+  color: #ffe4e6;
+}
+
+#guide-modal .guide-combat-band.is-siege .guide-combat-tag {
+  background: rgba(251, 146, 60, 0.26);
+  color: #ffedd5;
+}
+
+#guide-modal .guide-combat-band.is-util .guide-combat-tag {
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef9c3;
+}
+
+#guide-modal .guide-combat-band.is-worker .guide-combat-tag {
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+}
+
+#guide-modal .guide-tgt-pill {
+  font-size: 11.5px;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  padding: 2px 7px;
+}
+
+#guide-modal .guide-rng-text {
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+#guide-modal .guide-combat-mods {
+  border-top-color: rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: #e2e8f0;
+  gap: 3px 12px;
+}
+
+#guide-modal .guide-mod-item.is-special {
+  color: #d8b4fe;
+}
+
+#guide-modal .guide-foot-stats {
+  font-size: 12.5px;
+  color: #f1f5f9;
+  gap: 4px 14px;
+}
+
+#guide-modal .guide-foot-k {
+  color: #a7a3cc;
+}
+
+#guide-modal .guide-foot-item.is-highlight {
+  color: #fef08a;
+}
+
+#guide-modal .guide-foot-item.is-req {
+  color: #fdba74;
+}
+
+#guide-modal .guide-entry-extra {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  padding-top: 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 #guide-modal .guide-chip {
@@ -1478,48 +1673,33 @@
   padding: 3px 7px;
 }
 
-#guide-modal .guide-chip.chip-hp {
-  background: #143d28;
-  border-color: #22c55e;
-  color: #bbf7d0;
-}
-
-#guide-modal .guide-chip.chip-dps {
-  background: #451a24;
-  border-color: #fb7185;
-  color: #fecaca;
-}
-
-#guide-modal .guide-chip.chip-tgt {
-  background: #11344d;
-  border-color: #38bdf8;
-  color: #bae6fd;
-}
-
-#guide-modal .guide-chip.chip-util {
-  background: #3f2d0c;
-  border-color: #facc15;
-  color: #fef08a;
-}
-
-#guide-modal .guide-chip.chip-pwr {
-  background: #341a4d;
-  border-color: #c084fc;
-  color: #e9d5ff;
-}
-
-#guide-modal .guide-chip.chip-req {
-  background: #43220c;
-  border-color: #fb923c;
-  color: #fed7aa;
-}
-
 #guide-modal .guide-entry-ability {
-  background: #352754;
-  border-color: rgba(250, 204, 21, 0.35);
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  border-radius: 9px;
   color: #fef3c7;
-  font-size: 13px;
-  padding: 5px 8px;
+  font-size: 12.5px;
+  padding: 7px 9px;
+}
+
+#guide-modal .guide-ab-cd {
+  color: #fde68a;
+}
+
+@media (max-width: 380px) {
+  #guide-modal .guide-stat-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    gap: 6px;
+  }
+  #guide-modal .guide-stat-cell {
+    padding: 5px 7px;
+  }
+  #guide-modal .guide-stat-val {
+    font-size: 12.5px;
+  }
+  #guide-modal .guide-armor-dr {
+    font-size: 10.5px;
+  }
 }
 
 #test-settings-modal .test-choice-btn {
@@ -3323,7 +3503,7 @@
 @media (max-height: 640px) {
   .orbit-header { padding: 4px 8px 2px; }
   .orbit-brand-row { padding: 4px 7px; border-radius: 12px; }
-  .orbit-brand-logo { width: 30px; height: 30px; }
+  .orbit-brand-logo { width: auto; height: 30px; }
   .orbit-brand-title { font-size: 15px; }
   .orbit-brand-sub { font-size: 11px; }
   .orbit-header .online-pill,
@@ -3343,7 +3523,7 @@
 @media (max-width: 375px) {
   .orbit-header { padding: 5px 7px 2px; }
   .orbit-brand-row { padding: 5px 7px; gap: 6px; }
-  .orbit-brand-logo { width: 30px; height: 30px; }
+  .orbit-brand-logo { width: auto; height: 30px; }
   .orbit-brand-title { font-size: 14.5px; }
   .orbit-brand-sub { font-size: 10.5px; }
   .orbit-header .online-pill { min-width: 30px; padding: 0 6px; font-size: 11.5px; height: 30px; }

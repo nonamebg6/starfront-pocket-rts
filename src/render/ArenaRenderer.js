@@ -19,6 +19,9 @@ import {
   MapBundleManager,
   getFactionBuildingBundleKeys,
   getFactionUnitBundleKeys,
+  isCanvasSurfaceValid,
+  releaseCanvas,
+  watchCanvasContextLoss,
 } from './CharacterBundleRenderer.js';
 
 const INK = '#14111f';
@@ -204,6 +207,9 @@ export class ArenaRenderer {
     this._idleWarmupToken = 0;
     this._idlePriorityFactions = ['vanguard', 'swarm', 'lotus'];
     this._idlePriorityMapId = 'twin_bridges';
+    this._mainContextLost = false;
+    this._recoverySeq = 0;
+    this._onContextRestored = null;
     this._needsResize = false;
     this._resizeObserver = null;
     if (typeof ResizeObserver === 'function' && canvas && typeof canvas === 'object' && 'nodeType' in canvas) {
@@ -216,19 +222,153 @@ export class ArenaRenderer {
         this._resizeObserver = null;
       }
     }
+    if (canvas && typeof canvas.addEventListener === 'function') {
+      canvas.addEventListener('contextlost', (e) => {
+        e?.preventDefault?.();
+        this._mainContextLost = true;
+      });
+      canvas.addEventListener('contextrestored', () => {
+        this._mainContextLost = false;
+        this.ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+        this.resize();
+        if (typeof this._onContextRestored === 'function') {
+          this._onContextRestored();
+        }
+      });
+    }
 
     this.resize();
+  }
+
+  setContextRestoredHandler(fn) {
+    this._onContextRestored = typeof fn === 'function' ? fn : null;
   }
 
   _clearBackdropCache() {
     if (!this._backdropCache) return;
     for (const c of this._backdropCache.values()) {
-      if (c && typeof c === 'object') {
-        c.width = 0;
-        c.height = 0;
-      }
+      releaseCanvas(c);
     }
     this._backdropCache.clear();
+  }
+
+  _clearTerrainCache() {
+    if (!this._terrainCache) return;
+    for (const c of this._terrainCache.values()) {
+      releaseCanvas(c);
+    }
+    this._terrainCache.clear();
+  }
+
+  _clearBioCreepStampCache() {
+    if (!this._bioCreepStampCache) return;
+    for (const c of this._bioCreepStampCache.values()) {
+      releaseCanvas(c);
+    }
+    this._bioCreepStampCache.clear();
+  }
+
+  _clearVolcanoGlowCanvas() {
+    if (this._volcanoGlowCanvas) {
+      releaseCanvas(this._volcanoGlowCanvas);
+      this._volcanoGlowCanvas = null;
+    }
+  }
+
+  _resetFogCanvas() {
+    this._lastFogVersion = -1;
+    this._lastFogViewerTeam = -1;
+    this._lastFogBytes = null;
+    if (!this._fogCanvas || !this._fogCtx || !isCanvasSurfaceValid(this._fogCanvas)) {
+      releaseCanvas(this._fogCanvas);
+      this._fogCanvas = this._createOffscreenCanvas(270, 480);
+      this._fogCtx = this._fogCanvas.getContext('2d');
+    }
+  }
+
+  _retryBrokenLotusSprites() {
+    if (typeof Image === 'undefined' || !this._lotusSpritesLoaded) return;
+    for (const [key, entry] of this._lotusSprites.entries()) {
+      if (entry?.img?.complete && !entry.img.naturalWidth && entry.meta?.src) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = entry.meta.src;
+        this._lotusSprites.set(key, { img, meta: entry.meta });
+      }
+    }
+  }
+
+  /**
+   * Called when returning from another app / background tab or after a GPU context restore.
+   * Rebuilds volatile offscreen caches, audits baked sprite/map atlases for silent mobile GPU
+   * purges or previously background-aborted fetches, and re-bakes any missing match assets.
+   */
+  async recoverAfterResume({
+    factions = null,
+    mapId = null,
+    viewerTeam = 0,
+    bothViews = false,
+    forceAll = false,
+    resumeIdleWarmup = false,
+    onRebaked = null,
+  } = {}) {
+    const seq = ++this._recoverySeq;
+
+    // 1. Invalidate all cheap derived offscreen canvases so they repaint fresh
+    this._clearBackdropCache();
+    this._clearTerrainCache();
+    this._clearBioCreepStampCache();
+    this._clearVolcanoGlowCanvas();
+    this._resetFogCanvas();
+    this._retryBrokenLotusSprites();
+
+    if (this.canvas && typeof this.canvas.getContext === 'function') {
+      if (!this.ctx || (typeof this.ctx.isContextLost === 'function' && this.ctx.isContextLost())) {
+        this.ctx = this.canvas.getContext('2d', { alpha: false }) || this.canvas.getContext('2d');
+      }
+    }
+    this._mainContextLost = false;
+    this.resize();
+
+    // 2. Audit baked vector atlases & maps for GPU eviction, context loss, or prior error state
+    const invalidatedMaps = this._mapBundles.auditAndInvalidateLostAssets({ forceAll, probePixels: true });
+    const invalidatedBuildings = this._buildingBundles.auditAndInvalidateLostAssets({ forceAll, probePixels: true });
+    const invalidatedUnits = this._charBundles.auditAndInvalidateLostAssets({ forceAll, probePixels: true });
+
+    const resolvedFactions = this._resolveMatchFactions(factions || []);
+    const hasMatchContext = Boolean(mapId || resolvedFactions.length > 0);
+    let needsMatchRebake = false;
+
+    if (hasMatchContext) {
+      const targetMapId = mapId || 'twin_bridges';
+      needsMatchRebake = !this.isMatchReady({
+        factions: resolvedFactions,
+        mapId: targetMapId,
+        viewerTeam,
+        bothViews,
+      });
+      if (needsMatchRebake) {
+        await this.prepareMatchAssets({
+          factions: resolvedFactions,
+          mapId: targetMapId,
+          viewerTeam,
+          bothViews,
+        });
+        if (seq === this._recoverySeq && typeof onRebaked === 'function') {
+          onRebaked();
+        }
+      }
+    } else if (resumeIdleWarmup) {
+      this.pauseIdleWarmup();
+      this.startIdleWarmup();
+    }
+
+    return {
+      invalidatedMaps,
+      invalidatedBuildings,
+      invalidatedUnits,
+      needsMatchRebake,
+    };
   }
 
   _initLotusSprites() {
@@ -304,7 +444,7 @@ export class ArenaRenderer {
     };
 
     const shellImages = [
-      '/assets/icon.svg',
+      '/assets/logo.png',
       '/assets/bg-space-desktop.svg',
       '/assets/lobby/bg-space-orbit.jpg',
     ];
@@ -522,7 +662,7 @@ export class ArenaRenderer {
       const c = document.createElement('canvas');
       c.width = width;
       c.height = height;
-      return c;
+      return watchCanvasContextLoss(c);
     }
     if (typeof OffscreenCanvas !== 'undefined') {
       return new OffscreenCanvas(width, height);
@@ -893,6 +1033,10 @@ export class ArenaRenderer {
     const key = `${map.id}_${Math.round(cw * dpr)}x${Math.round(ch * dpr)}_${Math.round(this.offsetX)}_${Math.round(this.offsetY)}`;
 
     let cached = this._backdropCache.get(key);
+    if (cached && !isCanvasSurfaceValid(cached)) {
+      this._clearBackdropCache();
+      cached = null;
+    }
     if (!cached) {
       const c = this._createOffscreenCanvas(
         Math.max(1, Math.round(cw * dpr)),
@@ -2238,7 +2382,12 @@ export class ArenaRenderer {
 
   _getTerrainCanvas(map, viewerTeam) {
     const key = `${map.id}_${viewerTeam}`;
-    if (this._terrainCache.has(key)) return this._terrainCache.get(key);
+    const existing = this._terrainCache.get(key);
+    if (existing && isCanvasSurfaceValid(existing)) return existing;
+    if (existing) {
+      releaseCanvas(existing);
+      this._terrainCache.delete(key);
+    }
 
     const mapBundleCanvas = this._mapBundles.getReadyCanvas(map.id);
     if (mapBundleCanvas) {
@@ -2511,7 +2660,10 @@ export class ArenaRenderer {
   }
 
   _getVolcanoGlowCanvas() {
-    if (this._volcanoGlowCanvas) return this._volcanoGlowCanvas;
+    if (this._volcanoGlowCanvas && isCanvasSurfaceValid(this._volcanoGlowCanvas)) {
+      return this._volcanoGlowCanvas;
+    }
+    this._clearVolcanoGlowCanvas();
     const size = 128;
     const c = this._createOffscreenCanvas(size, size);
     const gctx = c.getContext('2d');
@@ -2702,7 +2854,11 @@ export class ArenaRenderer {
   _getBioCreepStamp(isFriendly, variant) {
     const key = `${isFriendly ? 'f' : 'e'}_${variant}`;
     const cached = this._bioCreepStampCache.get(key);
-    if (cached) return cached;
+    if (cached && isCanvasSurfaceValid(cached)) return cached;
+    if (cached) {
+      releaseCanvas(cached);
+      this._bioCreepStampCache.delete(key);
+    }
 
     const size = 256;
     const c = this._createOffscreenCanvas(size, size);
@@ -3311,6 +3467,7 @@ export class ArenaRenderer {
         this._spriteStarport(ctx, r, teamAccent, now);
         break;
       case 'turret':
+      case 'flak':
         this._spriteTurret(ctx, r, teamAccent, getTowerAngle());
         break;
       case 'hatchery':
@@ -3338,6 +3495,7 @@ export class ArenaRenderer {
         this._spriteSpire(ctx, r, teamAccent, now);
         break;
       case 'spore':
+      case 'skyspore':
         this._spriteSpore(ctx, r, teamAccent, now, getTowerAngle());
         break;
       case 'monastery':
@@ -3362,6 +3520,7 @@ export class ArenaRenderer {
         this._spritePagoda(ctx, r, teamAccent, now);
         break;
       case 'obelisk':
+      case 'skyobelisk':
         this._spriteObelisk(ctx, r, teamAccent, now, getTowerAngle());
         break;
       default:
@@ -6138,7 +6297,7 @@ export class ArenaRenderer {
     const ry = this._mapY(b.rallyY, viewerTeam);
 
     const drawPill = (px, py, label, bgColor, textColor) => {
-      const w = 36;
+      const w = Math.max(36, Math.ceil(String(label || '').length * 5.6) + 10);
       const h = 14;
       const cx = clamp(px, w * 0.5 + 4, WORLD_WIDTH - w * 0.5 - 4);
       const cy = clamp(py, h * 0.5 + 4, WORLD_HEIGHT - h * 0.5 - 4);
@@ -6209,7 +6368,49 @@ export class ArenaRenderer {
           (cand.isWarpAnchor || cand.typeId === 'shrine' || cand.typeId === 'monastery')
       );
 
-      if (anchors.length > 0) {
+      // Default Spirit Warp-In (no custom warp set yet): match GameWorld's exact forward-Shrine rule
+      // instead of falsely showing a WARP beacon at the building's unused default rallyPoint.
+      if (b.hasCustomRally === false) {
+        const refX = WORLD_WIDTH / 2;
+        const refY = WORLD_HEIGHT / 2;
+        let bestShrine = null;
+        let bestDistSq = Infinity;
+        for (const cand of anchors) {
+          if (cand.typeId !== 'shrine') continue;
+          const ax = cand.x ?? (cand.tileX + (cand.tileW || 2) / 2) * TILE_SIZE;
+          const ay = cand.y ?? (cand.tileY + (cand.tileH || 2) / 2) * TILE_SIZE;
+          const dSq = (ax - refX) ** 2 + (ay - refY) ** 2;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestShrine = cand;
+          }
+        }
+        if (bestShrine) {
+          const sx0 = bestShrine.x ?? (bestShrine.tileX + (bestShrine.tileW || 2) / 2) * TILE_SIZE;
+          const sy0 = bestShrine.y ?? (bestShrine.tileY + (bestShrine.tileH || 2) / 2) * TILE_SIZE;
+          const spawnDist =
+            Math.max(bestShrine.tileW || 2, bestShrine.tileH || 2) * TILE_SIZE * 0.5 + 14;
+          const fwdAngle = b.team === 0 ? -Math.PI / 2 : Math.PI / 2;
+          const wx = clamp(sx0 + Math.cos(fwdAngle) * spawnDist, 14, WORLD_WIDTH - 14);
+          const wy = clamp(sy0 + Math.sin(fwdAngle) * spawnDist, 14, WORLD_HEIGHT - 14);
+          const tx = wx;
+          const ty = this._mapY(wy, viewerTeam);
+
+          ctx.strokeStyle = '#ff2e93';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.moveTo(r.cx, r.cy);
+          ctx.lineTo(tx, ty);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          drawWarpBeacon(tx, ty);
+          drawPill(tx, ty - 20, 'AUTO WARP', '#ff2e93', '#ffffff');
+          ctx.restore();
+          return;
+        }
+      } else if (anchors.length > 0) {
         const insideAnchor = anchors.find((cand) => {
           const ax = cand.x ?? (cand.tileX + (cand.tileW || 2) / 2) * TILE_SIZE;
           const ay = cand.y ?? (cand.tileY + (cand.tileH || 2) / 2) * TILE_SIZE;
@@ -6366,6 +6567,9 @@ export class ArenaRenderer {
   }
 
   _drawFogOfWar(ctx, fogGrid, viewerTeam, fogVersion = null) {
+    if (!this._fogCanvas || !this._fogCtx || !isCanvasSurfaceValid(this._fogCanvas)) {
+      this._resetFogCanvas();
+    }
     const fctx = this._fogCtx;
     const total = GRID_COLS * GRID_ROWS;
     if (!fctx || !fogGrid || fogGrid.length < total) return;

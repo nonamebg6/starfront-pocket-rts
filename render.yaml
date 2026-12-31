@@ -12,3 +12,7 @@ services:
         value: production
       - key: TRUST_PROXY
         value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

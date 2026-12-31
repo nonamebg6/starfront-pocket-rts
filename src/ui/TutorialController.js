@@ -2194,7 +2194,7 @@ export class TutorialController {
         id: 'lotus_set_warp',
         title: 'Set Up Spirit Warp-In',
         instruction:
-          "Build a Lotus Sanctum, tap Set Warp, then tap inside your Spirit Shrine's Magenta Aura!",
+          "Build a Lotus Dojo, tap Set Warp, then tap inside your Spirit Shrine's Magenta Aura!",
         onEnter: (w) => {
           if (w?.teams?.[0]) {
             w.teams[0].minerals = Math.max(w.teams[0].minerals, 360);
@@ -2217,7 +2217,7 @@ export class TutorialController {
               : null;
           if (
             selB &&
-            (selB.typeId === 'sanctum' || selB.typeId === 'astral_hall' || selB.typeId === 'pagoda')
+            (selB.typeId === 'sanctum' || selB.typeId === 'astralhall' || selB.typeId === 'pagoda')
           ) {
             if (!ui?.settingRally) {
               return { selector: '[data-action="set-rally"]', label: 'SET WARP' };
@@ -2229,7 +2229,7 @@ export class TutorialController {
         getBeacon: (w) => {
           const sanctum = findTeamBuilding(w, 0, 'sanctum');
           if (!sanctum) {
-            return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Sanctum');
+            return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Dojo');
           }
           if (this._lastUiState?.settingRally) {
             const shrines = (w?.entities || []).filter(
@@ -2264,7 +2264,7 @@ export class TutorialController {
             this._lastUiState?.baseSubMode === 'building' &&
             this._lastUiState?.selectedBuildingId === sanctum.id;
           if (selSanctum) return null;
-          return { x: sanctum.x, y: sanctum.y, label: 'Select Sanctum' };
+          return { x: sanctum.x, y: sanctum.y, label: 'Select Dojo' };
         },
         isDone: (w) => {
           const warpRadius = getFaction('lotus')?.warpRadius || 130;
@@ -2319,9 +2319,9 @@ export class TutorialController {
         getBeacon: (w) => {
           const sanctum = findTeamBuilding(w, 0, 'sanctum');
           if (sanctum) {
-            return { x: sanctum.x, y: sanctum.y, label: sanctum.isConstructed ? 'Train Monks' : 'Warping Sanctum...' };
+            return { x: sanctum.x, y: sanctum.y, label: sanctum.isConstructed ? 'Train Monks' : 'Warping Dojo...' };
           }
-          return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Sanctum');
+          return this._beaconNearHq(w, 'sanctum', -86, -62, 'Build Lotus Dojo');
         },
         isDone: (w) =>
           countTeamUnits(w, 0, (e) => e.typeId === 'acolyte') >= 1 &&

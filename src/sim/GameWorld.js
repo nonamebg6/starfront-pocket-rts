@@ -167,6 +167,15 @@ export class GameWorld {
         damageDealt: 0,
         armyValue: 0,
       },
+      telemetry: {
+        peakArmyValue: 0,
+        watchtowerSec: 0,
+        unitsTrainedByType: {},
+        unitsLostByType: {},
+        buildingsBuiltByType: {},
+        abilitiesUsedByType: {},
+        damageDealtByUnitType: {},
+      },
     }));
 
     this.teamAudioQueues = [[], []];
@@ -653,9 +662,17 @@ export class GameWorld {
     return 'mech';
   }
 
+  _incTelemetryCount(team, bucket, key, amount = 1) {
+    if (!key || !(amount > 0)) return;
+    const tel = this.teams[team]?.telemetry;
+    if (!tel || !tel[bucket]) return;
+    tel[bucket][key] = (tel[bucket][key] || 0) + amount;
+  }
+
   onEntityDied(entity, killerTeam) {
     if (entity.kind === ENTITY_KINDS.UNIT && !entity.isMule) {
       this.teams[entity.team].stats.unitsLost += 1;
+      this._incTelemetryCount(entity.team, 'unitsLostByType', entity.typeId, 1);
     }
     this.addEffect({
       team: entity.team,
@@ -751,6 +768,7 @@ export class GameWorld {
     teamState.minerals -= minCost;
     teamState.gas -= gasCost;
     teamState.stats.buildingsBuilt += 1;
+    this._incTelemetryCount(t, 'buildingsBuiltByType', buildingTypeId, 1);
 
     const finalX = place.tileX ?? tileX;
     const finalY = place.tileY ?? tileY;
@@ -1544,6 +1562,9 @@ export class GameWorld {
       }
     }
 
+    if (activated > 0) {
+      this._incTelemetryCount(t, 'abilitiesUsedByType', abilityId, 1);
+    }
     if (didBlink) {
       this.fog.update(this);
       this._fogDirty = false;
@@ -1585,6 +1606,7 @@ export class GameWorld {
 
     teamState.energy -= energyCost;
     teamState.commandCooldowns[abilityId] = def.cooldown;
+    this._incTelemetryCount(t, 'abilitiesUsedByType', abilityId, 1);
 
     if (
       abilityId === 'scanner_sweep' ||
@@ -2036,8 +2058,9 @@ export class GameWorld {
         }
       }
 
-      const dx = (b.rallyPoint?.x ?? spawnOrigin.x) - spawnOrigin.x;
-      const dy = (b.rallyPoint?.y ?? spawnOrigin.y) - spawnOrigin.y;
+      const useRallyForAngle = b.hasCustomRally || !didWarpIn;
+      const dx = useRallyForAngle ? (b.rallyPoint?.x ?? spawnOrigin.x) - spawnOrigin.x : 0;
+      const dy = useRallyForAngle ? (b.rallyPoint?.y ?? spawnOrigin.y) - spawnOrigin.y : 0;
       const baseAngle =
         dx === 0 && dy === 0
           ? b.team === 0
@@ -2072,6 +2095,7 @@ export class GameWorld {
         unit.facing = baseAngle;
         this.pathing._pushOutOfObstacles(this, unit);
         this.teams[b.team].stats.unitsTrained += 1;
+        this._incTelemetryCount(b.team, 'unitsTrainedByType', item.typeId, 1);
 
         if (didWarpIn) {
           this.addEffect({
@@ -2273,6 +2297,9 @@ export class GameWorld {
     if (wt.ownerTeam === 0 || wt.ownerTeam === 1) {
       const owner = this.teams[wt.ownerTeam];
       owner.energy = Math.min(owner.maxEnergy, owner.energy + (wt.energyBonusPerSec || 1.4) * dt);
+      if (owner.telemetry) {
+        owner.telemetry.watchtowerSec += dt;
+      }
     }
   }
 
@@ -2303,6 +2330,12 @@ export class GameWorld {
       this.teams[t].supplyCap = Math.min(MAX_SUPPLY_CAP, this.teams[t].supplyCap);
       this.teams[t].supplyUsed = Math.round(this.teams[t].supplyUsed * 10) / 10;
       this.teams[t].stats.armyValue = Math.round(this.teams[t].stats.armyValue);
+      if (
+        this.teams[t].telemetry &&
+        this.teams[t].stats.armyValue > this.teams[t].telemetry.peakArmyValue
+      ) {
+        this.teams[t].telemetry.peakArmyValue = this.teams[t].stats.armyValue;
+      }
     }
   }
 
@@ -2395,6 +2428,53 @@ export class GameWorld {
     this._sampleArmyHistory();
     this.pushAudioForTeam(winnerTeam, 'victory');
     this.pushAudioForTeam(1 - winnerTeam, 'defeat');
+  }
+
+  getMatchTelemetry() {
+    const roundMap = (obj) => {
+      const out = {};
+      if (!obj || typeof obj !== 'object') return out;
+      for (const [key, val] of Object.entries(obj)) {
+        const rounded = Math.round(Number(val) || 0);
+        if (rounded > 0) out[key] = rounded;
+      }
+      return out;
+    };
+    const buildTeamStats = (teamIdx) => {
+      const ts = this.teams[teamIdx];
+      const st = ts.stats;
+      const tel = ts.telemetry || {};
+      return {
+        mineralsHarvested: Math.round(st.mineralsHarvested || 0),
+        gasHarvested: Math.round(st.gasHarvested || 0),
+        unitsTrained: Math.round(st.unitsTrained || 0),
+        unitsLost: Math.round(st.unitsLost || 0),
+        buildingsBuilt: Math.round(st.buildingsBuilt || 0),
+        damageDealt: Math.round(st.damageDealt || 0),
+        finalArmyValue: Math.round(st.armyValue || 0),
+        peakArmyValue: Math.round(tel.peakArmyValue || 0),
+        watchtowerSec: Math.round(tel.watchtowerSec || 0),
+        upgrades: [...ts.upgrades],
+        unitsTrainedByType: roundMap(tel.unitsTrainedByType),
+        unitsLostByType: roundMap(tel.unitsLostByType),
+        buildingsBuiltByType: roundMap(tel.buildingsBuiltByType),
+        abilitiesUsedByType: roundMap(tel.abilitiesUsedByType),
+        damageDealtByUnitType: roundMap(tel.damageDealtByUnitType),
+      };
+    };
+
+    return {
+      mapId: this.mapId,
+      durationSec: Math.max(0, Math.round(this.time || 0)),
+      endPhase: this.phase,
+      status: this.status,
+      winnerTeam: this.winnerTeam,
+      winReason: this.winReason || 'unknown',
+      team0Faction: this.teamFactions[0],
+      team1Faction: this.teamFactions[1],
+      team0Stats: buildTeamStats(0),
+      team1Stats: buildTeamStats(1),
+    };
   }
 
   update(dt) {
@@ -2665,6 +2745,7 @@ export class GameWorld {
         lastMeleeHitHeavy: Boolean(e.lastMeleeHitHeavy),
         resourceId: e.resourceId ?? null,
         rallyPoint: isFriendly ? { ...e.rallyPoint } : null,
+        hasCustomRally: isFriendly ? Boolean(e.hasCustomRally) : false,
         queue: isFriendly ? e.queue.map((q) => ({ ...q })) : [],
       };
     }

@@ -358,10 +358,10 @@ export const CHARACTER_BUNDLES = Object.freeze({
 });
 
 /**
- * Registry of all 26 building bundle entries across Vanguard, Swarm, and Lotus.
+ * Registry of all 29 building bundle entries across Vanguard, Swarm, and Lotus.
  */
 export const BUILDING_BUNDLES = Object.freeze({
-  // ---- Vanguard Mechs Buildings (9) ----
+  // ---- Vanguard Mechs Buildings (10) ----
   cc: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'cc', characterName: 'Citadel Core', frameSize: 128, framesPerAnim: 6 }),
   depot: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot', characterName: 'Capacity Vault', frameSize: 96, framesPerAnim: 6 }),
   depot_lowered: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'depot_lowered', characterName: 'Capacity Vault (Lowered)', frameSize: 96, framesPerAnim: 6 }),
@@ -371,8 +371,9 @@ export const BUILDING_BUNDLES = Object.freeze({
   factory: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'factory', characterName: 'Factory', frameSize: 128, framesPerAnim: 6 }),
   starport: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'starport', characterName: 'Sky Hangar', frameSize: 128, framesPerAnim: 6 }),
   turret: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'turret', characterName: 'Rocket Sentry', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
+  flak: Object.freeze({ src: VANGUARD_BUILDINGS_PATH, typeId: 'flak', characterName: 'Flak Battery', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
 
-  // ---- Verdant Mutants Buildings (9) ----
+  // ---- Verdant Mutants Buildings (10) ----
   hatchery: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hatchery', characterName: 'Heart-Tree', frameSize: 128, framesPerAnim: 6 }),
   biopod: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'biopod', characterName: 'Amber Lantern', frameSize: 96, framesPerAnim: 6 }),
   extractor: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'extractor', characterName: 'Root Siphon', frameSize: 96, framesPerAnim: 6 }),
@@ -382,16 +383,18 @@ export const BUILDING_BUNDLES = Object.freeze({
   hydraden: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'hydraden', characterName: 'Venom Thicket', frameSize: 128, framesPerAnim: 6 }),
   spire: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spire', characterName: 'Apex Canopy', frameSize: 128, framesPerAnim: 6 }),
   spore: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'spore', characterName: 'Snap-Blossom', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
+  skyspore: Object.freeze({ src: SWARM_BUILDINGS_PATH, typeId: 'skyspore', characterName: 'Sky-Needle', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
 
-  // ---- Lotus Monks Buildings (8) ----
+  // ---- Lotus Monks Buildings (9) ----
   monastery: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'monastery', characterName: 'Monastery', frameSize: 128, framesPerAnim: 6 }),
   shrine: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'shrine', characterName: 'Spirit Shrine', frameSize: 96, framesPerAnim: 6 }),
   chiwell: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'chiwell', characterName: 'Chi Well', frameSize: 96, framesPerAnim: 6 }),
-  sanctum: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'sanctum', characterName: 'Lotus Sanctum', frameSize: 128, framesPerAnim: 6 }),
+  sanctum: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'sanctum', characterName: 'Lotus Dojo', frameSize: 128, framesPerAnim: 6 }),
   meditation: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'meditation', characterName: 'Meditation Hall', frameSize: 96, framesPerAnim: 6 }),
   astralhall: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'astralhall', characterName: 'Astral Hall', frameSize: 128, framesPerAnim: 6 }),
   pagoda: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'pagoda', characterName: 'Sky Pagoda', frameSize: 128, framesPerAnim: 6 }),
   obelisk: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'obelisk', characterName: 'Lotus Obelisk', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
+  skyobelisk: Object.freeze({ src: LOTUS_BUILDINGS_PATH, typeId: 'skyobelisk', characterName: 'Sky Spire', frameSize: 96, framesPerAnim: 6, turretFrameSize: 96 }),
 });
 
 /**
@@ -1116,7 +1119,7 @@ export class CharacterAnimStateTracker {
   }
 }
 
-function loadSvgDataImage(svgStr) {
+function loadSvgDataImage(svgStr, timeoutMs = 10000) {
   return new Promise((resolve, reject) => {
     if (typeof Image === 'undefined') {
       reject(new Error('Image API unavailable'));
@@ -1124,11 +1127,169 @@ function loadSvgDataImage(svgStr) {
     }
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to rasterize SVG part'));
+    let settled = false;
+    let mainTimer = null;
+    let resumeTimer = null;
+
+    const cleanup = () => {
+      if (mainTimer != null) {
+        clearTimeout(mainTimer);
+        mainTimer = null;
+      }
+      if (resumeTimer != null) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
+      if (typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+      img.onload = null;
+      img.onerror = null;
+    };
+
+    const finishResolve = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(img);
+    };
+
+    const finishReject = (msg) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(msg));
+    };
+
+    const onVisibility = () => {
+      if (settled || typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+      if (img.complete) {
+        if ((img.naturalWidth || img.width) > 0) finishResolve();
+        else finishReject('SVG image failed while backgrounded');
+        return;
+      }
+      // Mobile browsers can drop in-flight SVG decode callbacks when backgrounded;
+      // give a brief foreground grace window, then fail fast so caller retries cleanly.
+      if (resumeTimer == null) {
+        resumeTimer = setTimeout(() => {
+          resumeTimer = null;
+          if (settled) return;
+          if (img.complete && (img.naturalWidth || img.width) > 0) {
+            finishResolve();
+          } else {
+            finishReject('SVG decode stalled after background resume');
+          }
+        }, 2500);
+      }
+    };
+
+    img.onload = () => {
+      if ((img.naturalWidth || img.width) > 0) {
+        finishResolve();
+      } else {
+        finishReject('SVG rasterized with empty dimensions');
+      }
+    };
+    img.onerror = () => finishReject('Failed to rasterize SVG part');
+
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      mainTimer = setTimeout(() => finishReject('SVG rasterization timed out'), timeoutMs);
+    }
+
     // Uses data: URI to remain 100% compliant with strict CSP `img-src 'self' data:`
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
   });
+}
+
+export function watchCanvasContextLoss(canvas, onLost = null) {
+  if (!canvas || typeof canvas.addEventListener !== 'function') return canvas;
+  if (!canvas.__starfrontContextWatched) {
+    canvas.__starfrontContextWatched = true;
+    canvas.__starfrontContextLost = false;
+    canvas.addEventListener('contextlost', (e) => {
+      e?.preventDefault?.();
+      canvas.__starfrontContextLost = true;
+      if (typeof onLost === 'function') onLost(canvas);
+    });
+  }
+  return canvas;
+}
+
+export function releaseCanvas(canvas) {
+  if (!canvas || typeof canvas !== 'object') return;
+  try {
+    canvas.width = 0;
+    canvas.height = 0;
+  } catch {
+    // Ignore read-only mock canvases
+  }
+}
+
+function hasOpaquePixel(imageData) {
+  const data = imageData?.data;
+  if (!data || data.length < 4) return false;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Verifies whether a baked offscreen canvas still holds a valid GPU/bitmap backing store.
+ * Mobile browsers (iOS Safari / Android Chrome) can evict offscreen canvas surfaces when
+ * another app takes the foreground, either via `contextlost` or silently clearing pixels to 0.
+ */
+export function isCanvasSurfaceValid(canvas, opts = {}) {
+  if (!canvas || !(canvas.width > 0) || !(canvas.height > 0)) return false;
+  if (canvas.__starfrontContextLost) return false;
+
+  let ctx = null;
+  try {
+    ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+  } catch {
+    ctx = null;
+  }
+  if (ctx && typeof ctx.isContextLost === 'function' && ctx.isContextLost()) {
+    return false;
+  }
+
+  if (opts.probePixels && ctx && typeof ctx.getImageData === 'function') {
+    try {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (opts.kind === 'map') {
+        const pts = [
+          [w >> 1, h >> 1],
+          [w >> 2, h >> 2],
+          [(w * 3) >> 2, h >> 2],
+          [w >> 2, (h * 3) >> 2],
+          [(w * 3) >> 2, (h * 3) >> 2],
+        ];
+        for (let i = 0; i < pts.length; i++) {
+          const px = clamp(pts[i][0], 0, w - 1);
+          const py = clamp(pts[i][1], 0, h - 1);
+          if (hasOpaquePixel(ctx.getImageData(px, py, 1, 1))) return true;
+        }
+        return false;
+      }
+
+      const fw = clamp(Math.round(Number(opts.frameSize) || w), 1, w);
+      const fh = clamp(Math.round(Number(opts.frameSize) || h), 1, h);
+      if (hasOpaquePixel(ctx.getImageData(0, fh >> 1, fw, 1))) return true;
+      if (hasOpaquePixel(ctx.getImageData(fw >> 1, 0, 1, fh))) return true;
+      if (hasOpaquePixel(ctx.getImageData(0, Math.floor(fh * 0.33), fw, 1))) return true;
+      if (hasOpaquePixel(ctx.getImageData(0, Math.floor(fh * 0.67), fw, 1))) return true;
+      return false;
+    } catch {
+      // SecurityError / mock context: treat as valid unless explicitly context-lost
+      return true;
+    }
+  }
+
+  return true;
 }
 
 function createCanvas(width, height) {
@@ -1233,7 +1394,7 @@ export function bakeSilhouetteShadowAtlas(srcCanvas, opts = {}) {
   sctx.fillStyle = opts.shadowColor || '#14111f';
   sctx.fillRect(0, 0, sw, sh);
   sctx.globalCompositeOperation = 'source-over';
-  return shadowCanvas;
+  return watchCanvasContextLoss(shadowCanvas);
 }
 
 /**
@@ -1359,6 +1520,7 @@ export function bakeCharacterAtlas(parsed, partBitmaps, opts = {}) {
 
   const shadowCanvas = opts.bakeShadow !== false ? bakeSilhouetteShadowAtlas(canvas) : null;
   const shadowFrameSize = shadowCanvas ? frameSize / 2 : 0;
+  watchCanvasContextLoss(canvas);
 
   return {
     canvas,
@@ -1402,7 +1564,7 @@ function bakeStaticLayerCanvas(parsed, partBitmaps, frameSize = 96, opts = {}) {
     outlineAlpha: Number.isFinite(opts.outlineAlpha) ? opts.outlineAlpha : 0.90,
     shade: opts.shade !== false,
   });
-  return canvas;
+  return watchCanvasContextLoss(canvas);
 }
 
 /**
@@ -1518,7 +1680,7 @@ export class CharacterBundleManager {
 
   _loadBundle(bundleKey, meta) {
     const existing = this._entries.get(bundleKey);
-    if (existing?.status === 'ready' && existing.atlas) {
+    if (existing?.status === 'ready' && existing.atlas && isCanvasSurfaceValid(existing.atlas.canvas)) {
       return Promise.resolve(true);
     }
     const inflight = this._pending.get(bundleKey);
@@ -1644,6 +1806,55 @@ export class CharacterBundleManager {
     this._entries.set(typeId, { status: 'ready', meta, atlas, enemyAtlas });
   }
 
+  auditAndInvalidateLostAssets({ forceAll = false, probePixels = true } = {}) {
+    const invalidated = [];
+    for (const [key, entry] of Array.from(this._entries.entries())) {
+      if (!entry) {
+        this._entries.delete(key);
+        invalidated.push(key);
+        continue;
+      }
+      if (entry.status === 'error') {
+        this._entries.delete(key);
+        invalidated.push(key);
+        continue;
+      }
+      if (entry.status !== 'ready') continue;
+
+      const atlasValid =
+        !forceAll &&
+        Boolean(entry.atlas) &&
+        isCanvasSurfaceValid(entry.atlas.canvas, { probePixels, frameSize: entry.atlas.frameSize }) &&
+        (!entry.atlas.shadowCanvas ||
+          isCanvasSurfaceValid(entry.atlas.shadowCanvas, {
+            probePixels,
+            frameSize: entry.atlas.shadowFrameSize,
+          }));
+
+      const enemyRequiredMissing = Boolean(entry.meta?.enemySrc && !entry.enemyAtlas);
+      const enemyValid =
+        !forceAll &&
+        !enemyRequiredMissing &&
+        (!entry.enemyAtlas ||
+          isCanvasSurfaceValid(entry.enemyAtlas.canvas, {
+            probePixels,
+            frameSize: entry.enemyAtlas.frameSize,
+          }));
+
+      if (!atlasValid || !enemyValid) {
+        releaseCanvas(entry.atlas?.canvas);
+        releaseCanvas(entry.atlas?.shadowCanvas);
+        releaseCanvas(entry.enemyAtlas?.canvas);
+        this._entries.delete(key);
+        invalidated.push(key);
+      }
+    }
+    if (invalidated.length > 0) {
+      this._bundleJsonCache.clear();
+    }
+    return invalidated;
+  }
+
   hasFailedBundle(typeIdOrUnit) {
     const key =
       typeof typeIdOrUnit === 'string' ? typeIdOrUnit : resolveUnitBundleKey(typeIdOrUnit);
@@ -1656,7 +1867,7 @@ export class CharacterBundleManager {
       typeof typeIdOrUnit === 'string' ? typeIdOrUnit : resolveUnitBundleKey(typeIdOrUnit);
     if (!key) return false;
     const entry = this._entries.get(key);
-    return Boolean(entry && entry.status === 'ready' && entry.atlas);
+    return Boolean(entry && entry.status === 'ready' && entry.atlas && isCanvasSurfaceValid(entry.atlas.canvas));
   }
 
   getReadyEntry(typeIdOrUnit) {
@@ -1664,10 +1875,10 @@ export class CharacterBundleManager {
       typeof typeIdOrUnit === 'string' ? typeIdOrUnit : resolveUnitBundleKey(typeIdOrUnit);
     if (!key) return null;
     let entry = this._entries.get(key);
-    if ((!entry || entry.status !== 'ready' || !entry.atlas) && typeof typeIdOrUnit !== 'string' && typeIdOrUnit?.typeId && typeIdOrUnit.typeId !== key) {
+    if ((!entry || entry.status !== 'ready' || !entry.atlas || !isCanvasSurfaceValid(entry.atlas.canvas)) && typeof typeIdOrUnit !== 'string' && typeIdOrUnit?.typeId && typeIdOrUnit.typeId !== key) {
       entry = this._entries.get(typeIdOrUnit.typeId);
     }
-    if (!entry || entry.status !== 'ready' || !entry.atlas) return null;
+    if (!entry || entry.status !== 'ready' || !entry.atlas || !isCanvasSurfaceValid(entry.atlas.canvas)) return null;
     return entry;
   }
 
@@ -1687,7 +1898,7 @@ export class CharacterBundleManager {
   drawUnitShadow(ctx, u, angle, now, isFlying = false) {
     const entry = this.getReadyEntry(u);
     const atlas = entry?.atlas;
-    if (!entry || !atlas?.shadowCanvas || !atlas.shadowFrameSize) return false;
+    if (!entry || !atlas?.shadowCanvas || !atlas.shadowFrameSize || !isCanvasSurfaceValid(atlas.shadowCanvas)) return false;
 
     const sampled = this.tracker.peek(u, atlas.animations, now);
     if (!sampled) return false;
@@ -1747,7 +1958,9 @@ export class CharacterBundleManager {
     if (!entry) return false;
 
     const { meta } = entry;
-    const atlas = !isFriendly && entry.enemyAtlas ? entry.enemyAtlas : entry.atlas;
+    const useEnemyAtlas =
+      !isFriendly && entry.enemyAtlas && isCanvasSurfaceValid(entry.enemyAtlas.canvas);
+    const atlas = useEnemyAtlas ? entry.enemyAtlas : entry.atlas;
     const sampled = this.tracker.sample(u, atlas.animations, now, dt);
     if (!sampled) return false;
 
@@ -1944,7 +2157,7 @@ export class BuildingBundleManager {
 
   _loadBundle(bundleKey, meta) {
     const existing = this._entries.get(bundleKey);
-    if (existing?.status === 'ready' && existing.atlas) {
+    if (existing?.status === 'ready' && existing.atlas && isCanvasSurfaceValid(existing.atlas.canvas)) {
       return Promise.resolve(true);
     }
     const inflight = this._pending.get(bundleKey);
@@ -2102,6 +2315,66 @@ export class BuildingBundleManager {
     this._entries.set(key, { status: 'ready', ...entry });
   }
 
+  auditAndInvalidateLostAssets({ forceAll = false, probePixels = true } = {}) {
+    const invalidated = [];
+    for (const [key, entry] of Array.from(this._entries.entries())) {
+      if (!entry) {
+        this._entries.delete(key);
+        invalidated.push(key);
+        continue;
+      }
+      if (entry.status === 'error') {
+        this._entries.delete(key);
+        invalidated.push(key);
+        continue;
+      }
+      if (entry.status !== 'ready') continue;
+
+      const turretFrameSize = entry.meta?.turretFrameSize || 96;
+      const valid =
+        !forceAll &&
+        Boolean(entry.atlas) &&
+        isCanvasSurfaceValid(entry.atlas.canvas, { probePixels, frameSize: entry.atlas.frameSize }) &&
+        (!entry.atlas.shadowCanvas ||
+          isCanvasSurfaceValid(entry.atlas.shadowCanvas, {
+            probePixels,
+            frameSize: entry.atlas.shadowFrameSize,
+          })) &&
+        (!entry.enemyAtlas ||
+          isCanvasSurfaceValid(entry.enemyAtlas.canvas, {
+            probePixels,
+            frameSize: entry.enemyAtlas.frameSize,
+          })) &&
+        (!entry.turretCanvas ||
+          isCanvasSurfaceValid(entry.turretCanvas, { probePixels, frameSize: turretFrameSize })) &&
+        (!entry.enemyTurretCanvas ||
+          isCanvasSurfaceValid(entry.enemyTurretCanvas, {
+            probePixels,
+            frameSize: turretFrameSize,
+          })) &&
+        (!entry.turretShadowCanvas ||
+          isCanvasSurfaceValid(entry.turretShadowCanvas, {
+            probePixels,
+            frameSize: Math.max(1, turretFrameSize >> 1),
+          }));
+
+      if (!valid) {
+        releaseCanvas(entry.atlas?.canvas);
+        releaseCanvas(entry.atlas?.shadowCanvas);
+        releaseCanvas(entry.enemyAtlas?.canvas);
+        releaseCanvas(entry.turretCanvas);
+        releaseCanvas(entry.enemyTurretCanvas);
+        releaseCanvas(entry.turretShadowCanvas);
+        this._entries.delete(key);
+        invalidated.push(key);
+      }
+    }
+    if (invalidated.length > 0) {
+      this._bundleJsonCache.clear();
+    }
+    return invalidated;
+  }
+
   hasFailedBundle(bOrKey) {
     const key = typeof bOrKey === 'string' ? bOrKey : resolveBuildingBundleKey(bOrKey);
     if (!key) return false;
@@ -2112,21 +2385,21 @@ export class BuildingBundleManager {
     const key = typeof bOrKey === 'string' ? bOrKey : resolveBuildingBundleKey(bOrKey);
     if (!key) return false;
     const entry = this._entries.get(key);
-    return Boolean(entry && entry.status === 'ready' && entry.atlas);
+    return Boolean(entry && entry.status === 'ready' && entry.atlas && isCanvasSurfaceValid(entry.atlas.canvas));
   }
 
   getReadyEntry(bOrKey) {
     const key = typeof bOrKey === 'string' ? bOrKey : resolveBuildingBundleKey(bOrKey);
     if (!key) return null;
     const entry = this._entries.get(key);
-    if (!entry || entry.status !== 'ready' || !entry.atlas) return null;
+    if (!entry || entry.status !== 'ready' || !entry.atlas || !isCanvasSurfaceValid(entry.atlas.canvas)) return null;
     return entry;
   }
 
   drawBuildingShadow(ctx, b, r, turretAngle = -Math.PI / 2, now = 0) {
     const entry = this.getReadyEntry(b);
     const atlas = entry?.atlas;
-    if (!entry || !atlas?.shadowCanvas || !atlas.shadowFrameSize) return false;
+    if (!entry || !atlas?.shadowCanvas || !atlas.shadowFrameSize || !isCanvasSurfaceValid(atlas.shadowCanvas)) return false;
 
     const coreBodySize = atlas.coreBodySize || atlas.viewBox.w || 40;
     const paddedSize = atlas.paddedCanvasSize || atlas.viewBox.w || coreBodySize;
@@ -2182,7 +2455,7 @@ export class BuildingBundleManager {
     ctx.restore();
 
     // 3. Rotating turret cast shadow
-    if (entry.turretShadowCanvas) {
+    if (entry.turretShadowCanvas && isCanvasSurfaceValid(entry.turretShadowCanvas)) {
       const rotOffset = Number.isFinite(atlas.rotationOffset) ? atlas.rotationOffset : Math.PI / 2;
       ctx.save();
       ctx.translate(r.cx + castX + 1.5, r.cy + castY + 1.5);
@@ -2199,7 +2472,10 @@ export class BuildingBundleManager {
     const entry = this.getReadyEntry(b);
     if (!entry) return false;
 
-    const atlas = !isFriendly && entry.enemyAtlas ? entry.enemyAtlas : entry.atlas;
+    const atlas =
+      !isFriendly && entry.enemyAtlas && isCanvasSurfaceValid(entry.enemyAtlas.canvas)
+        ? entry.enemyAtlas
+        : entry.atlas;
     const coreBodySize = atlas.coreBodySize || atlas.viewBox.w || 40;
     const paddedSize = atlas.paddedCanvasSize || atlas.viewBox.w || coreBodySize;
     const drawW = paddedSize * (r.w / coreBodySize);
@@ -2238,7 +2514,11 @@ export class BuildingBundleManager {
     );
 
     const turretCanvas =
-      !isFriendly && entry.enemyTurretCanvas ? entry.enemyTurretCanvas : entry.turretCanvas;
+      !isFriendly && entry.enemyTurretCanvas && isCanvasSurfaceValid(entry.enemyTurretCanvas)
+        ? entry.enemyTurretCanvas
+        : entry.turretCanvas && isCanvasSurfaceValid(entry.turretCanvas)
+          ? entry.turretCanvas
+          : null;
     if (turretCanvas) {
       const rotOffset = Number.isFinite(atlas.rotationOffset) ? atlas.rotationOffset : Math.PI / 2;
       ctx.save();
@@ -2425,7 +2705,7 @@ export class MapBundleManager {
 
   _loadMap(mapId, meta) {
     const existing = this._entries.get(mapId);
-    if (existing?.status === 'ready' && existing.canvas) {
+    if (existing?.status === 'ready' && existing.canvas && isCanvasSurfaceValid(existing.canvas)) {
       return Promise.resolve(true);
     }
     const inflight = this._pending.get(mapId);
@@ -2456,6 +2736,7 @@ export class MapBundleManager {
 
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(img, 0, 0, cw, ch);
+      watchCanvasContextLoss(canvas);
 
       record.canvas = canvas;
       record.status = 'ready';
@@ -2478,18 +2759,45 @@ export class MapBundleManager {
     }
   }
 
+  auditAndInvalidateLostAssets({ forceAll = false, probePixels = true } = {}) {
+    const invalidated = [];
+    for (const [mapId, entry] of Array.from(this._entries.entries())) {
+      if (!entry) {
+        this._entries.delete(mapId);
+        invalidated.push(mapId);
+        continue;
+      }
+      if (entry.status === 'error') {
+        this._entries.delete(mapId);
+        invalidated.push(mapId);
+        continue;
+      }
+      if (entry.status !== 'ready') continue;
+
+      if (forceAll || !isCanvasSurfaceValid(entry.canvas, { probePixels, kind: 'map' })) {
+        releaseCanvas(entry.canvas);
+        this._entries.delete(mapId);
+        invalidated.push(mapId);
+      }
+    }
+    if (invalidated.length > 0) {
+      this._bundleJsonCache.clear();
+    }
+    return invalidated;
+  }
+
   hasFailedMap(mapId) {
     return this._entries.get(mapId)?.status === 'error';
   }
 
   hasReadyMap(mapId) {
     const entry = this._entries.get(mapId);
-    return Boolean(entry && entry.status === 'ready' && entry.canvas);
+    return Boolean(entry && entry.status === 'ready' && entry.canvas && isCanvasSurfaceValid(entry.canvas));
   }
 
   getReadyCanvas(mapId) {
     const entry = this._entries.get(mapId);
-    if (!entry || entry.status !== 'ready' || !entry.canvas) return null;
+    if (!entry || entry.status !== 'ready' || !entry.canvas || !isCanvasSurfaceValid(entry.canvas)) return null;
     return entry.canvas;
   }
 }

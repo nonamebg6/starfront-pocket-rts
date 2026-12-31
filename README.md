@@ -75,3 +75,18 @@ This repo includes [`Dockerfile`](./Dockerfile) and [`.dockerignore`](./.dockeri
 Once live on HTTPS:
 - **Android (Chrome)**: Open the URL → Menu (`⋮`) → **Add to Home screen / Install app**.
 - **iPhone / iPad (Safari)**: Open the URL → Share (`↑`) → **Add to Home Screen**.
+
+---
+
+## Balance & Feature Analytics (Supabase)
+
+Gameplay telemetry is routed through `server.mjs` (`POST /api/telemetry` for local modes, plus server-authoritative 1v1 match logging in `MultiplayerRooms.js`) so your Supabase secret key never touches the browser and ad-blockers do not interfere.
+
+1. Run [`supabase/schema.sql`](./supabase/schema.sql) in your Supabase project's **SQL Editor** to create `analytics_matches`, `analytics_events`, RLS/grants, indexes, and balance views (`v_faction_winrates`, `v_map_balance`, `v_unit_balance`, `v_upgrade_ability_balance`, `v_tutorial_funnel`, `v_daily_active_players`).
+2. Set two environment variables on your server (e.g., in Render → Environment):
+   - `SUPABASE_URL=https://<your-project-ref>.supabase.co`
+   - `SUPABASE_SECRET_KEY=<sb_secret_... or service_role key>`
+   - *(Optional)* `ANALYTICS_ENV=prod` (defaults to `prod` when `NODE_ENV=production`, otherwise `dev`)
+   - *(Optional local testing without Supabase)* `ANALYTICS_LOCAL_LOG=./telemetry-dev.jsonl`
+3. Use [`supabase/queries.sql`](./supabase/queries.sql) in the Supabase SQL Editor to inspect faction winrates, map pacing, unit/ability balance, AI difficulty curves, tutorial drop-off, queue times, and JS errors.
+4. Players can opt out anytime under **Settings → Privacy & Analytics → Anonymous Gameplay Stats**.

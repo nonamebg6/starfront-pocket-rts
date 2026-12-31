@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { GameWorld } from '../sim/GameWorld.js';
 import { getRandomFactionId, resolveFactionId } from '../data/factions.js';
 import { getRandomMapId, resolveMapId } from '../data/maps.js';
@@ -55,6 +55,7 @@ export class MultiplayerRooms {
     this.clients = new Set(); // active client states
     this.quickMatchQueue = []; // array of clientState
     this._ipCounts = new Map();
+    this.analytics = opts.analytics ?? null;
 
     this.maxClients = opts.maxClients ?? 200;
     this.maxRooms = opts.maxRooms ?? 100;
@@ -147,6 +148,7 @@ export class MultiplayerRooms {
       faction: 'vanguard',
       randomFaction: false,
       inQueue: false,
+      queuedAt: 0,
       closed: false,
       msgWindowStart: now,
       msgCount: 0,
@@ -421,6 +423,7 @@ export class MultiplayerRooms {
         return;
       }
       client.inQueue = true;
+      client.queuedAt = Date.now();
       this.quickMatchQueue.push(client);
       this._send(client, {
         type: 'quick_match_queued',
@@ -432,11 +435,14 @@ export class MultiplayerRooms {
 
     // Quick Match always picks a random arena map
     const chosenMapId = getRandomMapId();
+    const waitMs = opponent.queuedAt ? Math.max(0, Date.now() - opponent.queuedAt) : 0;
+    opponent.queuedAt = 0;
     let code;
     try {
       code = generateRoomCode(this.rooms);
     } catch {
       opponent.inQueue = true;
+      opponent.queuedAt = Date.now() - waitMs;
       this.quickMatchQueue.unshift(opponent);
       this._send(client, {
         type: 'error',
@@ -455,6 +461,15 @@ export class MultiplayerRooms {
       isQuickMatch: true,
       createdAt: Date.now(),
     };
+
+    this.analytics?.recordEvent?.({
+      clientId: `room_${code}`,
+      eventName: 'mp_quick_match_matched',
+      props: {
+        waitMs,
+        mapId: chosenMapId,
+      },
+    });
 
     this.rooms.set(code, room);
     opponent.roomCode = code;
@@ -495,6 +510,8 @@ export class MultiplayerRooms {
       team1Faction,
       mapId: room.mapId,
     });
+    room.matchUid = randomUUID();
+    room.analyticsRecorded = false;
     room.endedAt = null;
     room.rematchVotes.clear();
 
@@ -518,6 +535,26 @@ export class MultiplayerRooms {
     room.interval.unref?.();
   }
 
+  _recordRoomMatchEnd(room, override = null) {
+    if (!this.analytics || !room || !room.world || room.analyticsRecorded) return;
+    room.analyticsRecorded = true;
+    const summary = room.world.getMatchTelemetry();
+    const c0 = room.clients[0];
+    const c1 = room.clients[1];
+    this.analytics.recordMatch(
+      {
+        matchUid: room.matchUid || randomUUID(),
+        mode: room.isQuickMatch ? '1v1_quick' : '1v1_room',
+        mapRandom: Boolean(room.isQuickMatch || room.randomMap),
+        team0Random: Boolean(c0?.randomFaction),
+        team1Random: Boolean(c1?.randomFaction),
+        ...summary,
+        ...(override || {}),
+      },
+      { source: 'server' }
+    );
+  }
+
   _tickRoom(room) {
     if (!room.world || !room.clients[0] || !room.clients[1]) {
       this._stopRoomLoop(room);
@@ -529,6 +566,7 @@ export class MultiplayerRooms {
 
     if (room.world.status === 'ended') {
       room.endedAt = Date.now();
+      this._recordRoomMatchEnd(room);
       this._stopRoomLoop(room);
     }
   }
@@ -607,6 +645,7 @@ export class MultiplayerRooms {
 
     if (room.world.status === 'ended') {
       room.endedAt = Date.now();
+      this._recordRoomMatchEnd(room);
       this._broadcastTeamSnapshots(room);
       this._stopRoomLoop(room);
     }
@@ -645,10 +684,19 @@ export class MultiplayerRooms {
     }
   }
 
-  _removeFromQueue(client) {
+  _removeFromQueue(client, recordCancel = false) {
     if (!client.inQueue) return;
+    const waitMs = client.queuedAt ? Math.max(0, Date.now() - client.queuedAt) : 0;
     client.inQueue = false;
+    client.queuedAt = 0;
     this.quickMatchQueue = this.quickMatchQueue.filter((c) => c !== client);
+    if (recordCancel) {
+      this.analytics?.recordEvent?.({
+        clientId: 'server_queue',
+        eventName: 'mp_quick_match_cancelled',
+        props: { waitMs },
+      });
+    }
   }
 
   _leaveCurrentRoom(client, notifyOpponent) {
@@ -661,6 +709,14 @@ export class MultiplayerRooms {
     if (!room) return;
     this._stopRoomLoop(room);
 
+    const matchWasPlaying = Boolean(room.world && room.world.status === 'playing');
+    if (matchWasPlaying && (prevTeam === 0 || prevTeam === 1)) {
+      this._recordRoomMatchEnd(room, {
+        winnerTeam: 1 - prevTeam,
+        winReason: 'disconnect',
+      });
+    }
+
     if (prevTeam === 0 || prevTeam === 1) {
       if (room.clients[prevTeam] === client) {
         room.clients[prevTeam] = null;
@@ -670,7 +726,6 @@ export class MultiplayerRooms {
     const other = room.clients[0] || room.clients[1];
     if (other && !other.closed && !other.ws.closed) {
       const otherTeam = other.team;
-      const matchWasPlaying = Boolean(room.world && room.world.status === 'playing');
       other.roomCode = null;
       other.team = null;
       if (notifyOpponent) {
@@ -696,7 +751,7 @@ export class MultiplayerRooms {
     } else {
       this._ipCounts.set(ip, nextIpCount);
     }
-    this._removeFromQueue(client);
+    this._removeFromQueue(client, true);
     this._leaveCurrentRoom(client, true);
   }
 

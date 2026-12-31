@@ -190,6 +190,8 @@ export class InputController {
     const viewerTeam = this._getViewerTeam();
     const entities = this._extractEntities(snapshot);
 
+    let bestPaddedId = null;
+    let bestPaddedDistSq = Infinity;
     for (const ent of entities) {
       if (ent.team !== viewerTeam) continue;
       if (ent.kind !== ENTITY_KINDS.BUILDING && ent.tileW == null) continue;
@@ -197,11 +199,21 @@ export class InputController {
       const h = (ent.tileH || 2) * TILE_SIZE;
       const x0 = ent.tileX != null ? ent.tileX * TILE_SIZE : ent.x - w / 2;
       const y0 = ent.tileY != null ? ent.tileY * TILE_SIZE : ent.y - h / 2;
-      if (wx >= x0 - 6 && wx <= x0 + w + 6 && wy >= y0 - 6 && wy <= y0 + h + 6) {
+      // Prefer exact interior hit so adjacent buildings never get shadowed by an earlier building's +6px border
+      if (wx >= x0 && wx <= x0 + w && wy >= y0 && wy <= y0 + h) {
         return ent.id;
       }
+      if (wx >= x0 - 6 && wx <= x0 + w + 6 && wy >= y0 - 6 && wy <= y0 + h + 6) {
+        const cx = x0 + w * 0.5;
+        const cy = y0 + h * 0.5;
+        const dSq = (wx - cx) * (wx - cx) + (wy - cy) * (wy - cy);
+        if (dSq < bestPaddedDistSq) {
+          bestPaddedDistSq = dSq;
+          bestPaddedId = ent.id;
+        }
+      }
     }
-    return null;
+    return bestPaddedId;
   }
 
   _findFriendlyUnitsInRect(rect) {
@@ -424,6 +436,10 @@ export class InputController {
     if (uiState.targetingAbility) {
       const pt = this._clientToWorld(e.clientX, e.clientY);
       this.callbacks.onTargetPreview?.(pt.wx, pt.wy);
+      return;
+    }
+
+    if (uiState.settingRally || uiState.rallyMode) {
       return;
     }
 

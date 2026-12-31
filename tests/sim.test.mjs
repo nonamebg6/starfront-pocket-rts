@@ -32,6 +32,7 @@ import {
 import { MAP_LIST, MAPS, getMap, getRandomMapId, resolveMapId } from '../src/data/maps.js';
 import { SoundEngine } from '../src/audio/SoundEngine.js';
 import { AICommander } from '../src/ai/AICommander.js';
+import { computeArmorDamageMultiplier } from '../src/sim/CombatSystem.js';
 import { GameWorld } from '../src/sim/GameWorld.js';
 import { NetClient } from '../src/net/NetClient.js';
 import { ArenaRenderer } from '../src/render/ArenaRenderer.js';
@@ -48,12 +49,14 @@ import {
   facingRotationOffset,
   getFactionBuildingBundleKeys,
   getFactionUnitBundleKeys,
+  isCanvasSurfaceValid,
   parseCharacterBundle,
   recolorSvgFill,
   replaceSvgColor,
   resolveBuildingBundleKey,
   resolveUnitBundleKey,
   sampleKeyframeChannel,
+  watchCanvasContextLoss,
 } from '../src/render/CharacterBundleRenderer.js';
 import { InputController, findClosestVisibleEnemyNear } from '../src/input/InputController.js';
 import {
@@ -649,17 +652,22 @@ test('Both Factions: tech prerequisites, bugling spawnCount=2, medic heal, tank 
   assert.equal(world.combat.getEffectiveMoveSpeed(world, tank), 0);
   assert.equal(world.combat.getEffectiveAttack(world, tank).range, 215);
 
-  // Battlecruiser yamato deals ability.damage - armor AoE damage
+  // Battlecruiser yamato deals hyperbolic armor-mitigated AoE damage with armorPen
   const bc = world._createUnitEntity(0, 'battlecruiser', 270, 500);
   const targetUltra = world._createUnitEntity(1, 'ultralisk', 270, 420);
   const ultraStartHp = targetUltra.hp;
-  const yamatoDmg = getUnitDef('vanguard', 'battlecruiser').ability.damage;
+  const yamatoAb = getUnitDef('vanguard', 'battlecruiser').ability;
   const yamRes = world.useUnitAbility(0, [bc.id], 'yamato', {
     x: targetUltra.x,
     y: targetUltra.y,
   });
   assert.equal(yamRes.ok, true);
-  assert.equal(targetUltra.hp, ultraStartHp - (yamatoDmg - targetUltra.armor));
+  const expectedYamatoDmg =
+    yamatoAb.damage * computeArmorDamageMultiplier(targetUltra.armor, yamatoAb.armorPen);
+  assert.ok(
+    Math.abs(targetUltra.hp - (ultraStartHp - expectedYamatoDmg)) < 1e-6,
+    `Expected Yamato HP=${ultraStartHp - expectedYamatoDmg}, got ${targetUltra.hp}`
+  );
 
   // Roach tunnel_regen: burrows for 3s and heals ~85 HP (placed out of tank/bc range)
   const roach = world._createUnitEntity(1, 'roach', 50, 220); // off creep & away from team 0 units
@@ -683,13 +691,16 @@ test('Both Factions: tech prerequisites, bugling spawnCount=2, medic heal, tank 
   assert.ok(m2.hp < m2.maxHp, 'Mutalisk glaive must bounce to 2nd target');
   assert.ok(m3.hp < m3.maxHp, 'Mutalisk glaive must bounce to 3rd target');
 
-  // Ultralisk frenzy_roar: +45% speed & +2 armor
+  // Ultralisk frenzy_roar: +45% speed & +ultraliskFrenzyArmorBonus armor
   const ultra = world._createUnitEntity(1, 'ultralisk', 270, 480);
   const baseUltraSpeed = world.combat.getEffectiveMoveSpeed(world, ultra);
   const baseUltraArmor = world.combat.getEffectiveArmor(world, ultra);
   assert.equal(world.useUnitAbility(1, [ultra.id], 'frenzy_roar').ok, true);
   assert.ok(world.combat.getEffectiveMoveSpeed(world, ultra) > baseUltraSpeed * 1.4);
-  assert.equal(world.combat.getEffectiveArmor(world, ultra), baseUltraArmor + 2);
+  assert.equal(
+    world.combat.getEffectiveArmor(world, ultra),
+    baseUltraArmor + BALANCE.combat.ultraliskFrenzyArmorBonus
+  );
 
   // Vanguard mule_drop
   const muleRes = world.useCommandAbility(0, 'mule_drop', { x: 270, y: 800 });
@@ -2277,7 +2288,8 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   const outsidePt = { x: 470, y: 600 }; // 210px east of fwdShrine (> 130px)
   assert.equal(world.setRallyPoint(0, [sanctum.building.id], outsidePt.x, outsidePt.y).ok, true);
   assert.equal(world.trainUnit(0, sanctum.building.id, 'acolyte').ok, true);
-  for (let i = 0; i < 70; i++) world.update(0.1);
+  const edgeTicks = Math.ceil((getUnitDef('lotus', 'acolyte').buildTime + 0.2) * 10);
+  for (let i = 0; i < edgeTicks; i++) world.update(0.1);
   const acolyteEdge = world.entities
     .filter((e) => e.team === 0 && e.typeId === 'acolyte')
     .find((a) => a.id !== firstAcolyte.id && a.id !== acolyteDirectShrine.id);
@@ -2314,7 +2326,7 @@ test('Lotus Covenant: Default vs Custom Rally Spirit Warp-In, Upgrades & Tiebrea
   assert.ok(firstAcolyte.maxShield > preMaxShield, 'Harmonic Barrier increases existing Lotus unit maxShield');
   assert.equal(
     world.combat.getEffectiveShieldArmor(world, firstAcolyte),
-    0,
+    BALANCE.lotus.upgrades.harmonic_barrier.shieldArmorBonus,
     'Harmonic Barrier grants expected shield armor bonus'
   );
 
@@ -2705,32 +2717,52 @@ test('Facing direction: troops face walk direction, combat targets, heal targets
   assert.equal(sporeRes.ok, true, sporeRes.reason);
   completeAllBuildings(world);
 
+  world.teams[0].gas = 500;
+  const facSpot = findValidBuildTile(world, 0, 'factory');
+  assert.equal(world.buildStructureOnTile(0, 'factory', facSpot.tileX, facSpot.tileY).ok, true);
+  completeAllBuildings(world);
+  const flakSpot = findValidBuildTile(world, 0, 'flak');
+  const flakRes = world.buildStructureOnTile(0, 'flak', flakSpot.tileX, flakSpot.tileY);
+  assert.equal(flakRes.ok, true, flakRes.reason);
+  completeAllBuildings(world);
+
   const turret = turretRes.building;
+  const flak = flakRes.building;
   const spore = sporeRes.building;
   assert.ok(angleDiff(turret.facing, -Math.PI / 2) < 1e-4, 'Team 0 turret should start facing up');
+  assert.ok(angleDiff(flak.facing, -Math.PI / 2) < 1e-4, 'Team 0 flak should start facing up');
   assert.ok(angleDiff(spore.facing, Math.PI / 2) < 1e-4, 'Team 1 spore should start facing down');
 
-  const flyTarget = world._createUnitEntity(1, 'mutalisk', turret.x + 80, turret.y);
+  const flyTarget = world._createUnitEntity(1, 'mutalisk', flak.x + 80, flak.y);
   flyTarget.order = ORDER_TYPES.HOLD;
   flyTarget.hp = 500;
   flyTarget.maxHp = 500;
   world.fog.update(world);
   world.update(0.05);
-  assert.ok(angleDiff(turret.facing, 0) < 0.05, `Turret should aim right at air target (got ${turret.facing})`);
-  assert.ok(turret.attackCooldown > 0);
+  assert.ok(angleDiff(flak.facing, 0) < 0.05, `Flak Battery should aim right at air target (got ${flak.facing})`);
+  assert.ok(flak.attackCooldown > 0);
 
-  // Move target to bottom-left while turret is on cooldown -> turret still tracks it
-  flyTarget.x = turret.x - 60;
-  flyTarget.y = turret.y + 60;
+  // Move target to bottom-left while flak is on cooldown -> flak still tracks it
+  flyTarget.x = flak.x - 60;
+  flyTarget.y = flak.y + 60;
   world.update(0.05);
   assert.ok(
-    angleDiff(turret.facing, (3 * Math.PI) / 4) < 0.05,
-    `Turret should track moving target while on cooldown (got ${turret.facing})`
+    angleDiff(flak.facing, (3 * Math.PI) / 4) < 0.05,
+    `Flak Battery should track moving air target while on cooldown (got ${flak.facing})`
   );
 
   const snapAfterTower = world.serializeForTeam(0);
-  const sTurret = snapAfterTower.entities.find((e) => e.id === turret.id);
-  assert.ok(sTurret && Math.abs(sTurret.facing - turret.facing) < 1e-6);
+  const sFlak = snapAfterTower.entities.find((e) => e.id === flak.id);
+  assert.ok(sFlak && Math.abs(sFlak.facing - flak.facing) < 1e-6);
+
+  // Ground turret tracks ground target to its right
+  const groundTurretBait = world._createUnitEntity(1, 'bugling', turret.x + 70, turret.y);
+  groundTurretBait.order = ORDER_TYPES.HOLD;
+  groundTurretBait.hp = 500;
+  groundTurretBait.maxHp = 500;
+  world.fog.update(world);
+  world.update(0.05);
+  assert.ok(angleDiff(turret.facing, 0) < 0.05, `Ground turret should aim right at ground target (got ${turret.facing})`);
 
   // Spore tracks ground target to its left
   const groundBait = world._createUnitEntity(0, 'marine', spore.x - 70, spore.y);
@@ -3289,7 +3321,14 @@ test('All 8 JSON bundles: dual mirrors, schema, SVG/XML/CSP compliance, roster/m
       }
 
       // Rotating turret contract
-      if (typeId === 'turret' || typeId === 'spore' || typeId === 'obelisk') {
+      if (
+        typeId === 'turret' ||
+        typeId === 'spore' ||
+        typeId === 'obelisk' ||
+        typeId === 'flak' ||
+        typeId === 'skyspore' ||
+        typeId === 'skyobelisk'
+      ) {
         const turretParts = entry.parts.filter((p) => p.rigSlot === 'turret');
         assert.ok(turretParts.length >= 1, `${typeId} must have a rigSlot === "turret" part`);
         const idleKfList = animById.get('idle')?.keyframes || [];
@@ -3308,7 +3347,7 @@ test('All 8 JSON bundles: dual mirrors, schema, SVG/XML/CSP compliance, roster/m
     }
   }
 
-  assert.equal(buildingCount, 26, 'Expected 26 building bundle entries');
+  assert.equal(buildingCount, 29, 'Expected 29 building bundle entries');
   assert.equal(mapCount, 3, 'Expected 3 map bundle entries');
 
   // 3. Full roster & map coverage against src/data/factions.js & src/data/maps.js + registry wiring
@@ -3344,7 +3383,7 @@ test('All 8 JSON bundles: dual mirrors, schema, SVG/XML/CSP compliance, roster/m
     }
   }
   expectedBuildingKeys.push('depot_lowered');
-  assert.equal(expectedBuildingKeys.length, 26);
+  assert.equal(expectedBuildingKeys.length, 29);
 
   for (const bKey of expectedBuildingKeys) {
     assert.ok(BUILDING_BUNDLES[bKey], `BUILDING_BUNDLES missing "${bKey}"`);
@@ -4856,7 +4895,7 @@ test('Anti-tower-cheese rules: 10% starting HP, HP-scaled salvage, FoW vision ou
   });
   world.teams[0].minerals = 2000;
 
-  // 1. Static defenses across all 3 factions use rapid-light anti-rush profile (no bonusVsArmored)
+  // 1. Ground static defenses across all 3 factions use rapid-light anti-rush profile (ground-only, 0% armorPen, no bonusVsArmored)
   for (const [fid, bid] of [
     ['vanguard', 'turret'],
     ['swarm', 'spore'],
@@ -4865,8 +4904,11 @@ test('Anti-tower-cheese rules: 10% starting HP, HP-scaled salvage, FoW vision ou
     const def = getBuildingDef(fid, bid);
     assert.equal(def.mineralCost, 120, `${fid}.${bid} should cost 120m`);
     assert.equal(def.buildTime, 10, `${fid}.${bid} should take 10s to build`);
-    assert.equal(def.attack.bonusVsArmored, 0, `${fid}.${bid} must not get bonusVsArmored`);
-    assert.ok(def.attack.range <= 140, `${fid}.${bid} range (${def.attack.range}) must allow capital ship outrange`);
+    assert.equal(def.attack.armorPen, 0, `${fid}.${bid} must have 0 armorPen`);
+    assert.equal(def.attack.bonusVsArmored, undefined, `${fid}.${bid} must not define legacy bonusVsArmored`);
+    assert.equal(def.attack.canTargetGround, true, `${fid}.${bid} targets ground`);
+    assert.equal(def.attack.canTargetAir, false, `${fid}.${bid} must be ground-only`);
+    assert.ok(def.attack.range <= 145, `${fid}.${bid} range (${def.attack.range}) must be outranged by mid-tier siege`);
   }
 
   // 2. Starting build HP is 10% and reaches 100% upon completion
@@ -4909,6 +4951,73 @@ test('Anti-tower-cheese rules: 10% starting HP, HP-scaled salvage, FoW vision ou
   world.fog.update(world);
   const visibleCheck = world.canPlaceBuilding(0, 'cc', enemyExpHint.tileX, enemyExpHint.tileY);
   assert.equal(visibleCheck.ok, true, `Proxy HQ should be allowed with vision: ${visibleCheck.reason}`);
+});
+
+test('Counter triangle: Mid-Tier Siege outranges Ground Towers, Air counters Siege, AA Towers unlock with Air Hangar and scale vs Air', () => {
+  // 1. Dedicated AA towers exist for every faction, share exact unlock prerequisite with air production building, and are Air-Only
+  const triangleSpec = [
+    ['vanguard', 'turret', 'flak', 'starport', 'tank', 'wraith'],
+    ['swarm', 'spore', 'skyspore', 'spire', 'roach', 'mutalisk'],
+    ['lotus', 'obelisk', 'skyobelisk', 'pagoda', 'sage', 'skymonk'],
+  ];
+
+  for (const [fid, gTowerId, aaTowerId, airProdId, siegeId, airUnitId] of triangleSpec) {
+    const gTower = getBuildingDef(fid, gTowerId);
+    const aaTower = getBuildingDef(fid, aaTowerId);
+    const airProd = getBuildingDef(fid, airProdId);
+    const siege = getUnitDef(fid, siegeId);
+    const airUnit = getUnitDef(fid, airUnitId);
+
+    assert.ok(aaTower && aaTower.isStaticDefense, `${fid}.${aaTowerId} must be a static defense`);
+    assert.deepEqual(
+      [...aaTower.requires],
+      [...airProd.requires],
+      `${fid}.${aaTowerId} must unlock together with ${airProdId}`
+    );
+    assert.equal(aaTower.attack.canTargetAir, true, `${fid}.${aaTowerId} must target air`);
+    assert.equal(aaTower.attack.canTargetGround, false, `${fid}.${aaTowerId} must be air-only`);
+
+    // Mid-tier ground siege is ground-only and strictly outranges ground tower (accounting for 20px tower half-width vs unit radius)
+    const siegeRange = siege.siegeAttack ? siege.siegeAttack.range : siege.attack.range;
+    const siegeCanAir = siege.siegeAttack ? siege.siegeAttack.canTargetAir : siege.attack.canTargetAir;
+    assert.equal(siegeCanAir, false, `${fid}.${siegeId} must be ground-only so Air counters it`);
+    assert.ok(
+      siegeRange + 20 > gTower.attack.range + siege.radius,
+      `${fid}.${siegeId} (${siegeRange + 20}px) must outrange ${gTowerId} (${gTower.attack.range + siege.radius}px)`
+    );
+
+    // AA tower outranges air raiders
+    assert.ok(
+      aaTower.attack.range + airUnit.radius > airUnit.attack.range + 20,
+      `${fid}.${aaTowerId} must outrange ${airUnitId}`
+    );
+  }
+
+  // 2. Runtime targeting verification: Ground Tower ignores flying Interceptor; AA Tower ignores ground Marine & shoots Interceptor
+  const w = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const aaTurret = w._createBuildingEntity(0, 'flak', 16, 30, true);
+  const enemyWraith = w._createUnitEntity(1, 'wraith', aaTurret.x, aaTurret.y - 90);
+  const enemyMarine = w._createUnitEntity(1, 'marine', aaTurret.x + 60, aaTurret.y - 60);
+  enemyWraith.order = ORDER_TYPES.HOLD;
+  enemyMarine.order = ORDER_TYPES.HOLD;
+  w.pathing.updateGrid(w);
+  w.fog.update(w);
+
+  const wStartHp = enemyWraith.hp;
+  const mStartHp = enemyMarine.hp;
+  stepSeconds(w, 1.5, 0.1);
+  assert.ok(enemyWraith.hp < wStartHp, 'Flak Battery must damage flying Interceptor');
+  assert.equal(enemyMarine.hp, mStartHp, 'Flak Battery must NOT target ground Marines');
+
+  // Verify Ground Turret ignores flying Interceptor when alone
+  const w2 = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'vanguard', mapId: 'twin_bridges' });
+  const soloGroundTurret = w2._createBuildingEntity(0, 'turret', 12, 30, true);
+  const soloWraith = w2._createUnitEntity(1, 'wraith', soloGroundTurret.x, soloGroundTurret.y - 90);
+  soloWraith.order = ORDER_TYPES.HOLD;
+  w2.pathing.updateGrid(w2);
+  w2.fog.update(w2);
+  stepSeconds(w2, 1.5, 0.1);
+  assert.equal(soloWraith.hp, soloWraith.maxHp, 'Ground-only Rocket Sentry must not hit flying units');
 });
 
 test('Melee attacks emit zero projectiles, sync strike & ranged projectile hits to animation keyframes, and drive lunge + recoil', () => {
@@ -5295,4 +5404,410 @@ test('Bundle manager & NetClient regressions: rejected JSON fetch clears cache, 
   const snap = w.serializeForTeam(0);
   assert.equal(snap.fogVersion, w.fog.version);
   assert.ok(snap.fogGrid instanceof Uint8Array, 'serializeForTeam should return Uint8Array fogGrid');
+});
+
+test('LoL-style hyperbolic armor & Armor Pen: attack-speed neutrality, strict monotonicity, upgrades, and buildingDamageMultiplier', () => {
+  // 1. Exact hyperbolic damage multiplier formula: 100 / (100 + armor * (1 - armorPen))
+  assert.equal(computeArmorDamageMultiplier(0, 0), 1);
+  assert.equal(computeArmorDamageMultiplier(100, 0), 0.5);
+  assert.ok(Math.abs(computeArmorDamageMultiplier(50, 0) - 2 / 3) < 1e-9);
+  assert.ok(Math.abs(computeArmorDamageMultiplier(50, 0.5) - 100 / 125) < 1e-9);
+  assert.ok(Math.abs(computeArmorDamageMultiplier(60, 0.4) - 100 / 136) < 1e-9);
+  assert.equal(computeArmorDamageMultiplier(50, 1.0), 1);
+  assert.ok(Math.abs(computeArmorDamageMultiplier(-25, 0) - (2 - 100 / 125)) < 1e-9);
+
+  // 2. Attack-speed neutrality: fast light hits & slow heavy hits lose the exact same % DPS to armor
+  const world = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const target = world._createUnitEntity(1, 'ultralisk', 270, 480); // armor 50
+  const fastDps = world.combat.calculateMitigatedDamage(world, 5, target, 0) / 0.5;   // 10 raw DPS
+  const slowDps = world.combat.calculateMitigatedDamage(world, 20, target, 0) / 2.0;  // 10 raw DPS
+  assert.ok(Math.abs(fastDps - slowDps) < 1e-9, `Fast DPS (${fastDps}) must equal slow DPS (${slowDps})`);
+  assert.ok(Math.abs(fastDps - 10 * (100 / (100 + target.armor))) < 1e-9);
+
+  // 3. Strict monotonicity across every attack in all 3 factions: armor > 0 ALWAYS reduces damage vs armor = 0
+  for (const faction of FACTION_LIST) {
+    for (const [id, def] of [
+      ...Object.entries(faction.units || {}),
+      ...Object.entries(faction.buildings || {}),
+    ]) {
+      for (const atk of [def.attack, def.siegeAttack].filter(Boolean)) {
+        assert.equal(
+          atk.bonusVsArmored,
+          undefined,
+          `${faction.id}.${id} must not have legacy bonusVsArmored`
+        );
+        const pen = atk.armorPen || 0;
+        assert.ok(pen >= 0 && pen < 1, `${faction.id}.${id} armorPen (${pen}) must be in [0, 1)`);
+        const dmgUnarmored = atk.damage * computeArmorDamageMultiplier(0, pen);
+        const dmgArmored15 = atk.damage * computeArmorDamageMultiplier(15, pen);
+        const dmgArmored50 = atk.damage * computeArmorDamageMultiplier(50, pen);
+        assert.ok(
+          dmgArmored50 < dmgArmored15 && dmgArmored15 < dmgUnarmored,
+          `${faction.id}.${id} must deal strictly less damage to higher armor (${dmgArmored50} < ${dmgArmored15} < ${dmgUnarmored})`
+        );
+      }
+    }
+  }
+
+  // 4. Swarm Carapace Armor & Lotus Harmonic Barrier shield armor apply on the LoL scale
+  const swarmWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const roach = swarmWorld._createUnitEntity(1, 'roach', 270, 480);
+  const preCarapace = swarmWorld.combat.calculateMitigatedDamage(swarmWorld, 100, roach, 0);
+  swarmWorld.teams[1].upgrades.push('carapace_armor');
+  const postCarapace = swarmWorld.combat.calculateMitigatedDamage(swarmWorld, 100, roach, 0);
+  assert.ok(postCarapace < preCarapace, 'Carapace Armor must reduce incoming damage');
+  assert.ok(
+    Math.abs(
+      postCarapace -
+        100 * computeArmorDamageMultiplier(roach.armor + BALANCE.swarm.upgrades.carapace_armor.armorBonus, 0)
+    ) < 1e-9
+  );
+
+  const lotusWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'lotus', mapId: 'twin_bridges' });
+  const acolyte = lotusWorld._createUnitEntity(1, 'acolyte', 270, 480);
+  acolyte.shield = 10;
+  acolyte.hp = acolyte.maxHp;
+  lotusWorld.teams[1].upgrades.push('harmonic_barrier');
+  const shdArm = BALANCE.lotus.upgrades.harmonic_barrier.shieldArmorBonus;
+  const rawHit = 40;
+  const hpHit = lotusWorld.combat.calculateMitigatedDamage(lotusWorld, rawHit, acolyte, 0);
+  const expectedShdDmg = rawHit * computeArmorDamageMultiplier(shdArm, 0);
+  const overflowRatio = (expectedShdDmg - 10) / expectedShdDmg;
+  const expectedHpAfter = acolyte.maxHp - hpHit * overflowRatio;
+  lotusWorld.combat._applyDamage(lotusWorld, 0, acolyte, hpHit, rawHit, null, null, null, 0);
+  assert.equal(acolyte.shield, 0, 'Shield should break on overflow hit');
+  assert.ok(
+    Math.abs(acolyte.hp - expectedHpAfter) < 1e-6,
+    `Overflow HP (${acolyte.hp}) must match proportional armor-mitigated overflow (${expectedHpAfter})`
+  );
+
+  // 5. buildingDamageMultiplier applies ONLY to buildings, never to armored combat units
+  const siegeWorld = new GameWorld({ team0Faction: 'vanguard', team1Faction: 'swarm', mapId: 'twin_bridges' });
+  const tankDef = getUnitDef('vanguard', 'tank');
+  const enemyUnit = siegeWorld._createUnitEntity(1, 'ultralisk', 270, 480);
+  const enemyBldg = siegeWorld.entities.find((e) => e.team === 1 && e.isMainBase);
+  const rawVsUnit = siegeWorld.combat._computeAttackRawDamage(tankDef.siegeAttack, enemyUnit);
+  const rawVsBldg = siegeWorld.combat._computeAttackRawDamage(tankDef.siegeAttack, enemyBldg);
+  assert.equal(rawVsUnit, tankDef.siegeAttack.damage, 'Siege bonus must not apply to armored units');
+  assert.ok(
+    Math.abs(rawVsBldg - tankDef.siegeAttack.damage * tankDef.siegeAttack.buildingDamageMultiplier) < 1e-9,
+    'Siege buildingDamageMultiplier must apply to buildings'
+  );
+});
+
+test('App background/resume asset recovery: detects GPU context loss, silent pixel eviction, failed bundles, and restores caches in ArenaRenderer', async () => {
+  // Helper to build synthetic canvases with optional pixel opacity & contextlost support
+  const mkMockCanvas = (w, h, { opaque = true, contextLost = false, throwOnRead = false } = {}) => {
+    const listeners = new Map();
+    const ctx = {
+      isContextLost: () => contextLost,
+      getImageData: (_x, _y, sw, sh) => {
+        if (throwOnRead) throw new Error('SecurityError');
+        const data = new Uint8ClampedArray(sw * sh * 4);
+        if (opaque && data.length >= 4) {
+          data[3] = 255;
+        }
+        return { data };
+      },
+      save() {},
+      restore() {},
+      translate() {},
+      scale() {},
+      rotate() {},
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      quadraticCurveTo() {},
+      arc() {},
+      ellipse() {},
+      fill() {},
+      stroke() {},
+      fillRect() {},
+      strokeRect() {},
+      rect() {},
+      clip() {},
+      clearRect() {},
+      setLineDash() {},
+      drawImage() {},
+      fillText() {},
+      createLinearGradient() {
+        return { addColorStop() {} };
+      },
+      createRadialGradient() {
+        return { addColorStop() {} };
+      },
+      imageSmoothingEnabled: true,
+      lineJoin: 'round',
+      lineCap: 'round',
+    };
+    const canvas = {
+      width: w,
+      height: h,
+      getContext: () => ctx,
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      dispatch(type, ev = {}) {
+        for (const fn of listeners.get(type) || []) fn(ev);
+      },
+    };
+    return canvas;
+  };
+
+  // 1. isCanvasSurfaceValid checks dimensions, contextlost flag, ctx.isContextLost(), and silent blank pixels
+  const healthyAtlas = watchCanvasContextLoss(mkMockCanvas(800, 320, { opaque: true }));
+  const purgedAtlas = watchCanvasContextLoss(mkMockCanvas(800, 320, { opaque: false }));
+  const lostCtxAtlas = mkMockCanvas(800, 320, { opaque: true, contextLost: true });
+  const taintedAtlas = mkMockCanvas(800, 320, { opaque: false, throwOnRead: true });
+
+  assert.equal(isCanvasSurfaceValid(healthyAtlas, { probePixels: true, frameSize: 80 }), true);
+  assert.equal(isCanvasSurfaceValid(purgedAtlas, { probePixels: true, frameSize: 80 }), false, 'Silently blanked atlas must fail pixel probe');
+  assert.equal(isCanvasSurfaceValid(lostCtxAtlas, { probePixels: true, frameSize: 80 }), false, 'Context-lost canvas must fail validation');
+  assert.equal(isCanvasSurfaceValid(taintedAtlas, { probePixels: true, frameSize: 80 }), true, 'Tainted canvas read error must not false-positive');
+  assert.equal(isCanvasSurfaceValid(mkMockCanvas(0, 0)), false, 'Zero-size canvas must fail validation');
+
+  // Dispatching contextlost marks canvas invalid immediately (O(1) without pixel readback)
+  let prevented = false;
+  healthyAtlas.dispatch('contextlost', { preventDefault() { prevented = true; } });
+  assert.equal(prevented, true, 'contextlost listener must call preventDefault()');
+  assert.equal(isCanvasSurfaceValid(healthyAtlas), false);
+
+  // 2. CharacterBundleManager, BuildingBundleManager, MapBundleManager audit & invalidate purged/failed assets
+  const charMgr = new CharacterBundleManager(CHARACTER_BUNDLES, { autoPreload: false });
+  const goodUnitCanvas = mkMockCanvas(800, 320, { opaque: true });
+  const goodShadowCanvas = mkMockCanvas(400, 160, { opaque: true });
+  const blankUnitCanvas = mkMockCanvas(800, 320, { opaque: false });
+  charMgr.registerBakedAtlas('marine', { canvas: goodUnitCanvas, shadowCanvas: goodShadowCanvas, frameSize: 80, shadowFrameSize: 40 }, CHARACTER_BUNDLES.marine);
+  charMgr.registerBakedAtlas('scv', { canvas: blankUnitCanvas, shadowCanvas: mkMockCanvas(400, 160, { opaque: true }), frameSize: 80, shadowFrameSize: 40 }, CHARACTER_BUNDLES.scv);
+  // Lotus unit with enemySrc configured but missing enemyAtlas (e.g. failed while backgrounded)
+  charMgr.registerBakedAtlas('acolyte', { canvas: mkMockCanvas(1536, 384, { opaque: true }), frameSize: 96 }, CHARACTER_BUNDLES.acolyte, null);
+  charMgr._entries.set('medic', { status: 'error', meta: CHARACTER_BUNDLES.medic, atlas: null, enemyAtlas: null });
+
+  const invUnits = charMgr.auditAndInvalidateLostAssets({ probePixels: true });
+  assert.equal(charMgr.hasReadyBundle('marine'), true, 'Healthy unit atlas must be kept');
+  assert.equal(charMgr.hasReadyBundle('scv'), false, 'Silently purged unit atlas must be invalidated');
+  assert.equal(blankUnitCanvas.width, 0, 'Invalidated canvas dimensions should be released');
+  assert.equal(charMgr.hasReadyBundle('acolyte'), false, 'Unit missing required enemySrc atlas must be invalidated');
+  assert.equal(charMgr.hasFailedBundle('medic'), false, 'Previous error entry must be cleared so it can retry');
+  assert.ok(invUnits.includes('scv') && invUnits.includes('acolyte') && invUnits.includes('medic'));
+
+  const bldgMgr = new BuildingBundleManager(BUILDING_BUNDLES, { autoPreload: false });
+  bldgMgr.registerBakedBuilding('cc', {
+    meta: BUILDING_BUNDLES.cc,
+    atlas: { canvas: mkMockCanvas(768, 128, { opaque: true }), frameSize: 128 },
+  });
+  bldgMgr.registerBakedBuilding('turret', {
+    meta: BUILDING_BUNDLES.turret,
+    atlas: { canvas: mkMockCanvas(576, 96, { opaque: true }), frameSize: 96 },
+    turretCanvas: mkMockCanvas(96, 96, { opaque: false }), // purged turret layer!
+  });
+  const invBldgs = bldgMgr.auditAndInvalidateLostAssets({ probePixels: true });
+  assert.equal(bldgMgr.hasReadyBundle('cc'), true);
+  assert.equal(bldgMgr.hasReadyBundle('turret'), false, 'Building with purged turret canvas must be invalidated');
+  assert.deepEqual(invBldgs, ['turret']);
+
+  const mapMgr = new MapBundleManager({ autoPreload: false });
+  mapMgr.registerMapCanvas('twin_bridges', mkMockCanvas(1080, 1920, { opaque: true }));
+  mapMgr.registerMapCanvas('volcano_basin', mkMockCanvas(1080, 1920, { opaque: false }));
+  const invMaps = mapMgr.auditAndInvalidateLostAssets({ probePixels: true });
+  assert.equal(mapMgr.hasReadyMap('twin_bridges'), true);
+  assert.equal(mapMgr.hasReadyMap('volcano_basin'), false, 'Silently purged map canvas must be invalidated');
+  assert.deepEqual(invMaps, ['volcano_basin']);
+
+  // 3. ArenaRenderer.recoverAfterResume clears volatile caches, resets fog version, and restores context
+  const mainCanvas = mkMockCanvas(540, 960, { opaque: true });
+  const renderer = new ArenaRenderer(mainCanvas);
+  renderer._createOffscreenCanvas = (w, h) => mkMockCanvas(w, h, { opaque: true });
+  renderer._backdropCache.set('k', mkMockCanvas(100, 100, { opaque: true }));
+  renderer._bioCreepStampCache.set('f_0', mkMockCanvas(256, 256, { opaque: true }));
+  renderer._volcanoGlowCanvas = mkMockCanvas(128, 128, { opaque: true });
+  renderer._lastFogVersion = 42;
+  renderer._mapBundles.registerMapCanvas('volcano_basin', mkMockCanvas(1080, 1920, { opaque: false }));
+
+  let restoredFired = false;
+  renderer.setContextRestoredHandler(() => { restoredFired = true; });
+  mainCanvas.dispatch('contextlost', { preventDefault() {} });
+  assert.equal(renderer._mainContextLost, true);
+  mainCanvas.dispatch('contextrestored');
+  assert.equal(renderer._mainContextLost, false);
+  assert.equal(restoredFired, true);
+
+  const summary = await renderer.recoverAfterResume({
+    factions: ['vanguard', 'swarm'],
+    mapId: 'volcano_basin',
+    viewerTeam: 0,
+    bothViews: true,
+  });
+  assert.equal(renderer._backdropCache.size, 0, 'Backdrop cache must clear on resume');
+  assert.equal(renderer._bioCreepStampCache.size, 0, 'Bio-creep stamp cache must clear on resume');
+  assert.equal(renderer._volcanoGlowCanvas, null, 'Volcano glow cache must clear on resume');
+  assert.equal(renderer._lastFogVersion, -1, 'Fog cache version must reset on resume');
+  assert.ok(summary.invalidatedMaps.includes('volcano_basin'), 'Purged map must be reported in recovery summary');
+});
+
+test('Lotus Astral Hall & Sky Pagoda warp-in: accurate AUTO WARP indicator, independent per-building custom warps, and adjacent building selection', () => {
+  const world = new GameWorld({
+    team0Faction: 'lotus',
+    team1Faction: 'vanguard',
+    mapId: 'twin_bridges',
+  });
+  world.teams[0].minerals = 6000;
+  world.teams[0].gas = 6000;
+
+  // Build forward Shrine, home Shrine (capacity), Dojo, Astral Hall, and Sky Pagoda
+  const fwdShrine = world.buildStructureOnTile(0, 'shrine', 12, 28);
+  const homeShrine = world.buildStructureOnTile(0, 'shrine', 2, 42);
+  const dojo = world.buildStructureOnTile(0, 'sanctum', 4, 36);
+  assert.equal(fwdShrine.ok, true, fwdShrine.reason);
+  assert.equal(homeShrine.ok, true, homeShrine.reason);
+  assert.equal(dojo.ok, true, dojo.reason);
+  for (let i = 0; i < 150; i++) world.update(0.1);
+
+  const hall = world.buildStructureOnTile(0, 'astralhall', 7, 36);
+  assert.equal(hall.ok, true, hall.reason);
+  for (let i = 0; i < 150; i++) world.update(0.1);
+
+  const pagoda = world.buildStructureOnTile(0, 'pagoda', 10, 36);
+  assert.equal(pagoda.ok, true, pagoda.reason);
+  for (let i = 0; i < 150; i++) world.update(0.1);
+
+  const monastery = world.entities.find((e) => e.team === 0 && e.isMainBase);
+  assert.ok(monastery);
+
+  // Set Dojo's custom warp inside forward Shrine aura
+  const dojoWarp = { x: fwdShrine.building.x - 40, y: fwdShrine.building.y - 35 };
+  assert.equal(
+    world.applyPlayerCommand(0, { type: 'set_rally', buildingId: dojo.building.id, x: dojoWarp.x, y: dojoWarp.y }).ok,
+    true
+  );
+
+  // 1. Snapshot serializes hasCustomRally accurately
+  const snapDefault = world.serializeForTeam(0);
+  const sDojo = snapDefault.entities.find((e) => e.id === dojo.building.id);
+  const sHall = snapDefault.entities.find((e) => e.id === hall.building.id);
+  const sPagoda = snapDefault.entities.find((e) => e.id === pagoda.building.id);
+  assert.equal(sDojo.hasCustomRally, true);
+  assert.equal(sHall.hasCustomRally, false);
+  assert.equal(sPagoda.hasCustomRally, false);
+
+  // 2. ArenaRenderer._drawSelectedBuildingRally shows AUTO WARP at forward Shrine for unset Hall/Pagoda,
+  //    not a misleading WARP diamond in front of Hall/Pagoda
+  const captureRallyDraw = (buildings, selectedBuildingId) => {
+    const pills = [];
+    const fakeCtx = {
+      save() {},
+      restore() {},
+      setLineDash() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      quadraticCurveTo() {},
+      closePath() {},
+      arc() {},
+      fill() {},
+      stroke() {},
+      fillText(text, x, y) {
+        pills.push({ text, x, y });
+      },
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+    };
+    const r = new ArenaRenderer({ getContext: () => fakeCtx });
+    const adapted = buildings.map((b) =>
+      b.rallyPoint ? { ...b, rallyX: b.rallyPoint.x, rallyY: b.rallyPoint.y } : b
+    );
+    r._drawSelectedBuildingRally(fakeCtx, adapted, { selectedBuildingId }, 0, 1.0);
+    return pills;
+  };
+
+  const hallDefaultPills = captureRallyDraw(snapDefault.entities, hall.building.id);
+  assert.equal(hallDefaultPills.length, 1);
+  assert.equal(hallDefaultPills[0].text, 'AUTO WARP');
+  assert.ok(
+    Math.hypot(hallDefaultPills[0].x - fwdShrine.building.x, hallDefaultPills[0].y - (fwdShrine.building.y - 34)) < 30,
+    'Default unset Astral Hall must show AUTO WARP at forward Spirit Shrine'
+  );
+
+  // Without any Spirit Shrine, unset Astral Hall must NOT show a fake WARP pill
+  const noShrineEntities = snapDefault.entities.filter((e) => e.typeId !== 'shrine');
+  const hallNoShrinePills = captureRallyDraw(noShrineEntities, hall.building.id);
+  assert.equal(
+    hallNoShrinePills.some((p) => p.text === 'WARP' || p.text === 'AUTO WARP'),
+    false,
+    'Without a Spirit Shrine, unset Astral Hall must draw walk rally rather than a fake WARP pill'
+  );
+
+  // Default auto-warp from Astral Hall spawns on the FORWARD (north) side of fwdShrine for Team 0
+  assert.equal(world.trainUnit(0, hall.building.id, 'sage').ok, true);
+  for (let i = 0; i < 160; i++) world.update(0.1);
+  const autoSage = world.entities.find((e) => e.team === 0 && e.typeId === 'sage');
+  assert.ok(autoSage, 'Auto-warped Sage should spawn');
+  assert.ok(
+    autoSage.y < fwdShrine.building.y,
+    `Auto-warped Team 0 Sage should spawn on forward (north) side of forward Shrine (sage.y=${autoSage.y}, shrine.y=${fwdShrine.building.y})`
+  );
+
+  // 3. Setting distinct custom warps on Astral Hall and Sky Pagoda spawns each unit at ITS OWN warp point
+  const hallWarp = { x: monastery.x - 65, y: monastery.y - 55 };
+  const pagodaWarp = { x: monastery.x + 65, y: monastery.y - 55 };
+  assert.equal(
+    world.applyPlayerCommand(0, { type: 'set_rally', buildingId: hall.building.id, x: hallWarp.x, y: hallWarp.y }).ok,
+    true
+  );
+  assert.equal(
+    world.applyPlayerCommand(0, { type: 'set_rally', buildingId: pagoda.building.id, x: pagodaWarp.x, y: pagodaWarp.y }).ok,
+    true
+  );
+
+  const snapCustom = world.serializeForTeam(0);
+  const hallCustomPills = captureRallyDraw(snapCustom.entities, hall.building.id);
+  assert.equal(hallCustomPills[0]?.text, 'WARP');
+  assert.ok(Math.hypot(hallCustomPills[0].x - hallWarp.x, hallCustomPills[0].y - (hallWarp.y - 20)) < 5);
+
+  const pagodaCustomPills = captureRallyDraw(snapCustom.entities, pagoda.building.id);
+  assert.equal(pagodaCustomPills[0]?.text, 'WARP');
+  assert.ok(Math.hypot(pagodaCustomPills[0].x - pagodaWarp.x, pagodaCustomPills[0].y - (pagodaWarp.y - 20)) < 5);
+
+  assert.equal(world.trainUnit(0, dojo.building.id, 'acolyte').ok, true);
+  assert.equal(world.trainUnit(0, hall.building.id, 'sage').ok, true);
+  assert.equal(world.trainUnit(0, pagoda.building.id, 'skymonk').ok, true);
+  assert.equal(world.trainUnit(0, pagoda.building.id, 'avatar').ok, true);
+  for (let i = 0; i < 360; i++) world.update(0.1);
+
+  const acolyte = world.entities.find((e) => e.team === 0 && e.typeId === 'acolyte');
+  const customSage = world.entities.find((e) => e.team === 0 && e.typeId === 'sage' && e.id !== autoSage.id);
+  const skymonk = world.entities.find((e) => e.team === 0 && e.typeId === 'skymonk');
+  const avatar = world.entities.find((e) => e.team === 0 && e.typeId === 'avatar');
+  assert.ok(acolyte && customSage && skymonk && avatar, 'All 4 Lotus units must finish training');
+
+  assert.ok(Math.hypot(acolyte.x - dojoWarp.x, acolyte.y - dojoWarp.y) <= 24, 'Dojo Acolyte must warp to Dojo warp');
+  assert.ok(Math.hypot(customSage.x - hallWarp.x, customSage.y - hallWarp.y) <= 24, 'Astral Hall Sage must warp to Astral Hall warp, not Dojo warp');
+  assert.ok(Math.hypot(skymonk.x - pagodaWarp.x, skymonk.y - pagodaWarp.y) <= 24, 'Sky Pagoda Sky Monk must warp to Sky Pagoda warp, not Dojo warp');
+  assert.ok(Math.hypot(avatar.x - pagodaWarp.x, avatar.y - pagodaWarp.y) <= 24, 'Sky Pagoda Avatar must warp to Sky Pagoda warp, not Dojo warp');
+
+  // 4. InputController._findFriendlyBuildingAt selects exact adjacent Astral Hall / Sky Pagoda instead of earlier Dojo
+  const inputCtrl = new InputController(null, null, {
+    getViewerTeam: () => 0,
+    getSnapshot: () => snapCustom,
+  });
+  const hallLeftEdgeX = hall.building.tileX * TILE_SIZE + 2;
+  const hallMidY = (hall.building.tileY + 1.5) * TILE_SIZE;
+  assert.equal(
+    inputCtrl._findFriendlyBuildingAt(hallLeftEdgeX, hallMidY),
+    hall.building.id,
+    'Clicking 2px inside Astral Hall next to Dojo must select Astral Hall, not Dojo'
+  );
+  const pagodaLeftEdgeX = pagoda.building.tileX * TILE_SIZE + 2;
+  const pagodaMidY = (pagoda.building.tileY + 1.5) * TILE_SIZE;
+  assert.equal(
+    inputCtrl._findFriendlyBuildingAt(pagodaLeftEdgeX, pagodaMidY),
+    pagoda.building.id,
+    'Clicking 2px inside Sky Pagoda next to Astral Hall must select Sky Pagoda, not Astral Hall'
+  );
 });

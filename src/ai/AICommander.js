@@ -33,9 +33,12 @@ function getDifficultyPreset(difficultyId) {
 }
 
 const AIR_TECH_BUILDINGS = new Set(['starport', 'spire', 'pagoda']);
-const STATIC_DEFENSE_BUILDINGS = new Set(['turret', 'spore', 'obelisk']);
+const GROUND_DEFENSE_BUILDINGS = new Set(['turret', 'spore', 'obelisk']);
+const AIR_DEFENSE_BUILDINGS = new Set(['flak', 'skyspore', 'skyobelisk']);
+const STATIC_DEFENSE_BUILDINGS = new Set(['turret', 'spore', 'obelisk', 'flak', 'skyspore', 'skyobelisk']);
 const MAIN_BASE_BUILDINGS = new Set(['cc', 'hatchery', 'monastery']);
 const LIGHT_SWARM_UNITS = new Set(['bugling', 'marine', 'acolyte']);
+const SIEGE_GROUND_UNITS = new Set(['tank', 'roach', 'sage']);
 const FAST_AIR_RAIDERS = new Set(['wraith', 'mutalisk', 'skymonk']);
 
 function distSq(ax, ay, bx, by) {
@@ -174,6 +177,8 @@ export class AICommander {
       enemyArmoredSeenAt: -999,
       enemyLightSwarmSupply: 0,
       enemyLightSwarmSeenAt: -999,
+      enemySiegeSupply: 0,
+      enemySiegeSeenAt: -999,
       enemyStaticDefenseCount: 0,
       enemyArmySupply: 0,
       enemyArmySeenAt: -999,
@@ -233,6 +238,7 @@ export class AICommander {
       supplyId: faction.supplyBuilding,
       gasId: faction.gasBuilding,
       defId: faction.defenseBuilding,
+      aaDefId: faction.airDefenseBuilding || null,
       prod1: isVanguard ? 'barracks' : isLotus ? 'sanctum' : 'pool',
       tech: isVanguard ? 'techlab' : isLotus ? 'meditation' : 'evo',
       prod2: isVanguard ? 'factory' : isLotus ? 'astralhall' : 'warren',
@@ -372,6 +378,8 @@ export class AICommander {
     if (matchTime - intel.enemyArmoredSeenAt > 60) intel.enemyArmoredSupply = 0;
     if (matchTime - intel.enemyLightSwarmSeenAt > 36) intel.enemyLightSwarmSupply *= 0.5;
     if (matchTime - intel.enemyLightSwarmSeenAt > 60) intel.enemyLightSwarmSupply = 0;
+    if (matchTime - intel.enemySiegeSeenAt > 36) intel.enemySiegeSupply *= 0.5;
+    if (matchTime - intel.enemySiegeSeenAt > 60) intel.enemySiegeSupply = 0;
     if (matchTime - intel.enemyArmySeenAt > 35) intel.enemyArmySupply *= 0.65;
     if (matchTime - intel.enemyArmySeenAt > 65) intel.enemyArmySupply = 0;
     if (matchTime - intel.enemyWorkerSeenAt > 45) intel.enemyWorkerPos = null;
@@ -385,6 +393,7 @@ export class AICommander {
     let visAir = 0;
     let visArmored = 0;
     let visLight = 0;
+    let visSiege = 0;
     let visCombat = 0;
     let sumX = 0;
     let sumY = 0;
@@ -406,13 +415,14 @@ export class AICommander {
         sumY += e.y;
         combatCnt++;
         if (e.isFlying) visAir += sup;
-        if (e.isArmored) visArmored += sup;
+        if (e.isArmored || (e.armor || 0) >= 25) visArmored += sup;
         if (LIGHT_SWARM_UNITS.has(e.typeId)) visLight += sup;
+        if (SIEGE_GROUND_UNITS.has(e.typeId)) visSiege += sup;
       } else if (e.kind === ENTITY_KINDS.BUILDING) {
         if (AIR_TECH_BUILDINGS.has(e.typeId)) {
           visAir = Math.max(visAir, 4);
         }
-        if (STATIC_DEFENSE_BUILDINGS.has(e.typeId)) {
+        if (GROUND_DEFENSE_BUILDINGS.has(e.typeId)) {
           defenseIdsSeen.add(e.id);
         }
         if (
@@ -434,7 +444,7 @@ export class AICommander {
       if (AIR_TECH_BUILDINGS.has(g.typeId)) {
         visAir = Math.max(visAir, 4);
       }
-      if (STATIC_DEFENSE_BUILDINGS.has(g.typeId)) {
+      if (GROUND_DEFENSE_BUILDINGS.has(g.typeId)) {
         defenseIdsSeen.add(g.id || `${g.x}_${g.y}`);
       }
       if (
@@ -480,6 +490,10 @@ export class AICommander {
     if (visLight > 0) {
       intel.enemyLightSwarmSupply = Math.max(visLight, intel.enemyLightSwarmSupply * 0.8);
       intel.enemyLightSwarmSeenAt = matchTime;
+    }
+    if (visSiege > 0) {
+      intel.enemySiegeSupply = Math.max(visSiege, intel.enemySiegeSupply * 0.8);
+      intel.enemySiegeSeenAt = matchTime;
     }
     if (visCombat > 0) {
       intel.enemyArmySupply = Math.max(visCombat, intel.enemyArmySupply * 0.75);
@@ -530,6 +544,7 @@ export class AICommander {
       needAntiArmor: react >= 0.4 && intel.enemyArmoredSupply >= 6,
       needAntiSwarm: react >= 0.4 && intel.enemyLightSwarmSupply >= 6,
       needSiegeBreaker: react >= 0.5 && intel.enemyStaticDefenseCount >= 2,
+      needAntiSiegeAir: react >= 0.5 && intel.enemySiegeSupply >= 6,
       underEarlyPressure: react >= 0.4 && (intel.underAttack || intel.earlyRushed),
     };
   }
@@ -764,7 +779,7 @@ export class AICommander {
     budget
   ) {
     const ids = this._getFactionStructureIds(factionId, faction);
-    const { prod1, tech, prod2, prod2b, prod3, gasId, defId, hqId } = ids;
+    const { prod1, tech, prod2, prod2b, prod3, gasId, defId, aaDefId, hqId } = ids;
     const isLotus = factionId === 'lotus';
     const pers = this.persMod;
     const reactive = this._getReactiveNeeds();
@@ -783,28 +798,32 @@ export class AICommander {
       return;
     }
 
-    // 2. Reactive emergency static defense (when rushed early OR spotting enemy air!)
+    // 2. Reactive emergency static defense (ground tower for ground rushes; AA tower for Air!)
     const baseMaxDef = Math.max(0, this.preset.maxDefenseStructures + (pers.defenseDelta || 0));
-    const reactiveDefBonus =
-      (reactive.underEarlyPressure ? 1 : 0) + (reactive.needAntiAir ? 1 : 0);
-    // Stagger turrets so AI doesn't spend 300-400m on static defense before Tier-2 tech!
     const earlyDefCap = countOf(prod2) === 0 ? (this._intel.underAttack ? 2 : 1) : 4;
-    const effectiveMaxDef = Math.min(earlyDefCap, baseMaxDef + reactiveDefBonus);
+    const effectiveMaxDef = Math.min(earlyDefCap, baseMaxDef + (reactive.underEarlyPressure ? 1 : 0));
 
     if (
       completedTypes.has(prod1) &&
-      reactiveDefBonus > 0 &&
+      reactive.underEarlyPressure &&
       countOf(defId) < effectiveMaxDef
     ) {
-      if (reactive.needAntiAir) {
-        trySpend(
-          () =>
-            this._tryBuildNearHome(factionId, defId, completedTypes) ||
-            this._tryBuildNearFront(factionId, defId, completedTypes)
-        );
-      } else {
-        trySpend(() => this._tryBuildNearFront(factionId, defId, completedTypes));
-      }
+      trySpend(() => this._tryBuildNearFront(factionId, defId, completedTypes));
+    }
+
+    const aaPrereq = prod2b || prod2;
+    const maxAaDef = Math.min(4, Math.max(2, baseMaxDef + 1));
+    if (
+      aaDefId &&
+      reactive.needAntiAir &&
+      completedTypes.has(aaPrereq) &&
+      countOf(aaDefId) < maxAaDef
+    ) {
+      trySpend(
+        () =>
+          this._tryBuildNearHome(factionId, aaDefId, completedTypes) ||
+          this._tryBuildNearFront(factionId, aaDefId, completedTypes)
+      );
     }
 
     // 3. Rusher ("aggressive") opening: drop 2nd Tier-1 production BEFORE Gas/Tech!
@@ -835,7 +854,7 @@ export class AICommander {
         return;
       }
       // Save minerals briefly for fast expansion once close to 300m
-      if (matchTime >= expansionTime && teamState.minerals >= 210 && combatSupply >= 3) {
+      if (matchTime >= expansionTime && teamState.minerals >= 140 && combatSupply >= 3) {
         return;
       }
     }
@@ -1132,7 +1151,8 @@ export class AICommander {
           const wraiths = unitCounts.get('wraith') || 0;
           const wantMoreWraiths =
             (this.personality === 'tech' && wraiths < 3) ||
-            (reactive.needAntiAir && wraiths < 3);
+            (reactive.needAntiAir && wraiths < 3) ||
+            (reactive.needAntiSiegeAir && wraiths < 4);
           const saveForBcSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && bcs < 2;
           if (
             !wantMoreWraiths &&
@@ -1173,7 +1193,7 @@ export class AICommander {
             this.personality === 'tech' &&
             !reactive.needAntiAir &&
             !reactive.underEarlyPressure &&
-            marines >= 4 &&
+            marines >= 3 &&
             !completedTypes.has('starport') &&
             teamState.minerals < 210;
           const saveForExpand =
@@ -1213,7 +1233,8 @@ export class AICommander {
           const skymonks = unitCounts.get('skymonk') || 0;
           const wantMoreSkymonks =
             ((this.personality === 'tech' || this.factionSignature === 'lotus_warp') && skymonks < 3) ||
-            (reactive.needAntiAir && skymonks < 3);
+            (reactive.needAntiAir && skymonks < 3) ||
+            (reactive.needAntiSiegeAir && skymonks < 4);
           const saveForAvatarSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && avatars < 2;
           if (
             !wantMoreSkymonks &&
@@ -1251,24 +1272,52 @@ export class AICommander {
             !completedTypes.has('pagoda') &&
             teamState.minerals < 210;
 
-          const saveForSage =
+          const hasAstral = ownBuildings.some((ob) => ob.typeId === 'astralhall');
+          const saveForAstral =
             this.factionSignature === 'lotus_warp' &&
-            completedTypes.has('astralhall') &&
-            (unitCounts.get('sage') || 0) < 2 &&
+            !hasAstral &&
+            !reactive.underEarlyPressure &&
             acolytes + channelers >= 4 &&
-            teamState.gas >= 80 &&
-            teamState.minerals < 145;
+            teamState.gas >= 75 &&
+            teamState.minerals < 155;
+          const hasIdleAstral = ownBuildings.some(
+            (ob) => ob.typeId === 'astralhall' && ob.isConstructed && (ob.queue?.length || 0) === 0
+          );
+          const hasIdlePagoda = ownBuildings.some(
+            (ob) => ob.typeId === 'pagoda' && ob.isConstructed && (ob.queue?.length || 0) === 0
+          );
+          const saveForHigherTier =
+            saveForAstral ||
+            (acolytes + channelers >= 3 &&
+              ((hasIdlePagoda &&
+                ((teamState.gas >= 170 && teamState.minerals < 250) ||
+                  (teamState.gas >= 70 && teamState.minerals < 130))) ||
+                (hasIdleAstral &&
+                  teamState.gas >= 80 &&
+                  teamState.minerals < 135 &&
+                  ((unitCounts.get('sage') || 0) < 3 ||
+                    this.factionSignature === 'lotus_warp' ||
+                    reactive.needSiegeBreaker))));
 
-          if (!saveForTech && !saveForSage) {
+          if (!saveForTech && !saveForHigherTier) {
+            const acoCost = BALANCE.lotus.units.acolyte.mineralCost;
+            const chanMin = BALANCE.lotus.units.channeler.mineralCost;
+            const chanGas = BALANCE.lotus.units.channeler.gasCost;
+            const reqGas = hasTech ? chanGas : chanGas + 30;
+            const minAcoForChan = this.personality === 'aggressive' ? 4 : 2;
             const wantChanneler =
               reactive.needAntiAir ||
               reactive.needAntiArmor ||
               this.personality === 'turtle' ||
-              (acolytes >= 2 && channelers < Math.max(1, Math.floor(acolytes * (this.personality === 'aggressive' ? 0.5 : 1.0))));
-            if (wantChanneler && teamState.minerals >= 85 && teamState.gas >= (hasTech ? 35 : 65)) {
-              chosenUnit = 'channeler';
+              (acolytes >= minAcoForChan &&
+                channelers < Math.max(1, Math.floor(acolytes * (this.personality === 'aggressive' ? 0.5 : 1.0))));
+            if (wantChanneler && teamState.gas >= reqGas) {
+              if (teamState.minerals >= chanMin) {
+                chosenUnit = 'channeler';
+              }
+              // Hold minerals briefly to afford Channeler instead of draining minerals on an Acolyte
             } else if (
-              teamState.minerals >= (this.personality === 'aggressive' || hasTech || acolytes < 3 ? 75 : 165)
+              teamState.minerals >= (this.personality === 'aggressive' || hasTech || acolytes < 3 ? acoCost : acoCost + 90)
             ) {
               chosenUnit = 'acolyte';
             }
@@ -1281,7 +1330,8 @@ export class AICommander {
           const mutas = unitCounts.get('mutalisk') || 0;
           const wantMoreMutas =
             ((this.personality === 'tech' || this.factionSignature === 'swarm_overrun') && mutas < 4) ||
-            (reactive.needAntiAir && mutas < 3);
+            (reactive.needAntiAir && mutas < 3) ||
+            (reactive.needAntiSiegeAir && mutas < 4);
           const saveForUltraSiege = reactive.needSiegeBreaker && !reactive.needAntiAir && ultras < 2;
           if (
             !wantMoreMutas &&
@@ -1306,15 +1356,17 @@ export class AICommander {
             chosenUnit = 'hydralisk';
           }
         } else if (b.typeId === 'warren') {
+          const roach = BALANCE.swarm.units.roach;
           const roaches = unitCounts.get('roach') || 0;
           const hydras = unitCounts.get('hydralisk') || 0;
           const holdForAntiAir = reactive.needAntiAir && completedTypes.has('hydraden') && hydras < 4;
           const saveForSpire =
             this.personality === 'tech' &&
+            !reactive.needSiegeBreaker &&
             !completedTypes.has('spire') &&
             roaches >= 2 &&
             teamState.gas < 110;
-          if (!holdForAntiAir && !saveForSpire && teamState.minerals >= 85 && teamState.gas >= 30) {
+          if (!holdForAntiAir && !saveForSpire && teamState.minerals >= roach.mineralCost && teamState.gas >= roach.gasCost) {
             chosenUnit = 'roach';
           }
         } else if (b.typeId === 'pool') {
@@ -1755,15 +1807,15 @@ export class AICommander {
           matchTime - this._lastAttackOrderTime >= effectiveCooldown;
 
         const reactive = this._getReactiveNeeds();
-        const sageCount = mainArmy.filter((u) => u.typeId === 'sage').length;
-        const hasSiegeBreaker =
-          mainArmy.some(
-            (u) =>
-              u.typeId === 'tank' ||
-              u.typeId === 'battlecruiser' ||
-              u.typeId === 'ultralisk' ||
-              u.typeId === 'avatar'
-          ) || sageCount >= 2;
+        const hasSiegeBreaker = mainArmy.some(
+          (u) =>
+            u.typeId === 'tank' ||
+            u.typeId === 'roach' ||
+            u.typeId === 'sage' ||
+            u.typeId === 'battlecruiser' ||
+            u.typeId === 'ultralisk' ||
+            u.typeId === 'avatar'
+        );
         const waitForSiegeBreaker =
           reactive.needSiegeBreaker &&
           !isOvertime &&
@@ -2174,6 +2226,14 @@ export class AICommander {
         y: wt.y + (this.team === 1 ? -45 : 45),
       };
     }
+    // If enemy holds Watchtower while we are still assembling a small force, rally slightly back
+    // so newly spawned units don't auto-aggro 1-by-1 into the enemy Watchtower ball.
+    if (wt && wt.ownerTeam === this.enemyTeam && mainSupply < 10) {
+      return {
+        x: defaultStage.x,
+        y: clamp(defaultStage.y + (this.team === 0 ? 58 : -58), 90, WORLD_HEIGHT - 90),
+      };
+    }
     // Guard Gold Expansion if Macro/Fortress/Swarm Overrun owns one
     const expBase = this._getExpansionBase(ownBuildings);
     if (
@@ -2539,12 +2599,18 @@ export class AICommander {
           }
         }
 
-        // Offensive blink onto ranged/high-value ground targets
-        if (shieldFrac >= 0.4) {
+        // Offensive blink onto ranged/high-value ground targets during active engagements
+        // (Never suicide-blink out of STAGE/RETREAT or dive solo into a heavily outnumbering enemy ball)
+        if (
+          shieldFrac >= 0.4 &&
+          this.posture !== 'STAGE' &&
+          this.posture !== 'RETREAT'
+        ) {
           let bestTarget = null;
           let bestScore = Infinity;
           for (const e of visibleEnemies) {
             if (e.isFlying) continue;
+            if (e.isWorker && this.posture !== 'PUSH' && this.posture !== 'COUNTER_ATTACK') continue;
             const d2 = distSq(u.x, u.y, e.x, e.y);
             if (d2 >= 55 * 55 && d2 <= blinkRange * blinkRange) {
               const highValBonus =
@@ -2559,12 +2625,28 @@ export class AICommander {
             }
           }
           if (bestTarget) {
-            this._applyCmd({
-              type: 'unit_ability',
-              unitIds: [u.id],
-              abilityId: 'chi_blink',
-              target: { x: bestTarget.x, y: bestTarget.y },
-            });
+            let nearbyAllies = 0;
+            for (const ally of combatUnits) {
+              if (distSq(ally.x, ally.y, u.x, u.y) <= 135 * 135) nearbyAllies++;
+            }
+            let nearbyEnemies = 0;
+            for (const enemy of visibleEnemies) {
+              if (
+                enemy.kind === ENTITY_KINDS.UNIT &&
+                !enemy.isWorker &&
+                distSq(enemy.x, enemy.y, bestTarget.x, bestTarget.y) <= 115 * 115
+              ) {
+                nearbyEnemies++;
+              }
+            }
+            if (nearbyEnemies <= Math.max(3, nearbyAllies * 2)) {
+              this._applyCmd({
+                type: 'unit_ability',
+                unitIds: [u.id],
+                abilityId: 'chi_blink',
+                target: { x: bestTarget.x, y: bestTarget.y },
+              });
+            }
           }
         }
       } else if (u.typeId === 'avatar') {
@@ -2697,7 +2779,8 @@ export class AICommander {
 
     if (factionId === 'vanguard') {
       // Prioritize M.U.L.E. Drop first so Radar Scan never starves Vanguard's economy!
-      if ((cooldowns.mule_drop || 0) <= 0 && energy >= 45) {
+      const muleCost = BALANCE.vanguard.commandAbilities.mule_drop.energyCost;
+      if ((cooldowns.mule_drop || 0) <= 0 && energy >= muleCost) {
         const completedRefinery =
           (this.preset.reactivity || 0) >= 0.7 &&
           teamState.gas < 45 &&

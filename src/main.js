@@ -16,6 +16,7 @@ import {
   setupTutorialWorld,
   TutorialController,
 } from './ui/TutorialController.js';
+import { TelemetryClient } from './telemetry.js';
 
 const AUDIO_KIND_MAP = {
   building_complete: 'building_complete',
@@ -108,6 +109,7 @@ class StarfrontApp {
     this.sound = new SoundEngine();
     this.renderer = new ArenaRenderer(this.canvas);
     this.net = new NetClient();
+    this.telemetry = new TelemetryClient();
 
     this.mode = null; // 'ai' | 'mp'
     this.world = null;
@@ -128,8 +130,14 @@ class StarfrontApp {
     this._tutAutoNextTimer = null;
     this._matchLaunchSeq = 0;
     this._appReady = false;
+    this._wasBackgrounded = false;
+    this._lastResumeRecoveryMs = 0;
     this._endedFramePainted = false;
     this._lastTutorialPollMs = 0;
+    this._activeLocalMatchMeta = null;
+    this._matchTelemetrySent = false;
+    this._tutorialPartStartedAt = 0;
+    this._tutorialStepEnteredAt = 0;
     this._guideModalEl = document.getElementById('guide-modal');
     this._testSettingsModalEl = document.getElementById('test-settings-modal');
     this._tutorialBannerEl = document.getElementById('tutorial-banner');
@@ -160,6 +168,7 @@ class StarfrontApp {
         this.sound.setUiVolume((settings.uiVolume ?? 100) / 100);
         this.sound.setMuted(Boolean(settings.muted));
         this.hud.setMuteUI(this.sound.isMuted());
+        this.telemetry.setEnabled(settings.analyticsEnabled !== false);
       },
       onTestSettingsChange: (patch) => this.updateTestSettings(patch),
       onLobbySelectionChange: () => {
@@ -205,8 +214,27 @@ class StarfrontApp {
       onTutorialSkip: () => {
         if (!this.tutorial || !this.world) return;
         this.sound.playUi('click');
+        const prevState = this.tutorial.getState(this.hud.uiState);
         const res = this.tutorial.skipStep(this.world, this.hud.uiState);
+        if (res.advanced) {
+          this.telemetry.trackEvent('tutorial_step_skipped', {
+            partId: prevState.partId,
+            partNumber: prevState.partNumber,
+            stepId: prevState.stepId,
+            stepIndex: prevState.stepIndex,
+          });
+          this._tutorialStepEnteredAt = Date.now();
+        }
         if (res.partCompleted && res.partId) {
+          const partDurSec = this._tutorialPartStartedAt
+            ? Math.max(0, Math.round((Date.now() - this._tutorialPartStartedAt) / 1000))
+            : 0;
+          this.telemetry.trackEvent('tutorial_part_completed', {
+            partId: res.partId,
+            partNumber: prevState.partNumber,
+            durationSec: partDurSec,
+            viaSkip: true,
+          });
           this.hud.markTutorialPartDone(res.partId);
           if (res.nextPartId) {
             this._scheduleTutorialAutoAdvance(res.nextPartId);
@@ -238,6 +266,15 @@ class StarfrontApp {
       },
       onTutorialClose: () => {
         if (!this.tutorial) return;
+        const prevState = this.tutorial.getState(this.hud.uiState);
+        if (!prevState.finished) {
+          this.telemetry.trackEvent('tutorial_dismissed', {
+            partId: prevState.partId,
+            partNumber: prevState.partNumber,
+            stepId: prevState.stepId,
+            stepIndex: prevState.stepIndex,
+          });
+        }
         this._clearTutorialAutoAdvance();
         this.hud.uiState.tutorialSuppressPostMatch = false;
         this.sound.playUi('cancel');
@@ -558,6 +595,12 @@ class StarfrontApp {
     }
     this._startPresenceHeartbeat();
     const initialSettings = this.hud.getSettings();
+    this.telemetry.setEnabled(initialSettings.analyticsEnabled !== false);
+    this.telemetry.installLifecycleHooks();
+    this.telemetry.trackEvent('session_start', {
+      ...this.telemetry.getDeviceContext(),
+      inviteJoin: Boolean(inviteRoomCode),
+    });
     this.sound.setMasterVolume((initialSettings.masterVolume ?? 80) / 100);
     this.sound.setMusicVolume((initialSettings.musicVolume ?? 60) / 100);
     this.sound.setSfxVolume((initialSettings.sfxVolume ?? 100) / 100);
@@ -655,6 +698,106 @@ class StarfrontApp {
     this.renderer?.resize();
   }
 
+  _recoverDomImages() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const now = Date.now();
+    document.querySelectorAll('img').forEach((img) => {
+      const origSrc = img.dataset.starfrontSrc || img.getAttribute('src');
+      if (!origSrc) return;
+      if (!img.dataset.starfrontSrc) {
+        img.dataset.starfrontSrc = origSrc;
+      }
+      if (img.complete && img.naturalWidth === 0) {
+        const lastRetry = Number(img.dataset.starfrontRetryAt || 0);
+        if (now - lastRetry < 1000) return;
+        img.dataset.starfrontRetryAt = String(now);
+        img.removeAttribute('src');
+        const restore = () => {
+          if (!img.getAttribute('src')) {
+            img.setAttribute('src', origSrc);
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(restore);
+        } else {
+          setTimeout(restore, 0);
+        }
+      } else if (img.complete && img.naturalWidth > 0) {
+        img.decode?.().catch(() => {});
+      }
+    });
+  }
+
+  _getActiveMatchRecoveryContext() {
+    if (this.mode === 'ai' && this.world) {
+      return {
+        factions: this.world.teamFactions,
+        mapId: this.world.mapId,
+        viewerTeam: this.viewerTeam,
+        bothViews: Boolean(this.testSettings?.enabled),
+        resumeIdleWarmup: false,
+      };
+    }
+    if (this.mode === 'mp') {
+      return {
+        factions: this.mpFactionIds,
+        mapId: this.mpMapId,
+        viewerTeam: this.viewerTeam,
+        bothViews: false,
+        resumeIdleWarmup: false,
+      };
+    }
+    return {
+      factions: null,
+      mapId: null,
+      viewerTeam: 0,
+      bothViews: false,
+      resumeIdleWarmup: Boolean(this._appReady && this.hud?.uiState?.screen === 'lobby'),
+    };
+  }
+
+  _repaintCurrentFrameIfAvailable() {
+    if (this.hud?.uiState?.screen !== 'game') return;
+    if (this.mode === 'ai' && this.world) {
+      const snap = adaptSnapshotForRenderer(this.world.serializeForTeam(this.viewerTeam));
+      this.currentSnapshot = snap;
+      this.renderer.render(snap, this.hud.uiState);
+    } else if (this.currentSnapshot) {
+      this.renderer.render(this.currentSnapshot, this.hud.uiState);
+    }
+  }
+
+  _handleAppBackground() {
+    this._wasBackgrounded = true;
+    this.sound.suspendForBackground();
+    this.renderer?.pauseIdleWarmup();
+  }
+
+  _handleAppResume({ forceAll = false } = {}) {
+    const now = Date.now();
+    if (!forceAll && !this._wasBackgrounded && now - this._lastResumeRecoveryMs < 400) {
+      return;
+    }
+    this._wasBackgrounded = false;
+    this._lastResumeRecoveryMs = now;
+
+    this.sound.resumeFromBackground();
+    this._syncViewportSize();
+    this._recoverDomImages();
+
+    const ctx = this._getActiveMatchRecoveryContext();
+    this.renderer
+      ?.recoverAfterResume({
+        ...ctx,
+        forceAll,
+        onRebaked: () => this._repaintCurrentFrameIfAvailable(),
+      })
+      ?.then(() => this._repaintCurrentFrameIfAvailable())
+      ?.catch(() => {});
+
+    this._repaintCurrentFrameIfAvailable();
+  }
+
   _bindGlobalListeners() {
     const unlockOnce = () => {
       if (this.sound.isMuted() || this.sound.getMasterVolume() <= 0) return;
@@ -667,15 +810,27 @@ class StarfrontApp {
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('keydown', unlockOnce, { passive: true });
 
+    this.renderer?.setContextRestoredHandler?.(() => {
+      this._handleAppResume({ forceAll: true });
+    });
+
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
-        this.sound.suspendForBackground();
+        this._handleAppBackground();
       } else {
-        this.sound.resumeFromBackground();
+        this._handleAppResume();
       }
     });
     window.addEventListener('pagehide', () => {
-      this.sound.suspendForBackground();
+      this._handleAppBackground();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e?.persisted || this._wasBackgrounded) {
+        this._handleAppResume({ forceAll: Boolean(e?.persisted) });
+      }
+    });
+    window.addEventListener('online', () => {
+      this._handleAppResume();
     });
 
     let resizeRaf = null;
@@ -849,6 +1004,10 @@ class StarfrontApp {
   _wireNetworkEvents() {
     this.net.on('room_created', (msg) => {
       this.hud.clearMpError();
+      this.telemetry.trackEvent('mp_room_created', {
+        mapId: msg.mapId || 'unknown',
+        faction: msg.faction || 'unknown',
+      });
       const mapName = getMap(msg.mapId)?.name || 'Arena';
       this.hud.setMpRoomState({
         visible: true,
@@ -859,6 +1018,11 @@ class StarfrontApp {
 
     this.net.on('room_joined', (msg) => {
       this.hud.clearMpError();
+      this.telemetry.trackEvent('mp_room_joined', {
+        mapId: msg.mapId || 'unknown',
+        faction: msg.faction || 'unknown',
+        team: msg.team === 1 ? 1 : 0,
+      });
       this.hud.setMpRoomState({
         visible: true,
         code: msg.code,
@@ -866,8 +1030,11 @@ class StarfrontApp {
       });
     });
 
-    this.net.on('quick_match_queued', () => {
+    this.net.on('quick_match_queued', (msg) => {
       this.hud.clearMpError();
+      this.telemetry.trackEvent('mp_quick_match_queued', {
+        faction: msg?.faction || 'unknown',
+      });
       this.hud.setMpRoomState({
         visible: true,
         code: 'AUTO',
@@ -944,6 +1111,12 @@ class StarfrontApp {
       this.sound.setPaused(false);
       this.sound.setMusicState('battle');
       this.sound.playUi('match_start');
+      this.telemetry.trackEvent('match_started', {
+        mode: '1v1',
+        mapId: this.mpMapId,
+        faction: this.mpFactionIds[this.viewerTeam],
+        enemyFaction: this.mpFactionIds[1 - this.viewerTeam],
+      });
     });
 
     this.net.on('rematch_voted', (msg) => {
@@ -1213,6 +1386,40 @@ class StarfrontApp {
       ? new TutorialController(this.world, playerFaction, tutPart.id)
       : null;
 
+    this._matchTelemetrySent = false;
+    this._activeLocalMatchMeta = {
+      matchUid: this.telemetry.createMatchUid(),
+      mode: isTutorial ? 'tutorial' : isTesting ? 'sandbox' : 'bot',
+      mapRandom: !isTutorial && cfg.mapId === 'random',
+      team0Random: !isTutorial && cfg.playerFaction === 'random',
+      team1Random: !isTutorial && cfg.aiFaction === 'random',
+      aiDifficulty: this.ai?.difficulty || null,
+      aiPersonality: this.ai?.personality || null,
+      tutorialPartId: tutPart?.id || null,
+    };
+    this.telemetry.trackEvent('match_started', {
+      mode: this._activeLocalMatchMeta.mode,
+      mapId: chosenMapId,
+      faction: playerFaction,
+      enemyFaction: aiFaction,
+      isRematch: Boolean(isRematch),
+      aiDifficulty: this.ai?.difficulty || undefined,
+      aiPersonality: this.ai?.personality || undefined,
+      tutorialPartId: tutPart?.id || undefined,
+    });
+    if (isTutorial && tutPart) {
+      this._tutorialPartStartedAt = Date.now();
+      this._tutorialStepEnteredAt = this._tutorialPartStartedAt;
+      this.telemetry.trackEvent('tutorial_part_started', {
+        partId: tutPart.id,
+        partNumber: tutPart.number,
+        faction: playerFaction,
+      });
+    } else {
+      this._tutorialPartStartedAt = 0;
+      this._tutorialStepEnteredAt = 0;
+    }
+
     this.hud.cancelTransientModes();
     this.hud.openConstructMenu();
     this.hud.showGameScreen();
@@ -1386,7 +1593,28 @@ class StarfrontApp {
     }
   }
 
+  _recordLocalMatchEnded() {
+    if (
+      this.mode !== 'ai' ||
+      !this.world ||
+      this.world.status !== MATCH_STATUS.ENDED ||
+      this._matchTelemetrySent ||
+      !this._activeLocalMatchMeta
+    ) {
+      return;
+    }
+    this._matchTelemetrySent = true;
+    const summary = this.world.getMatchTelemetry();
+    this.telemetry.trackMatch({
+      ...this._activeLocalMatchMeta,
+      ...summary,
+    });
+  }
+
   handleRematch() {
+    this.telemetry.trackEvent('rematch_clicked', {
+      mode: this.mode === 'mp' ? '1v1' : this._activeLocalMatchMeta?.mode || 'bot',
+    });
     if (this.mode === 'ai' && this._lastLobbyConfig) {
       this.startAiMatch(this._lastLobbyConfig, { isRematch: true });
     } else if (this.mode === 'mp') {
@@ -1399,6 +1627,7 @@ class StarfrontApp {
     this._clearTutorialAutoAdvance();
     if (this.mode === 'ai' && this.world) {
       this.world.applyPlayerCommand(this.viewerTeam, { type: 'surrender' });
+      this._recordLocalMatchEnded();
       const snap = this.world.serializeForTeam(this.viewerTeam);
       const adapted = adaptSnapshotForRenderer(snap);
       this.currentSnapshot = adapted;
@@ -1495,12 +1724,38 @@ class StarfrontApp {
         }
         if (this.tutorial && nowMs - this._lastTutorialPollMs >= 100) {
           this._lastTutorialPollMs = nowMs;
+          const prevStepId = this.tutorial.currentStep?.id || null;
+          const prevStepIndex = this.tutorial.stepIndex;
+          const prevPartNumber = this.tutorial.part?.number || 0;
           const tutRes = this.tutorial.update(this.world, this.hud.uiState);
           if (tutRes.advanced) {
+            const nowWall = Date.now();
+            const stepDurSec = this._tutorialStepEnteredAt
+              ? Math.max(0, Math.round((nowWall - this._tutorialStepEnteredAt) / 1000))
+              : 0;
+            this._tutorialStepEnteredAt = nowWall;
+            if (prevStepId) {
+              this.telemetry.trackEvent('tutorial_step_completed', {
+                partId: this.tutorial.partId,
+                partNumber: prevPartNumber,
+                stepId: prevStepId,
+                stepIndex: prevStepIndex,
+                stepDurationSec: stepDurSec,
+              });
+            }
             if (!tutRes.state?.noAssistance) {
               this.sound.playUi('confirm');
             }
             if (tutRes.partCompleted && tutRes.partId) {
+              const partDurSec = this._tutorialPartStartedAt
+                ? Math.max(0, Math.round((nowWall - this._tutorialPartStartedAt) / 1000))
+                : 0;
+              this.telemetry.trackEvent('tutorial_part_completed', {
+                partId: tutRes.partId,
+                partNumber: prevPartNumber,
+                durationSec: partDurSec,
+                viaSkip: false,
+              });
               this.hud.markTutorialPartDone(tutRes.partId);
               this.hud.setTutorialRestoreAvailable(false);
               if (tutRes.nextPartId) {
@@ -1547,6 +1802,7 @@ class StarfrontApp {
           );
         }
         if (adapted.status === MATCH_STATUS.ENDED) {
+          this._recordLocalMatchEnded();
           this._endedFramePainted = true;
         }
       }

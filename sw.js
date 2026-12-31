@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v131';
+const CACHE_NAME = 'starfront-pocket-v141';
 
 // Keep initial SW install light: precache only the core app shell & lobby essentials.
 // Battle JSON bundles, faction maps, and tutorial chapter art are cached on-demand with stale-while-revalidate.
@@ -20,10 +20,13 @@ const PRECACHE_URLS = [
   '/assets/lobby/planet-astro_deck.png',
   '/assets/lobby/planet-random.png',
   '/manifest.webmanifest',
+  '/assets/logo.png',
+  '/assets/favicon.png',
   '/assets/icon.svg',
   '/assets/bg-space-desktop.svg',
   '/balance.js',
   '/src/main.js',
+  '/src/telemetry.js',
   '/src/data/constants.js',
   '/src/data/attackTiming.js',
   '/src/data/factions.js',
@@ -89,7 +92,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreVary: true });
         const netPromise = fetch(request)
           .then((netRes) => {
             if (netRes && netRes.ok) {
@@ -124,10 +127,10 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request, { ignoreVary: true });
         if (cached) return cached;
         if (request.mode === 'navigate') {
-          const fallback = await caches.match('/index.html');
+          const fallback = await caches.match('/index.html', { ignoreVary: true });
           if (fallback) return fallback;
         }
         return new Response('Offline', { status: 503, statusText: 'Offline' });

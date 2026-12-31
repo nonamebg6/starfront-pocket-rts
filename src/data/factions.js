@@ -38,6 +38,8 @@ function makeBuilding(def, bal) {
     supplyProvided,
     attack: def.attack
       ? Object.freeze({
+          armorPen: 0,
+          buildingDamageMultiplier: 1,
           ...def.attack,
           ...(bal.attack || {}),
         })
@@ -65,12 +67,16 @@ function makeUnit(def, bal) {
     sightRange: bal.sightRange,
     attack: def.attack
       ? Object.freeze({
+          armorPen: 0,
+          buildingDamageMultiplier: 1,
           ...def.attack,
           ...(bal.attack || {}),
         })
       : null,
     siegeAttack: def.siegeAttack
       ? Object.freeze({
+          armorPen: 0,
+          buildingDamageMultiplier: 1,
           ...def.siegeAttack,
           ...(bal.siegeAttack || {}),
         })
@@ -109,6 +115,7 @@ const vanguard = Object.freeze({
   supplyBuilding: 'depot',
   gasBuilding: 'refinery',
   defenseBuilding: 'turret',
+  airDefenseBuilding: 'flak',
   buildings: Object.freeze({
     cc: makeBuilding(
       {
@@ -203,19 +210,38 @@ const vanguard = Object.freeze({
         id: 'turret',
         name: 'Rocket Sentry',
         icon: 'turret',
-        role: 'Static Defense',
+        role: 'Ground Defense',
         tileW: 2,
         tileH: 2,
         isStaticDefense: true,
         requires: Object.freeze(['barracks']),
         attack: {
-          canTargetAir: true,
+          canTargetAir: false,
           canTargetGround: true,
           splashRadius: 0,
           projectileType: 'missile',
         },
       },
       BV.buildings.turret
+    ),
+    flak: makeBuilding(
+      {
+        id: 'flak',
+        name: 'Flak Battery',
+        icon: 'flak',
+        role: 'Anti-Air Defense',
+        tileW: 2,
+        tileH: 2,
+        isStaticDefense: true,
+        requires: Object.freeze(['factory']),
+        attack: {
+          canTargetAir: true,
+          canTargetGround: false,
+          splashRadius: 0,
+          projectileType: 'missile',
+        },
+      },
+      BV.buildings.flak
     ),
   }),
   units: Object.freeze({
@@ -335,7 +361,10 @@ const vanguard = Object.freeze({
           name: 'Nova Cannon',
           icon: 'yamato',
           targetType: 'point',
-          description: `Fires a ${BV.units.battlecruiser.ability.damage}-damage mega plasma blast`,
+          description:
+            BV.units.battlecruiser.ability.armorPen > 0
+              ? `Fires a ${BV.units.battlecruiser.ability.damage}-damage mega plasma blast (${Math.round(BV.units.battlecruiser.ability.armorPen * 100)}% Armor Pen)`
+              : `Fires a ${BV.units.battlecruiser.ability.damage}-damage mega plasma blast`,
         },
       },
       BV.units.battlecruiser
@@ -430,6 +459,7 @@ const swarm = Object.freeze({
   supplyBuilding: 'biopod',
   gasBuilding: 'extractor',
   defenseBuilding: 'spore',
+  airDefenseBuilding: 'skyspore',
   buildings: Object.freeze({
     hatchery: makeBuilding(
       {
@@ -536,19 +566,38 @@ const swarm = Object.freeze({
         id: 'spore',
         name: 'Snap-Blossom',
         icon: 'spore',
-        role: 'Static Defense',
+        role: 'Ground Defense',
         tileW: 2,
         tileH: 2,
         isStaticDefense: true,
         requires: Object.freeze(['pool']),
         attack: {
-          canTargetAir: true,
+          canTargetAir: false,
           canTargetGround: true,
           splashRadius: 0,
           projectileType: 'spine',
         },
       },
       BS.buildings.spore
+    ),
+    skyspore: makeBuilding(
+      {
+        id: 'skyspore',
+        name: 'Sky-Needle',
+        icon: 'skyspore',
+        role: 'Anti-Air Defense',
+        tileW: 2,
+        tileH: 2,
+        isStaticDefense: true,
+        requires: Object.freeze(['hydraden']),
+        attack: {
+          canTargetAir: true,
+          canTargetGround: false,
+          splashRadius: 0,
+          projectileType: 'spine',
+        },
+      },
+      BS.buildings.skyspore
     ),
   }),
   units: Object.freeze({
@@ -586,7 +635,7 @@ const swarm = Object.freeze({
         id: 'roach',
         name: 'Turtle-Boar',
         icon: 'roach',
-        role: 'Armored Venom Bruiser',
+        role: 'Siege Venom Artillery',
         isBiological: true,
         isArmored: true,
         radius: 12,
@@ -753,6 +802,7 @@ const lotus = Object.freeze({
   supplyBuilding: 'shrine',
   gasBuilding: 'chiwell',
   defenseBuilding: 'obelisk',
+  airDefenseBuilding: 'skyobelisk',
   buildings: Object.freeze({
     monastery: makeBuilding(
       {
@@ -795,7 +845,7 @@ const lotus = Object.freeze({
     sanctum: makeBuilding(
       {
         id: 'sanctum',
-        name: 'Lotus Sanctum',
+        name: 'Lotus Dojo',
         icon: 'sanctum',
         role: 'Martial & Energy Adepts',
         tileW: 3,
@@ -848,19 +898,38 @@ const lotus = Object.freeze({
         id: 'obelisk',
         name: 'Lotus Obelisk',
         icon: 'obelisk',
-        role: 'Static Defense',
+        role: 'Ground Defense',
         tileW: 2,
         tileH: 2,
         isStaticDefense: true,
         requires: Object.freeze(['sanctum']),
         attack: {
-          canTargetAir: true,
+          canTargetAir: false,
           canTargetGround: true,
           splashRadius: 0,
           projectileType: 'chi_orb',
         },
       },
       BL.buildings.obelisk
+    ),
+    skyobelisk: makeBuilding(
+      {
+        id: 'skyobelisk',
+        name: 'Sky Spire',
+        icon: 'skyobelisk',
+        role: 'Anti-Air Defense',
+        tileW: 2,
+        tileH: 2,
+        isStaticDefense: true,
+        requires: Object.freeze(['astralhall']),
+        attack: {
+          canTargetAir: true,
+          canTargetGround: false,
+          splashRadius: 0,
+          projectileType: 'chi_orb',
+        },
+      },
+      BL.buildings.skyobelisk
     ),
   }),
   units: Object.freeze({
@@ -971,7 +1040,10 @@ const lotus = Object.freeze({
           name: 'Astral Storm',
           icon: 'astral_storm',
           targetType: 'point',
-          description: `Summons a ${BL.units.avatar.ability.duration}s storm dealing ${BL.units.avatar.ability.damage} AoE damage to Ground & Air`,
+          description:
+            BL.units.avatar.ability.armorPen > 0
+              ? `Summons a ${BL.units.avatar.ability.duration}s storm dealing ${BL.units.avatar.ability.damage} AoE damage to Ground & Air (${Math.round(BL.units.avatar.ability.armorPen * 100)}% Armor Pen)`
+              : `Summons a ${BL.units.avatar.ability.duration}s storm dealing ${BL.units.avatar.ability.damage} AoE damage to Ground & Air`,
         },
       },
       BL.units.avatar

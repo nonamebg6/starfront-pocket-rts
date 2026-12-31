@@ -18,6 +18,21 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/**
+ * League-of-Legends-style hyperbolic armor damage multiplier.
+ * - Armor Penetration reduces positive armor by a percentage: EffectiveArmor = Armor * (1 - ArmorPen)
+ * - Every +1 effective armor adds +1% effective HP (attack-speed neutral, strictly monotonic).
+ */
+export function computeArmorDamageMultiplier(armor, armorPen = 0) {
+  const pen = clamp(Number(armorPen) || 0, 0, 1);
+  const rawArmor = Number(armor) || 0;
+  const effectiveArmor = rawArmor >= 0 ? rawArmor * (1 - pen) : rawArmor;
+  if (effectiveArmor >= 0) {
+    return 100 / (100 + effectiveArmor);
+  }
+  return 2 - 100 / (100 - effectiveArmor);
+}
+
 function getMeleeContactPoint(attacker, target, angle) {
   if (target.kind === ENTITY_KINDS.BUILDING) {
     const bx = target.tileX * TILE_SIZE;
@@ -121,6 +136,24 @@ export class CombatSystem {
       }
     }
     return armor;
+  }
+
+  calculateMitigatedDamage(world, rawDamage, target, armorPen = 0) {
+    if (!(rawDamage > 0)) return 0;
+    const armor = this.getEffectiveArmor(world, target);
+    return rawDamage * computeArmorDamageMultiplier(armor, armorPen);
+  }
+
+  _computeAttackRawDamage(effAttack, target, baseDamage = null) {
+    let raw = baseDamage != null ? Number(baseDamage) || 0 : Number(effAttack?.damage) || 0;
+    if (
+      target?.kind === ENTITY_KINDS.BUILDING &&
+      effAttack?.buildingDamageMultiplier > 0 &&
+      effAttack.buildingDamageMultiplier !== 1
+    ) {
+      raw *= effAttack.buildingDamageMultiplier;
+    }
+    return raw;
   }
 
   getEffectiveMoveSpeed(world, entity) {
@@ -456,33 +489,44 @@ export class CombatSystem {
     }
   }
 
-  _applyDamage(world, attackerTeam, target, dmg, rawDamage = null, attackerEntity = null, threatX = null, threatY = null) {
-    if (target.isDead || target.hp <= 0) return;
+  _applyDamage(
+    world,
+    attackerTeam,
+    target,
+    dmg,
+    rawDamage = null,
+    attackerEntity = null,
+    threatX = null,
+    threatY = null,
+    armorPen = 0,
+    sourceTypeId = null
+  ) {
+    if (target.isDead || target.hp <= 0 || !(dmg > 0)) return;
     target.lastDamagedAt = world.time;
 
     const tutScale =
       world.tutorialMode && attackerTeam === 1 && !attackerEntity?.tutorialFullDamage ? 0.35 : 1;
-    let remainingHpDmg = tutScale < 1 ? Math.max(1, Math.round(dmg * tutScale)) : dmg;
+    let remainingHpDmg = dmg * tutScale;
     let totalDealt = 0;
 
     const hadShield = target.maxShield > 0 && target.shield > 0;
     if (hadShield) {
       const baseShieldDmg =
         rawDamage != null
-          ? Math.max(1, rawDamage - this.getEffectiveShieldArmor(world, target))
+          ? rawDamage *
+            computeArmorDamageMultiplier(this.getEffectiveShieldArmor(world, target), armorPen)
           : dmg;
-      const scaledShieldDmg =
-        tutScale < 1 ? Math.max(1, Math.round(baseShieldDmg * tutScale)) : baseShieldDmg;
+      const scaledShieldDmg = baseShieldDmg * tutScale;
       const absorbed = Math.min(target.shield, scaledShieldDmg);
       target.shield -= absorbed;
       totalDealt += absorbed;
-      if (absorbed >= scaledShieldDmg) {
+      if (absorbed >= scaledShieldDmg || scaledShieldDmg <= 0) {
         remainingHpDmg = 0;
       } else {
-        const overflowRatio = (scaledShieldDmg - absorbed) / Math.max(1, scaledShieldDmg);
-        remainingHpDmg = Math.max(1, Math.round(remainingHpDmg * overflowRatio));
+        const overflowRatio = (scaledShieldDmg - absorbed) / scaledShieldDmg;
+        remainingHpDmg = remainingHpDmg * overflowRatio;
       }
-      if (target.shield <= 0) {
+      if (target.shield <= 1e-6) {
         target.shield = 0;
         world.pushAudioForTeam(target.team, 'shield_break', target.x, target.y, false);
         if (attackerTeam !== undefined && attackerTeam !== target.team) {
@@ -499,11 +543,15 @@ export class CombatSystem {
 
     if (world.teams[attackerTeam] && totalDealt > 0) {
       world.teams[attackerTeam].stats.damageDealt += totalDealt;
+      const dmgSource = attackerEntity?.typeId || sourceTypeId;
+      if (dmgSource && typeof world._incTelemetryCount === 'function') {
+        world._incTelemetryCount(attackerTeam, 'damageDealtByUnitType', dmgSource, totalDealt);
+      }
     }
     if (totalDealt > 0) {
       this._broadcastCallForHelp(world, target, attackerTeam, attackerEntity, threatX, threatY);
     }
-    if (target.hp <= 0) {
+    if (target.hp <= 1e-6) {
       target.hp = 0;
       target.shield = 0;
       target.isDead = true;
@@ -570,9 +618,11 @@ export class CombatSystem {
     const ab = def?.ability ?? BALANCE.lotus.units.avatar.ability;
     const radius = ab.radius ?? 48;
     const duration = ab.duration ?? 3.5;
-    const totalDamage = ab.damage ?? 140;
+    const totalDamage = ab.damage ?? 125;
+    const armorPen = ab.armorPen ?? 0;
     const tickInterval = 0.25;
-    const dmgPerTick = Math.max(1, Math.round((totalDamage / duration) * tickInterval));
+    const ticksTotal = Math.max(1, Math.round(duration / tickInterval));
+    const dmgPerTick = totalDamage / ticksTotal;
 
     facePoint(caster, targetX, targetY);
 
@@ -587,8 +637,9 @@ export class CombatSystem {
       remaining: duration,
       tickInterval,
       tickTimer: 0,
-      ticksRemaining: Math.max(1, Math.round(duration / tickInterval)),
+      ticksRemaining: ticksTotal,
       dmgPerTick,
+      armorPen,
     });
 
     world.addEffect({
@@ -607,9 +658,9 @@ export class CombatSystem {
   executeYamato(world, caster, targetX, targetY) {
     const def = getUnitDef(caster.factionId, 'battlecruiser');
     const ability = def?.ability;
-    const dmgBase = ability?.damage ?? 220;
+    const dmgBase = ability?.damage ?? 200;
+    const armorPen = ability?.armorPen ?? 0;
     const splash = ability?.splashRadius ?? 28;
-    const splashSq = splash * splash;
 
     facePoint(caster, targetX, targetY);
 
@@ -644,9 +695,8 @@ export class CombatSystem {
       const dy = enemy.y - targetY;
       const hitRadius = splash + (enemy.radius || 0);
       if (dx * dx + dy * dy <= hitRadius * hitRadius) {
-        const armor = this.getEffectiveArmor(world, enemy);
-        const dmg = Math.max(1, dmgBase - armor);
-        this._applyDamage(world, caster.team, enemy, dmg, dmgBase, caster);
+        const dmg = this.calculateMitigatedDamage(world, dmgBase, enemy, armorPen);
+        this._applyDamage(world, caster.team, enemy, dmg, dmgBase, caster, null, null, armorPen);
         hitTeam = enemy.team;
       }
     }
@@ -705,13 +755,14 @@ export class CombatSystem {
   _executeAttackRelease(world, attacker, effAttack, target, { immediateImpact = false } = {}) {
     facePoint(attacker, target.x, target.y);
 
-    const bonus = target.isArmored ? effAttack.bonusVsArmored || 0 : 0;
-    const rawDamage = effAttack.damage + bonus;
+    const baseDamage = effAttack.damage;
+    const armorPen = effAttack.armorPen || 0;
     const projType = effAttack.projectileType || 'laser';
     const isMelee = MELEE_ATTACK_TYPES.has(projType);
 
     if (isMelee) {
-      const primaryDmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
+      const rawDamage = this._computeAttackRawDamage(effAttack, target, baseDamage);
+      const primaryDmg = this.calculateMitigatedDamage(world, rawDamage, target, armorPen);
       const dx = target.x - attacker.x;
       const dy = target.y - attacker.y;
       const strikeAngle =
@@ -722,7 +773,7 @@ export class CombatSystem {
       target.lastMeleeHitAngle = strikeAngle;
       target.lastMeleeHitHeavy = projType === 'cleave';
 
-      this._applyDamage(world, attacker.team, target, primaryDmg, rawDamage, attacker);
+      this._applyDamage(world, attacker.team, target, primaryDmg, rawDamage, attacker, null, null, armorPen);
 
       const contact = getMeleeContactPoint(attacker, target, strikeAngle);
       const dur = projType === 'cleave' ? 0.28 : projType === 'chi_strike' ? 0.22 : 0.20;
@@ -750,7 +801,7 @@ export class CombatSystem {
       world.pushAudioForTeam(1 - attacker.team, `attack_${projType}`, target.x, target.y, true);
 
       if (effAttack.splashRadius > 0) {
-        this._applySplashDamage(world, attacker, attacker.team, effAttack, target.id, target.x, target.y, rawDamage, true, projType);
+        this._applySplashDamage(world, attacker, attacker.team, effAttack, target.id, target.x, target.y, baseDamage, true, projType);
       }
 
       this._revealShooterFromFog(world, attacker, target.team);
@@ -764,9 +815,10 @@ export class CombatSystem {
       ? null
       : {
           attackerId: attacker.id,
+          attackerTypeId: attacker.typeId || null,
           attackerTeam: attacker.team,
           targetId: target.id,
-          rawDamage,
+          rawDamage: baseDamage,
           effAttack,
           projType,
           bounceIndex: 0,
@@ -795,11 +847,12 @@ export class CombatSystem {
     if (immediateImpact) {
       this._resolveRangedImpact(world, {
         attacker,
+        attackerTypeId: attacker.typeId || null,
         attackerTeam: attacker.team,
         target,
         impactX: target.x,
         impactY: target.y,
-        rawDamage,
+        rawDamage: baseDamage,
         effAttack,
         bounceIndex: 0,
         bounceLeft: effAttack.bounceCount || 0,
@@ -819,12 +872,15 @@ export class CombatSystem {
     primaryTargetId,
     impactX,
     impactY,
-    rawDamage,
+    baseDamage,
     isMelee = false,
-    projType = 'laser'
+    projType = 'laser',
+    attackerTypeId = null
   ) {
     const splashR = effAttack.splashRadius || 0;
     if (splashR <= 0) return;
+    const armorPen = effAttack.armorPen || 0;
+    const splashBase = baseDamage * BALANCE.combat.splashDamageMultiplier;
     for (const other of world.entities) {
       if (other.id === primaryTargetId || other.isDead || other.hp <= 0) continue;
       if (other.team === attackerTeam) continue;
@@ -832,14 +888,25 @@ export class CombatSystem {
       const d = Math.hypot(other.x - impactX, other.y - impactY);
       const tol = other.kind === ENTITY_KINDS.UNIT ? (other.radius || 0) * 0.5 : 10;
       if (d <= splashR + tol) {
-        const splashRaw = Math.round(rawDamage * BALANCE.combat.splashDamageMultiplier);
-        const splashDmg = Math.max(1, splashRaw - this.getEffectiveArmor(world, other));
+        const splashRaw = this._computeAttackRawDamage(effAttack, other, splashBase);
+        const splashDmg = this.calculateMitigatedDamage(world, splashRaw, other, armorPen);
         if (isMelee && attacker) {
           other.lastMeleeHitAt = world.time;
           other.lastMeleeHitAngle = Math.atan2(other.y - attacker.y, other.x - attacker.x);
           other.lastMeleeHitHeavy = projType === 'cleave';
         }
-        this._applyDamage(world, attackerTeam, other, splashDmg, splashRaw, attacker, impactX, impactY);
+        this._applyDamage(
+          world,
+          attackerTeam,
+          other,
+          splashDmg,
+          splashRaw,
+          attacker,
+          impactX,
+          impactY,
+          armorPen,
+          attackerTypeId
+        );
       }
     }
   }
@@ -847,6 +914,7 @@ export class CombatSystem {
   _resolveRangedImpact(world, opts) {
     const {
       attacker,
+      attackerTypeId = null,
       attackerTeam,
       target,
       impactX,
@@ -858,10 +926,24 @@ export class CombatSystem {
       hitIds = [],
       immediateBounce = false,
     } = opts;
+    const resolvedAttackerTypeId = attacker?.typeId || attackerTypeId || null;
 
+    const armorPen = effAttack?.armorPen || 0;
     if (target && !target.isDead && target.hp > 0) {
-      const dmg = Math.max(1, rawDamage - this.getEffectiveArmor(world, target));
-      this._applyDamage(world, attackerTeam, target, dmg, rawDamage, attacker, impactX, impactY);
+      const targetRaw = this._computeAttackRawDamage(effAttack, target, rawDamage);
+      const dmg = this.calculateMitigatedDamage(world, targetRaw, target, armorPen);
+      this._applyDamage(
+        world,
+        attackerTeam,
+        target,
+        dmg,
+        targetRaw,
+        attacker,
+        impactX,
+        impactY,
+        armorPen,
+        resolvedAttackerTypeId
+      );
     }
 
     const isSplash = (effAttack?.splashRadius || 0) > 0 && bounceIndex === 0;
@@ -886,7 +968,8 @@ export class CombatSystem {
         impactY,
         rawDamage,
         false,
-        effAttack.projectileType
+        effAttack.projectileType,
+        resolvedAttackerTypeId
       );
     }
 
@@ -911,8 +994,7 @@ export class CombatSystem {
       if (nextTarget) {
         visited.add(nextTarget.id);
         const mult = multipliers[bounceIndex] ?? 0.35;
-        const baseRaw = effAttack.damage + (nextTarget.isArmored ? effAttack.bonusVsArmored || 0 : 0);
-        const bounceRaw = Math.round(baseRaw * mult);
+        const bounceRaw = effAttack.damage * mult;
         const bounceDur = getProjectileTravelDuration('glaive_bounce', bestDist);
 
         world.addProjectile({
@@ -931,6 +1013,7 @@ export class CombatSystem {
             ? null
             : {
                 attackerId: attacker?.id || null,
+                attackerTypeId: resolvedAttackerTypeId,
                 attackerTeam,
                 targetId: nextTarget.id,
                 rawDamage: bounceRaw,
@@ -945,6 +1028,7 @@ export class CombatSystem {
         if (immediateBounce) {
           this._resolveRangedImpact(world, {
             attacker,
+            attackerTypeId: resolvedAttackerTypeId,
             attackerTeam,
             target: nextTarget,
             impactX: nextTarget.x,
@@ -975,6 +1059,7 @@ export class CombatSystem {
 
     this._resolveRangedImpact(world, {
       attacker: liveAttacker,
+      attackerTypeId: imp.attackerTypeId || attacker?.typeId || null,
       attackerTeam: imp.attackerTeam,
       target: liveTarget,
       impactX,
@@ -1005,9 +1090,20 @@ export class CombatSystem {
             const dy = enemy.y - z.y;
             const hitR = z.radius + (enemy.radius || 0);
             if (dx * dx + dy * dy <= hitR * hitR) {
-              const armor = this.getEffectiveArmor(world, enemy);
-              const dmg = Math.max(1, z.dmgPerTick - armor);
-              this._applyDamage(world, z.team, enemy, dmg, z.dmgPerTick, null, z.x, z.y);
+              const stormPen = z.armorPen || 0;
+              const dmg = this.calculateMitigatedDamage(world, z.dmgPerTick, enemy, stormPen);
+              this._applyDamage(
+                world,
+                z.team,
+                enemy,
+                dmg,
+                z.dmgPerTick,
+                null,
+                z.x,
+                z.y,
+                stormPen,
+                'astral_storm'
+              );
               hitTeam = enemy.team;
             }
           }

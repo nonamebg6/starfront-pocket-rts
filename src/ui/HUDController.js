@@ -49,26 +49,29 @@ export const BUILDING_SHORT_DESC = Object.freeze({
   techlab: 'Researches mech upgrades',
   factory: 'Builds Mecha Tanks',
   starport: 'Builds air fleet',
-  turret: 'Automated rocket sentry',
+  turret: 'Ground rocket defense',
+  flak: 'Anti-air flak turret',
   // Verdant Mutants (4 words max each)
   hatchery: 'Base tree, Bio-Roots hub',
   biopod: 'Capacity and Bio-Roots aura',
   extractor: 'Extracts green Gas',
   pool: 'Spawns twin Thorn-Hounds',
   evo: 'Researches jungle mutations',
-  warren: 'Grows armored Turtle-Boars',
+  warren: 'Grows siege Turtle-Boars',
   hydraden: 'Grows ranged Briar-Vipers',
   spire: 'Grows Canopy-Bats, Behemoths',
-  spore: 'Defensive Snap-Blossom turret',
+  spore: 'Ground Snap-Blossom turret',
+  skyspore: 'Anti-air Sky-Needle turret',
   // Lotus Monks (4 words max each)
   monastery: 'Main base, Warp field',
   shrine: 'Capacity and Warp field',
   chiwell: 'Extracts green Gas',
   sanctum: 'Trains Acolytes and Channelers',
   meditation: 'Researches Chi upgrades',
-  astralhall: 'Trains AoE Lotus Sages',
+  astralhall: 'Trains siege Lotus Sages',
   pagoda: 'Trains Sky Monks, Avatars',
-  obelisk: 'Defensive Chi turret',
+  obelisk: 'Ground Chi turret',
+  skyobelisk: 'Anti-air Sky Spire',
 });
 
 export function getCompactBuildingInfo(factionId, typeId) {
@@ -79,7 +82,13 @@ export function getCompactBuildingInfo(factionId, typeId) {
   if (def.maxShield > 0) stats.push(`SHD ${def.maxShield}`);
   if (def.armor > 0) stats.push(`Armor ${def.armor}`);
   if (def.supplyProvided > 0) stats.push(`+${def.supplyProvided} Cap`);
-  if (def.attack?.damage > 0) stats.push(`DMG ${def.attack.damage}`);
+  if (def.attack?.damage > 0) {
+    stats.push(`DMG ${def.attack.damage}`);
+    stats.push(`Range ${def.attack.range}`);
+    if (def.attack.canTargetGround && def.attack.canTargetAir) stats.push('Ground & Air');
+    else if (def.attack.canTargetAir) stats.push('Air Only');
+    else stats.push('Ground');
+  }
   const cost = def.gasCost > 0 ? `${def.mineralCost}M / ${def.gasCost}G` : `${def.mineralCost}M`;
   stats.push(cost);
   return {
@@ -107,6 +116,12 @@ export function getCompactUnitInfo(factionId, typeId) {
     line2.push(`Range ${uDef.heal.range}`);
   } else if (uDef.attack?.damage > 0) {
     line2.push(`DMG ${uDef.attack.damage}`);
+    if (uDef.attack.armorPen > 0) {
+      line2.push(`${Math.round(uDef.attack.armorPen * 100)}% Pen`);
+    }
+    if (uDef.attack.buildingDamageMultiplier > 1) {
+      line2.push(`+${Math.round((uDef.attack.buildingDamageMultiplier - 1) * 100)}% Bldg`);
+    }
     line2.push(`Range ${uDef.attack.range}`);
     if (uDef.attack.canTargetGround && uDef.attack.canTargetAir) line2.push('Ground & Air');
     else if (uDef.attack.canTargetAir) line2.push('Air Only');
@@ -135,9 +150,9 @@ export function getCompactUpgradeInfo(factionId, upgId) {
 export function getConstructOrderForFaction(faction) {
   if (!faction || !faction.buildings) return [];
   const preferredByFaction = {
-    vanguard: ['depot', 'refinery', 'barracks', 'techlab', 'factory', 'starport', 'turret', 'cc'],
-    swarm: ['biopod', 'extractor', 'pool', 'evo', 'warren', 'hydraden', 'spire', 'spore', 'hatchery'],
-    lotus: ['shrine', 'chiwell', 'sanctum', 'meditation', 'astralhall', 'pagoda', 'obelisk', 'monastery'],
+    vanguard: ['depot', 'refinery', 'barracks', 'techlab', 'factory', 'starport', 'turret', 'flak', 'cc'],
+    swarm: ['biopod', 'extractor', 'pool', 'evo', 'warren', 'hydraden', 'spire', 'spore', 'skyspore', 'hatchery'],
+    lotus: ['shrine', 'chiwell', 'sanctum', 'meditation', 'astralhall', 'pagoda', 'obelisk', 'skyobelisk', 'monastery'],
   };
   const keys = Object.keys(faction.buildings);
   const preferred = (preferredByFaction[faction.id] || []).filter((id) => faction.buildings[id]);
@@ -1370,6 +1385,7 @@ export class HUDController {
       alertsVolume: 100,
       uiVolume: 100,
       timePopups: true,
+      analyticsEnabled: true,
     };
     try {
       const raw = window.localStorage?.getItem('starfront_settings_v1');
@@ -1388,6 +1404,7 @@ export class HUDController {
         alertsVolume: clampPct(parsed.alertsVolume, defaults.alertsVolume),
         uiVolume: clampPct(parsed.uiVolume, defaults.uiVolume),
         timePopups: parsed.timePopups !== false,
+        analyticsEnabled: parsed.analyticsEnabled !== false,
       };
     } catch {
       return defaults;
@@ -1449,6 +1466,13 @@ export class HUDController {
       popBtn.classList.toggle('is-on', s.timePopups);
       popBtn.textContent = s.timePopups ? 'ON' : 'OFF';
       popBtn.setAttribute('aria-pressed', String(s.timePopups));
+    }
+    const analyticsBtn = body.querySelector('#set-analytics-toggle');
+    if (analyticsBtn) {
+      const analyticsOn = s.analyticsEnabled !== false;
+      analyticsBtn.classList.toggle('is-on', analyticsOn);
+      analyticsBtn.textContent = analyticsOn ? 'ON' : 'OFF';
+      analyticsBtn.setAttribute('aria-pressed', String(analyticsOn));
     }
     const syncSlider = (id, valId, val, disabled) => {
       const sl = body.querySelector(id);
@@ -4165,6 +4189,17 @@ export class HUDController {
               <button id="set-time-popups-toggle" class="settings-toggle ${s.timePopups ? 'is-on' : ''}" type="button" aria-pressed="${s.timePopups}">${s.timePopups ? 'ON' : 'OFF'}</button>
             </div>
           </div>
+
+          <div class="settings-card">
+            <div class="settings-card-title">${renderIcon('settings', 'ico-sm')}<span>Privacy &amp; Analytics</span></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-label">Anonymous Gameplay Stats</div>
+                <div class="settings-sub">Share anonymous match and tutorial stats to help improve faction balance and new features</div>
+              </div>
+              <button id="set-analytics-toggle" class="settings-toggle ${s.analyticsEnabled !== false ? 'is-on' : ''}" type="button" aria-pressed="${s.analyticsEnabled !== false}">${s.analyticsEnabled !== false ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
         </div>
       `;
 
@@ -4211,6 +4246,11 @@ export class HUDController {
         this._updateSetting({ timePopups: !this._settings.timePopups });
         this.callbacks.onUiSound?.('click');
       });
+
+      body.querySelector('#set-analytics-toggle')?.addEventListener('click', () => {
+        this._updateSetting({ analyticsEnabled: this._settings.analyticsEnabled === false });
+        this.callbacks.onUiSound?.('click');
+      });
       return;
     }
 
@@ -4232,6 +4272,7 @@ export class HUDController {
             <li><b>ARMY &amp; Lasso:</b> Tap troop cards (or <b>ALL ARMY</b>) to multi-select, <b>double-tap</b> a troop card to isolate that unit type, or <b>drag a lasso box</b> on the map to grab a custom squad!</li>
             <li><b>Orders &amp; Abilities:</b> Pick <b>All / 1 Scout / 50% Split / Sq A-B</b> and <b>A-Move / Move / Hold</b>, then tap the map. Tap orange <b>Unit Ability</b> chips in the Army bar to fire unit powers!</li>
             <li><b>Gas &amp; HUD Tips:</b> Completed Gas Extractors auto-assign 2 workers (tap one with workers selected to add more). Hold (1s) any top HUD icon, building, or troop button for quick stats.</li>
+            <li><b>Armor &amp; Penetration:</b> Armor cuts HP damage by <b>Armor / (100 + Armor)</b> (every +1 Armor adds +1% effective HP, equally fair to fast &amp; slow attackers). <b>Armor Pen</b> ignores a % of target Armor.</li>
           </ul>
         </div>
         <div class="guide-box">
@@ -4239,7 +4280,7 @@ export class HUDController {
           <ul>
             <li><b>Vanguard Mechs:</b> <b>Capacity Vaults</b> auto-lower for friendly ground units and block enemies. Medics heal bio troops, Mecha Tanks fire long-range AoE artillery in Siege Mode, and <b>Mega Worker Drop</b> super-mines minerals.</li>
             <li><b>Verdant Mutants:</b> Heart-Trees &amp; Amber Lanterns spread <b>Bio-Roots</b> (+22% speed &amp; passive HP regen). <b>Thorn-Hounds</b> spawn in twins (×2), Canopy-Bats bounce razor leaves, and <b>Wild Overgrowth</b> supercharges your entire army.</li>
-            <li><b>Lotus Monks:</b> Every unit &amp; building has regenerating <b>Chi Shields</b> (recharges out of combat). Monasteries &amp; Spirit Shrines project a <b>Magenta Warp Field</b> — tap <b>Set Warp</b> on a Sanctum, Hall, or Pagoda inside that aura to spawn monks directly at the frontline!</li>
+            <li><b>Lotus Monks:</b> Every unit &amp; building has regenerating <b>Chi Shields</b> (recharges out of combat). Monasteries &amp; Spirit Shrines project a <b>Magenta Warp Field</b> — tap <b>Set Warp</b> on a Dojo, Hall, or Pagoda inside that aura to spawn monks directly at the frontline!</li>
           </ul>
         </div>
       `;
@@ -4257,61 +4298,115 @@ export class HUDController {
       return null;
     };
 
-    const formatDps = (atk) => {
+    const formatArmorHtml = (armor) => {
+      const val = Number(armor) || 0;
+      if (val <= 0) return '0';
+      const dr = Math.round((1 - 100 / (100 + val)) * 100);
+      return `${val} <span class="guide-armor-dr">(${dr}% DMG Red)</span>`;
+    };
+
+    const formatHealthHtml = (hp, shield) =>
+      shield > 0
+        ? `${hp} <span class="guide-stat-shd">+ ${shield} Shd</span>`
+        : `${hp}`;
+
+    const formatDpsNum = (atk) => {
       if (!atk || !atk.damage || !atk.cooldown) return null;
       const base = atk.damage / atk.cooldown;
-      const baseStr = Number.isInteger(base) ? `${base}` : base.toFixed(1);
-      if (atk.bonusVsArmored > 0) {
-        const arm = (atk.damage + atk.bonusVsArmored) / atk.cooldown;
-        const armStr = Number.isInteger(arm) ? `${arm}` : arm.toFixed(1);
-        return `${baseStr} DPS (${armStr} vs Armored)`;
+      return Number.isInteger(base) ? `${base}` : base.toFixed(1);
+    };
+
+    const renderCombatBand = (atk, { label = 'ATTACK', variant = 'is-attack' } = {}) => {
+      if (!atk) return '';
+      const dps = formatDpsNum(atk);
+      const tgt = formatTargeting(atk);
+      const rng = atk.range <= 32 ? 'Melee' : `Rng ${atk.range}`;
+      const mods = [];
+      if (atk.armorPen > 0) {
+        mods.push(`<span class="guide-mod-item">${Math.round(atk.armorPen * 100)}% Armor Pen</span>`);
       }
-      return `${baseStr} DPS`;
+      if (atk.buildingDamageMultiplier > 1) {
+        mods.push(
+          `<span class="guide-mod-item">+${Math.round((atk.buildingDamageMultiplier - 1) * 100)}% vs Bldgs</span>`
+        );
+      }
+      if (atk.splashRadius > 0) {
+        mods.push('<span class="guide-mod-item is-special">AoE Splash</span>');
+      }
+      if (atk.bounceCount > 0) {
+        mods.push(`<span class="guide-mod-item is-special">${atk.bounceCount + 1}-Hit Bounce</span>`);
+      }
+
+      return `
+        <div class="guide-combat-band ${variant}">
+          <div class="guide-combat-main">
+            <span class="guide-combat-dps">
+              <span class="guide-combat-tag">${escapeHtml(label)}</span>
+              <span>${dps ? `${dps} DPS` : '—'}</span>
+            </span>
+            <span class="guide-combat-meta">
+              ${tgt ? `<span class="guide-tgt-pill">${escapeHtml(tgt)}</span>` : ''}
+              <span class="guide-rng-text">${escapeHtml(rng)}</span>
+            </span>
+          </div>
+          ${mods.length ? `<div class="guide-combat-mods">${mods.join('')}</div>` : ''}
+        </div>
+      `;
     };
 
     const bHtml = Object.values(faction.buildings)
       .map((b) => {
-        const chips = [];
-        chips.push(
-          b.shield > 0
-            ? `<span class="guide-chip chip-hp">HP ${b.hp} + ${b.shield} Shd</span>`
-            : `<span class="guide-chip chip-hp">HP ${b.hp}</span>`
-        );
-        if (b.armor > 0) chips.push(`<span class="guide-chip">Armor ${b.armor}</span>`);
+        const footItems = [
+          `<span class="guide-foot-item"><span class="guide-foot-k">Build</span> ${b.buildTime}s</span>`,
+        ];
         if (b.supplyProvided > 0) {
-          chips.push(`<span class="guide-chip chip-util">+${b.supplyProvided} Capacity</span>`);
+          footItems.push(
+            `<span class="guide-foot-item is-highlight">+${b.supplyProvided} Capacity</span>`
+          );
         }
-        if (b.attack) {
-          const dps = formatDps(b.attack);
-          const tgt = formatTargeting(b.attack);
-          if (dps) chips.push(`<span class="guide-chip chip-dps">${dps}</span>`);
-          if (tgt) chips.push(`<span class="guide-chip chip-tgt">${tgt}</span>`);
-          chips.push(`<span class="guide-chip">Rng ${b.attack.range}</span>`);
-        }
-        chips.push(`<span class="guide-chip">${b.buildTime}s build</span>`);
         if (b.requires?.length) {
           const reqNames = b.requires.map((r) => faction.buildings[r]?.name || r).join(', ');
-          chips.push(`<span class="guide-chip chip-req">Req: ${escapeHtml(reqNames)}</span>`);
+          footItems.push(
+            `<span class="guide-foot-item is-req"><span class="guide-foot-k">Req</span> ${escapeHtml(reqNames)}</span>`
+          );
         }
-        const metaParts = [b.role];
+
+        const extraLines = [];
         if (b.trains?.length) {
-          metaParts.push(
-            `Trains: ${b.trains.map((id) => faction.units[id]?.name || id).join(', ')}`
+          extraLines.push(
+            `<div class="guide-entry-extra"><span class="guide-foot-k">Trains</span> ${escapeHtml(b.trains.map((id) => faction.units[id]?.name || id).join(', '))}</div>`
           );
         }
         if (b.researches?.length) {
-          metaParts.push(
-            `Tech: ${b.researches.map((id) => faction.upgrades[id]?.name || id).join(', ')}`
+          extraLines.push(
+            `<div class="guide-entry-extra"><span class="guide-foot-k">Tech</span> ${escapeHtml(b.researches.map((id) => faction.upgrades[id]?.name || id).join(', '))}</div>`
           );
         }
+
+        const atkHtml = b.attack ? renderCombatBand(b.attack, { label: 'DEFENSE', variant: 'is-attack' }) : '';
+
         return `
-          <div class="guide-entry">
+          <div class="guide-entry guide-entry-building">
             <div class="guide-entry-head">
-              <span class="guide-entry-name">${renderIcon(b.icon, 'ico-sm')} ${escapeHtml(b.name)} <span class="guide-dim">(${b.tileW}×${b.tileH})</span></span>
+              <span class="guide-entry-name">${renderIcon(b.icon, 'ico-sm')} <span>${escapeHtml(b.name)}</span> <span class="guide-dim">(${b.tileW}×${b.tileH})</span></span>
               <span class="guide-entry-cost">${renderCostHtml(b.mineralCost, b.gasCost || 0)}</span>
             </div>
-            <div class="guide-entry-sub">${escapeHtml(metaParts.join(' · '))}</div>
-            <div class="guide-stat-chips">${chips.join('')}</div>
+            <div class="guide-entry-meta-line">
+              <span class="guide-entry-role">${escapeHtml(b.role)}</span>
+            </div>
+            <div class="guide-stat-row">
+              <div class="guide-stat-cell is-hp">
+                <span class="guide-stat-label">HEALTH</span>
+                <span class="guide-stat-val">${formatHealthHtml(b.hp, b.shield)}</span>
+              </div>
+              <div class="guide-stat-cell is-armor">
+                <span class="guide-stat-label">ARMOR</span>
+                <span class="guide-stat-val">${formatArmorHtml(b.armor)}</span>
+              </div>
+            </div>
+            ${atkHtml}
+            <div class="guide-foot-stats">${footItems.join('')}</div>
+            ${extraLines.join('')}
           </div>
         `;
       })
@@ -4319,62 +4414,79 @@ export class HUDController {
 
     const uHtml = Object.values(faction.units)
       .map((u) => {
-        const chips = [];
-        chips.push(
-          u.shield > 0
-            ? `<span class="guide-chip chip-hp">HP ${u.hp} + ${u.shield} Shd</span>`
-            : `<span class="guide-chip chip-hp">HP ${u.hp}</span>`
-        );
-        chips.push(`<span class="guide-chip">Armor ${u.armor ?? 0}</span>`);
-
-        if (u.isHealer && u.heal) {
-          chips.push(`<span class="guide-chip chip-util">Heals ${u.heal.rate} HP/s</span>`);
-          chips.push(`<span class="guide-chip chip-tgt">Targets: Bio Allies</span>`);
-          chips.push(`<span class="guide-chip">Rng ${u.heal.range}</span>`);
-        } else if (u.attack) {
-          const dps = formatDps(u.attack);
-          const tgt = formatTargeting(u.attack);
-          if (dps) chips.push(`<span class="guide-chip chip-dps">${dps}</span>`);
-          if (tgt) chips.push(`<span class="guide-chip chip-tgt">Targets: ${tgt}</span>`);
-          chips.push(
-            `<span class="guide-chip">${u.attack.range <= 32 ? 'Melee' : `Rng ${u.attack.range}`}</span>`
-          );
-          if (u.attack.splashRadius > 0) {
-            chips.push(`<span class="guide-chip chip-pwr">AoE Splash</span>`);
-          }
-          if (u.attack.bounceCount > 0) {
-            chips.push(`<span class="guide-chip chip-pwr">${u.attack.bounceCount + 1}-Hit Bounce</span>`);
-          }
-          if (u.siegeAttack) {
-            const siegeDps = formatDps(u.siegeAttack);
-            chips.push(
-              `<span class="guide-chip chip-dps">Siege: ${siegeDps} · AoE · Rng ${u.siegeAttack.range}</span>`
-            );
-          }
-        } else if (u.isWorker) {
-          chips.push(`<span class="guide-chip chip-tgt">Harvester / Builder</span>`);
-        }
-
-        const traits = [u.isFlying ? 'Air Unit' : 'Ground Unit'];
+        const traits = [u.isFlying ? 'Air' : 'Ground'];
         if (u.isArmored) traits.push('Armored');
         if (u.isBiological) traits.push('Bio');
-        chips.push(`<span class="guide-chip">${traits.join(' · ')}</span>`);
-        chips.push(`<span class="guide-chip">Spd ${u.moveSpeed}</span>`);
-        chips.push(`<span class="guide-chip">${u.buildTime}s train</span>`);
 
-        const twinBadge = u.spawnCount > 1 ? ` <span class="guide-chip chip-util">×${u.spawnCount}</span>` : '';
+        let combatHtml = '';
+        if (u.isHealer && u.heal) {
+          combatHtml = `
+            <div class="guide-combat-band is-util">
+              <div class="guide-combat-main">
+                <span class="guide-combat-dps">
+                  <span class="guide-combat-tag">HEAL</span>
+                  <span>${u.heal.rate} HP/s</span>
+                </span>
+                <span class="guide-combat-meta">
+                  <span class="guide-tgt-pill">Bio Allies</span>
+                  <span class="guide-rng-text">Rng ${u.heal.range}</span>
+                </span>
+              </div>
+            </div>
+          `;
+        } else if (u.attack) {
+          combatHtml += renderCombatBand(u.attack, { label: 'ATTACK', variant: 'is-attack' });
+          if (u.siegeAttack) {
+            combatHtml += renderCombatBand(u.siegeAttack, { label: 'SIEGE', variant: 'is-siege' });
+          }
+        } else if (u.isWorker) {
+          combatHtml = `
+            <div class="guide-combat-band is-worker">
+              <div class="guide-combat-main">
+                <span class="guide-combat-dps">
+                  <span class="guide-combat-tag">ROLE</span>
+                  <span>Harvester &amp; Builder</span>
+                </span>
+              </div>
+            </div>
+          `;
+        }
+
+        const footItems = [
+          `<span class="guide-foot-item"><span class="guide-foot-k">Speed</span> ${u.moveSpeed}</span>`,
+          `<span class="guide-foot-item"><span class="guide-foot-k">Train</span> ${u.buildTime}s</span>`,
+        ];
+        if (u.spawnCount > 1) {
+          footItems.push(`<span class="guide-foot-item is-highlight">Spawns ×${u.spawnCount}</span>`);
+        }
+
+        const twinBadge = u.spawnCount > 1 ? ` <span class="guide-twin-badge">×${u.spawnCount}</span>` : '';
         const abHtml = u.ability
-          ? `<div class="guide-entry-ability">${renderIcon(u.ability.icon, 'ico-xs')} <b>${escapeHtml(u.ability.name)}</b>${u.ability.cooldown ? ` (${u.ability.cooldown}s CD)` : ''}: ${escapeHtml(u.ability.description)}</div>`
+          ? `<div class="guide-entry-ability">${renderIcon(u.ability.icon, 'ico-xs')} <span><b>${escapeHtml(u.ability.name)}</b>${u.ability.cooldown ? ` <span class="guide-ab-cd">(${u.ability.cooldown}s CD)</span>` : ''}: ${escapeHtml(u.ability.description)}</span></div>`
           : '';
 
         return `
-          <div class="guide-entry">
+          <div class="guide-entry guide-entry-unit">
             <div class="guide-entry-head">
-              <span class="guide-entry-name">${renderIcon(u.icon, 'ico-sm')} ${escapeHtml(u.name)}${twinBadge}</span>
+              <span class="guide-entry-name">${renderIcon(u.icon, 'ico-sm')} <span>${escapeHtml(u.name)}</span>${twinBadge}</span>
               <span class="guide-entry-cost">${renderCostHtml(u.mineralCost, u.gasCost || 0)} · <span class="cost-item">${renderIcon('supply', 'ico-sm')}<span>${u.supplyCost}</span></span></span>
             </div>
-            <div class="guide-entry-sub">${escapeHtml(u.role)}</div>
-            <div class="guide-stat-chips">${chips.join('')}</div>
+            <div class="guide-entry-meta-line">
+              <span class="guide-entry-role">${escapeHtml(u.role)}</span>
+              <span class="guide-entry-tags">${escapeHtml(traits.join(' · '))}</span>
+            </div>
+            <div class="guide-stat-row">
+              <div class="guide-stat-cell is-hp">
+                <span class="guide-stat-label">HEALTH</span>
+                <span class="guide-stat-val">${formatHealthHtml(u.hp, u.shield)}</span>
+              </div>
+              <div class="guide-stat-cell is-armor">
+                <span class="guide-stat-label">ARMOR</span>
+                <span class="guide-stat-val">${formatArmorHtml(u.armor)}</span>
+              </div>
+            </div>
+            ${combatHtml}
+            <div class="guide-foot-stats">${footItems.join('')}</div>
             ${abHtml}
           </div>
         `;
