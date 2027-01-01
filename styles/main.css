@@ -3742,6 +3742,8 @@ h6 {
 
 .tut-ptr-tag {
   position: fixed;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   background: #facc15;
   color: var(--ink);
   border: 2px solid var(--ink);
@@ -3786,7 +3788,9 @@ h6 {
   position: absolute;
   display: inline-flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
+  width: max-content;
+  max-width: calc(100% - 12px);
   pointer-events: none;
   z-index: 4;
 }
@@ -3811,13 +3815,16 @@ h6 {
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;
-  max-width: calc(100vw - 24px);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   box-shadow: var(--shadow-sm);
 }
 
 .tut-map-arrow {
+  align-self: flex-start;
+  margin-left: var(--tut-arrow-x, 50%);
+  transform: translateX(-50%);
   width: 0;
   height: 0;
   border-left: 6px solid transparent;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starfront-pocket-v141';
+const CACHE_NAME = 'starfront-pocket-v148';
 
 // Keep initial SW install light: precache only the core app shell & lobby essentials.
 // Battle JSON bundles, faction maps, and tutorial chapter art are cached on-demand with stale-while-revalidate.
@@ -11,7 +11,7 @@ const PRECACHE_URLS = [
   '/assets/fonts/exo-2-var.woff2',
   '/assets/lobby/bg-space-orbit.jpg',
   '/assets/lobby/ship-vanguard.png',
-  '/assets/lobby/ship-swarm.png',
+  '/assets/lobby/ship-swarm.png?v=2',
   '/assets/lobby/ship-lotus.png',
   '/assets/lobby/ship-random.png',
   '/assets/lobby/ship-1v1.png',
@@ -22,6 +22,9 @@ const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/assets/logo.png',
   '/assets/favicon.png',
+  '/assets/icon-512.png',
+  '/assets/icon-192.png',
+  '/assets/apple-touch-icon.png',
   '/assets/icon.svg',
   '/assets/bg-space-desktop.svg',
   '/balance.js',

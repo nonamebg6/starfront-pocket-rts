@@ -366,10 +366,17 @@ export class CombatSystem {
     }
 
     if (!entity.isFlying) {
-      const col = Math.floor(wx / TILE_SIZE);
-      const row = Math.floor(wy / TILE_SIZE);
-      if (!world.pathing.isTileWalkable(entity.team, col, row)) {
-        return { x: target.x, y: target.y };
+      const eRad = entity.radius || 9;
+      if (eRad > TILE_SIZE * 0.5) {
+        if (!world.pathing.isPointWalkable(entity.team, wx, wy, eRad)) {
+          return { x: target.x, y: target.y };
+        }
+      } else {
+        const col = Math.floor(wx / TILE_SIZE);
+        const row = Math.floor(wy / TILE_SIZE);
+        if (!world.pathing.isTileWalkable(entity.team, col, row)) {
+          return { x: target.x, y: target.y };
+        }
       }
     }
     return { x: wx, y: wy };
@@ -569,12 +576,14 @@ export class CombatSystem {
     const desiredX = dist > 0.01 ? caster.x + (dx / dist) * step : caster.x;
     const desiredY = dist > 0.01 ? caster.y + (dy / dist) * step : caster.y;
 
-    const col = Math.max(0, Math.min(world.pathing.cols - 1, Math.floor(desiredX / TILE_SIZE)));
-    const row = Math.max(0, Math.min(world.pathing.rows - 1, Math.floor(desiredY / TILE_SIZE)));
-    const grid = world.pathing.teamGrids[caster.team === 1 ? 1 : 0];
-    const [wc, wr] = world.pathing._findNearestWalkableTile(grid, col, row);
-    const destX = (wc + 0.5) * TILE_SIZE;
-    const destY = (wr + 0.5) * TILE_SIZE;
+    const safeDest = world.pathing.findNearestWalkablePoint(
+      caster.team,
+      desiredX,
+      desiredY,
+      caster.radius || 10
+    );
+    const destX = safeDest.x;
+    const destY = safeDest.y;
 
     world.addEffect({
       team: caster.team,

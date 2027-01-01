@@ -26,7 +26,7 @@ export const FACTION_META = Object.freeze({
     short: 'VERDANT',
     full: 'Verdant Mutants',
     accent: '#22c55e',
-    src: '/assets/lobby/ship-swarm.png',
+    src: '/assets/lobby/ship-swarm.png?v=2',
     alt: 'Verdant Mutants Bio-Arboretum Vessel',
   }),
   lotus: Object.freeze({
@@ -128,7 +128,7 @@ export const TUTORIAL_META = Object.freeze({
     faction: 'swarm',
     enemyFaction: 'vanguard',
     enemyTag: 'DRILL',
-    src: '/assets/lobby/planet-tut-4.png',
+    src: '/assets/lobby/planet-tut-4.png?v=2',
   }),
   part5_lotus: Object.freeze({
     id: 'part5_lotus',
@@ -139,7 +139,7 @@ export const TUTORIAL_META = Object.freeze({
     faction: 'lotus',
     enemyFaction: 'swarm',
     enemyTag: 'DRILL',
-    src: '/assets/lobby/planet-tut-5.png',
+    src: '/assets/lobby/planet-tut-5.png?v=2',
   }),
   part6_skirmish: Object.freeze({
     id: 'part6_skirmish',

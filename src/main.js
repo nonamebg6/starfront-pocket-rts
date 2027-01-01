@@ -195,15 +195,19 @@ class StarfrontApp {
       onQuitToLobby: () => this.returnToLobby(),
       onHudInfoOpened: (key) => {
         this.tutorial?.onHudInfoOpened?.(key);
+        this._lastTutorialPollMs = 0;
       },
       onArmyDeselected: () => {
         this.tutorial?.onArmyDeselected?.();
+        this._lastTutorialPollMs = 0;
       },
       onArmyMicroUsed: (kind) => {
         this.tutorial?.onArmyMicroUsed?.(kind);
+        this._lastTutorialPollMs = 0;
       },
       onIdleWorkersSelected: (idleIds) => {
         this.tutorial?.onIdleWorkerButtonClicked?.(idleIds);
+        this._lastTutorialPollMs = 0;
       },
       onTutorialBack: () => {
         if (!this.tutorial || !this.world) return;
@@ -280,8 +284,13 @@ class StarfrontApp {
         this.sound.playUi('cancel');
         const st = this.tutorial.dismiss();
         this.hud.updateTutorialBanner(st);
-        this.hud.setTutorialRestoreAvailable(!st.noAssistance && !st.finished);
+        const matchEnded = this.world?.status === MATCH_STATUS.ENDED;
+        this.hud.setTutorialRestoreAvailable(!matchEnded && !st.noAssistance && !st.finished);
         this.renderer.resize();
+        if (matchEnded && this.currentSnapshot) {
+          this._endedFramePainted = false;
+          this.hud.updateFromSnapshot(this.currentSnapshot);
+        }
       },
       onTutorialRestore: () => {
         if (!this.tutorial) return;
@@ -533,6 +542,7 @@ class StarfrontApp {
         this.sound.playUi('select');
         this.hud.selectBuilding(buildingId);
         this.tutorial?.onBuildingSelected?.(buildingId);
+        this._lastTutorialPollMs = 0;
       },
       onLassoChange: (rect) => {
         this.hud.uiState.lassoRect = rect;
@@ -545,6 +555,7 @@ class StarfrontApp {
           if (isDrag) {
             this.tutorial?.onLassoSelected?.(unitIds);
           }
+          this._lastTutorialPollMs = 0;
         } else {
           this.hud.deselectArmy();
         }
@@ -1451,6 +1462,10 @@ class StarfrontApp {
     this.currentSnapshot = initialSnap;
     this.hud.updateFromSnapshot(initialSnap);
     this.renderer.render(initialSnap, this.hud.uiState);
+    this.hud.updateTutorialMapTag(
+      this.hud.uiState.tutorialBeacon,
+      this.renderer.getTutorialBeaconScreenPos()
+    );
 
     if (needsLoad) {
       this.hud.hideLoadingScreen();
@@ -1712,7 +1727,14 @@ class StarfrontApp {
       this.sound.setPaused(modalPaused);
 
       // Pause rendering & snapshot serialization behind paused or post-match modals to save mobile GPU/battery
-      if (this.mode === 'ai' && (modalPaused || this._endedFramePainted)) {
+      const tutorialPendingEnd = Boolean(
+        this.tutorial &&
+          !this.tutorial.finished &&
+          !this.tutorial.dismissed &&
+          this.world?.status === MATCH_STATUS.ENDED &&
+          this.world?.winnerTeam === this.viewerTeam
+      );
+      if (this.mode === 'ai' && (modalPaused || (this._endedFramePainted && !tutorialPendingEnd))) {
         this._rafId = requestAnimationFrame(tick);
         return;
       }
@@ -1722,7 +1744,8 @@ class StarfrontApp {
           this.world.update(dt);
           this.ai?.update(dt);
         }
-        if (this.tutorial && nowMs - this._lastTutorialPollMs >= 100) {
+        const matchEndedNow = this.world.status === MATCH_STATUS.ENDED;
+        if (this.tutorial && (matchEndedNow || nowMs - this._lastTutorialPollMs >= 100)) {
           this._lastTutorialPollMs = nowMs;
           const prevStepId = this.tutorial.currentStep?.id || null;
           const prevStepIndex = this.tutorial.stepIndex;
@@ -1758,6 +1781,7 @@ class StarfrontApp {
               });
               this.hud.markTutorialPartDone(tutRes.partId);
               this.hud.setTutorialRestoreAvailable(false);
+              this.hud.cancelTransientModes();
               if (tutRes.nextPartId) {
                 this._scheduleTutorialAutoAdvance(tutRes.nextPartId);
               }
@@ -1802,8 +1826,16 @@ class StarfrontApp {
           );
         }
         if (adapted.status === MATCH_STATUS.ENDED) {
+          this.hud.setTutorialRestoreAvailable(false);
           this._recordLocalMatchEnded();
-          this._endedFramePainted = true;
+          if (
+            !this.tutorial ||
+            this.tutorial.finished ||
+            this.tutorial.dismissed ||
+            adapted.winnerTeam !== this.viewerTeam
+          ) {
+            this._endedFramePainted = true;
+          }
         }
       }
 

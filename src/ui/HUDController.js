@@ -335,6 +335,63 @@ export function getIdleWorkerIds(entities, viewerTeam) {
   return ids;
 }
 
+export function computeTutorialMapTagLayout(screenPos, tagSize, bannerBounds = null) {
+  const pad = 6;
+  const tagW = Math.max(1, tagSize?.w || 100);
+  const tagH = Math.max(1, tagSize?.h || 34);
+  const ringR = screenPos?.ringRadiusPx ?? 18;
+
+  const viewportW = Math.max(
+    screenPos?.viewportWidth || 0,
+    screenPos?.arenaRight || 0,
+    tagW + pad * 2
+  );
+  const viewportH = Math.max(
+    screenPos?.viewportHeight || 0,
+    screenPos?.arenaBottom || 0,
+    tagH + pad * 2
+  );
+
+  let minTop = pad;
+  let maxBottom = viewportH - pad;
+  if (bannerBounds) {
+    if (bannerBounds.pos === 'top' && Number.isFinite(bannerBounds.bottom)) {
+      minTop = Math.max(pad, bannerBounds.bottom + 4);
+    } else if (bannerBounds.pos === 'bottom' && Number.isFinite(bannerBounds.top)) {
+      maxBottom = Math.min(viewportH - pad, bannerBounds.top - 4);
+    }
+  }
+  if (maxBottom - minTop < tagH) {
+    minTop = pad;
+    maxBottom = viewportH - pad;
+  }
+
+  const aboveTop = screenPos.y - ringR - tagH - 4;
+  const belowTop = screenPos.y + ringR + 4;
+  let placeBelow = aboveTop < minTop;
+  if (placeBelow && belowTop + tagH > maxBottom && aboveTop >= pad) {
+    placeBelow = false;
+  }
+
+  const rawLeft = screenPos.x - tagW * 0.5;
+  const maxLeft = Math.max(pad, viewportW - tagW - pad);
+  const left = Math.max(pad, Math.min(maxLeft, rawLeft));
+
+  const rawTop = placeBelow ? belowTop : aboveTop;
+  const maxTop = Math.max(minTop, maxBottom - tagH);
+  const top = Math.max(minTop, Math.min(maxTop, rawTop));
+
+  const arrowPad = Math.min(12, tagW * 0.5);
+  const arrowX = Math.max(arrowPad, Math.min(tagW - arrowPad, screenPos.x - left));
+
+  return {
+    left: Math.round(left),
+    top: Math.round(top),
+    placeBelow,
+    arrowX: Math.round(arrowX),
+  };
+}
+
 export function resolveInitialLobbyMode({ isFirstVisit = false, onlineCount = 1 } = {}) {
   if (isFirstVisit) return 'tutorial';
   return typeof onlineCount === 'number' && onlineCount > 1 ? 'mp' : 'ai';
@@ -867,7 +924,18 @@ export class HUDController {
     el.panelBase?.addEventListener('click', (e) => {
       if (!this._isDesktopDualPanel()) return;
       if (this.uiState.placementMode) return;
-      if (e.target.closest('button, input, a, .inspector-head, .queue-strip')) return;
+      if (!e.target || e.target.isConnected === false) return;
+      const interactiveSelector = 'button, input, a, .inspector-head, .queue-strip';
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : null;
+      const hitInteractive = path
+        ? path.some(
+            (node) =>
+              node &&
+              typeof node.matches === 'function' &&
+              node.matches(interactiveSelector)
+          )
+        : Boolean(e.target.closest?.(interactiveSelector));
+      if (hitInteractive) return;
       const switchedTab = this.uiState.activeTab !== 'base';
       const inInspector = this.uiState.selectedBuildingId != null || this.uiState.baseSubMode !== 'construct';
       if (!switchedTab && !inInspector) return;
@@ -1752,6 +1820,7 @@ export class HUDController {
     let tagW = this._tutPtrTagSize.w;
     let tagH = this._tutPtrTagSize.h;
     if (wasHidden || labelChanged || this._tutPtrTagSize.label !== nextLbl) {
+      tag.style.left = '0px';
       tagW = tag.offsetWidth || 84;
       tagH = tag.offsetHeight || 22;
       this._tutPtrTagSize = { label: nextLbl, w: tagW, h: tagH };
@@ -1802,33 +1871,57 @@ export class HUDController {
     }
     if (wasHidden) tag.classList.remove('hidden');
 
+    const wrapW = el.arenaWrap?.clientWidth || screenPos.viewportWidth || screenPos.arenaRight || 360;
+    const wrapH = el.arenaWrap?.clientHeight || screenPos.viewportHeight || screenPos.arenaBottom || 600;
+
     let tagW = this._tutMapTagSize.w;
     let tagH = this._tutMapTagSize.h;
-    if (wasHidden || labelChanged || this._tutMapTagSize.label !== beacon.label) {
+    if (
+      wasHidden ||
+      labelChanged ||
+      this._tutMapTagSize.label !== beacon.label ||
+      this._tutMapTagSize.wrapW !== wrapW
+    ) {
+      tag.style.left = '0px';
       tagW = tag.offsetWidth || 100;
       tagH = tag.offsetHeight || 34;
-      this._tutMapTagSize = { label: beacon.label, w: tagW, h: tagH };
+      this._tutMapTagSize = { label: beacon.label, w: tagW, h: tagH, wrapW };
     }
 
-    const arenaLeft = screenPos.arenaLeft ?? 0;
-    const arenaRight = screenPos.arenaRight ?? 360;
-    const arenaTop = screenPos.arenaTop ?? 0;
-    const arenaBottom = screenPos.arenaBottom ?? 600;
-    const ringR = screenPos.ringRadiusPx ?? 18;
+    let bannerBounds = null;
+    if (el.tutorialBanner && !el.tutorialBanner.classList.contains('hidden')) {
+      const bTop = el.tutorialBanner.offsetTop;
+      const bH = el.tutorialBanner.offsetHeight;
+      if (bH > 0) {
+        bannerBounds = {
+          pos: bTop + bH * 0.5 < wrapH * 0.5 ? 'top' : 'bottom',
+          top: bTop,
+          bottom: bTop + bH,
+        };
+      }
+    }
 
-    const placeBelow = screenPos.y - ringR - tagH - 6 < arenaTop + 6;
-    tag.classList.toggle('below', placeBelow);
-    tag.classList.toggle('above', !placeBelow);
+    const layout = computeTutorialMapTagLayout(
+      {
+        ...screenPos,
+        viewportWidth: wrapW,
+        viewportHeight: wrapH,
+      },
+      { w: tagW, h: tagH },
+      bannerBounds
+    );
 
-    const rawLeft = screenPos.x - tagW * 0.5;
-    const clampedLeft = Math.max(arenaLeft + 6, Math.min(arenaRight - tagW - 6, rawLeft));
-    const rawTop = placeBelow ? screenPos.y + ringR + 4 : screenPos.y - ringR - tagH - 4;
-    const clampedTop = Math.max(arenaTop + 6, Math.min(arenaBottom - tagH - 6, rawTop));
+    tag.classList.toggle('below', layout.placeBelow);
+    tag.classList.toggle('above', !layout.placeBelow);
 
-    const nextLeft = `${Math.round(clampedLeft)}px`;
-    const nextTop = `${Math.round(clampedTop)}px`;
+    const nextLeft = `${layout.left}px`;
+    const nextTop = `${layout.top}px`;
+    const nextArrowX = `${layout.arrowX}px`;
     if (tag.style.left !== nextLeft) tag.style.left = nextLeft;
     if (tag.style.top !== nextTop) tag.style.top = nextTop;
+    if (tag.style.getPropertyValue('--tut-arrow-x') !== nextArrowX) {
+      tag.style.setProperty('--tut-arrow-x', nextArrowX);
+    }
   }
 
   setMuteUI(_muted) {
@@ -3141,9 +3234,16 @@ export class HUDController {
         rallyBtn = document.createElement('button');
         rallyBtn.type = 'button';
         rallyBtn.dataset.action = 'set-rally';
-        rallyBtn.addEventListener('click', () => {
+        rallyBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           this.callbacks.onUiSound?.('click');
-          this.uiState.settingRally = !this.uiState.settingRally;
+          const nextSettingRally = !this.uiState.settingRally;
+          if (nextSettingRally && this._isDesktopDualPanel() && this.uiState.activeTab !== 'base') {
+            this.setActiveTab('base', true);
+          }
+          this.uiState.placementMode = null;
+          this.uiState.targetingAbility = null;
+          this.uiState.settingRally = nextSettingRally;
           this._lastBaseSig = '';
           this._updateOverlayBars();
           this._updateBasePanel(this._latestSnapshot);
@@ -3156,7 +3256,8 @@ export class HUDController {
       salvageBtn.dataset.action = 'salvage';
       salvageBtn.className = 'chunky-btn btn-xs btn-coral';
       salvageBtn.innerHTML = `${renderIcon('salvage', 'ico-sm')}<span>Salvage</span>`;
-      salvageBtn.addEventListener('click', () => {
+      salvageBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (salvageBtn.dataset.canSalvage !== '1') return;
         this.callbacks.onUiSound?.('salvage');
         this.callbacks.onSendCommand?.({
@@ -3184,7 +3285,8 @@ export class HUDController {
           const slot = document.createElement('button');
           slot.type = 'button';
           slot.className = 'queue-slot empty';
-          slot.addEventListener('click', () => {
+          slot.addEventListener('click', (e) => {
+            e.stopPropagation();
             if (slot.dataset.hasItem !== '1') return;
             this.callbacks.onUiSound?.('cancel');
             this.callbacks.onSendCommand?.({

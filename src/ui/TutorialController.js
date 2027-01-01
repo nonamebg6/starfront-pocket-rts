@@ -974,8 +974,8 @@ export class TutorialController {
         getBeacon: (w) => {
           if (this._movedScvIds.length > 0 && this._scvMoveTarget) {
             return {
-              x: clamp(this._scvMoveTarget.x, 36, WORLD_WIDTH - 36),
-              y: clamp(this._scvMoveTarget.y, 48, WORLD_HEIGHT - 48),
+              x: clamp(this._scvMoveTarget.x, 6, WORLD_WIDTH - 6),
+              y: clamp(this._scvMoveTarget.y, 6, WORLD_HEIGHT - 6),
               label: 'Worker Moving Here',
             };
           }
@@ -1260,8 +1260,8 @@ export class TutorialController {
             getNearestResource(w, 'mineral', hq?.x ?? 270, hq?.y ?? 840);
           if (!gold) return null;
           return {
-            x: clamp(gold.x, 30, WORLD_WIDTH - 30),
-            y: clamp(gold.y, 30, WORLD_HEIGHT - 30),
+            x: clamp(gold.x, 6, WORLD_WIDTH - 6),
+            y: clamp(gold.y, 6, WORLD_HEIGHT - 6),
             label: 'Mid Gold (+12)',
           };
         },
@@ -1601,8 +1601,11 @@ export class TutorialController {
           const hq = getTeamHq(w, 0);
           const gold = getNearestResource(w, 'gold_mineral', hq?.x ?? 270, hq?.y ?? 840);
           if (!gold) return null;
-          const bx = clamp(gold.x < WORLD_WIDTH * 0.5 ? gold.x + 28 : gold.x - 28, 30, WORLD_WIDTH - 30);
-          return { x: bx, y: clamp(gold.y, 30, WORLD_HEIGHT - 30), label: 'Secure Mid Gold (+12)' };
+          return {
+            x: clamp(gold.x, 6, WORLD_WIDTH - 6),
+            y: clamp(gold.y, 6, WORLD_HEIGHT - 6),
+            label: 'Secure Mid Gold (+12)',
+          };
         },
         isDone: (w) => {
           if (this._goldGuardIds.length > 0) {
@@ -2253,8 +2256,8 @@ export class TutorialController {
             if (!anchor) anchor = getTeamHq(w, 0);
             if (anchor) {
               return {
-                x: clamp(anchor.x, 40, WORLD_WIDTH - 40),
-                y: clamp(anchor.y - 45, 45, WORLD_HEIGHT - 45),
+                x: clamp(anchor.x, 12, WORLD_WIDTH - 12),
+                y: clamp(anchor.y - 45, 16, WORLD_HEIGHT - 16),
                 label: 'Tap Warp Point',
               };
             }
@@ -2408,8 +2411,8 @@ export class TutorialController {
           const aco = (w?.entities || []).find(
             (e) => e.team === 0 && !e.isDead && e.typeId === 'acolyte'
           );
-          const bx = clamp(aco?.x ?? 270, 40, WORLD_WIDTH - 40);
-          const by = clamp((aco?.y ?? 700) - 75, 45, WORLD_HEIGHT - 45);
+          const bx = clamp(aco?.x ?? 270, 12, WORLD_WIDTH - 12);
+          const by = clamp((aco?.y ?? 700) - 75, 16, WORLD_HEIGHT - 16);
           return { x: bx, y: by, label: 'Blink Here' };
         },
         isDone: (w) =>

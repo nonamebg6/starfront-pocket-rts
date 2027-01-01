@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -722,7 +723,33 @@ const isDirectRun =
     ? entryFile.toLowerCase() === thisFile.toLowerCase()
     : entryFile === thisFile);
 
+function loadDotEnvIfPresent(envPath) {
+  if (!existsSync(envPath)) return;
+  try {
+    const content = readFileSync(envPath, 'utf8');
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eqIdx = line.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || process.env[key] !== undefined) continue;
+      let val = line.slice(eqIdx + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      process.env[key] = val;
+    }
+  } catch {
+    // Ignore optional .env read errors
+  }
+}
+
 if (isDirectRun) {
+  loadDotEnvIfPresent(path.resolve(path.dirname(thisFile), '.env'));
   const port = Number(process.env.PORT) || 8080;
   const { server, rooms, analytics } = createAppServer();
   server.listen(port, '0.0.0.0', () => {

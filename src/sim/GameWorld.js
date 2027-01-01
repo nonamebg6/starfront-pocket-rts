@@ -722,7 +722,16 @@ export class GameWorld {
       const u = units[i];
       if (u.kind !== ENTITY_KINDS.UNIT || u.isDead || u.isFlying) continue;
       const r = u.radius || 9;
-      if (u.x + r > rx && u.x - r < rx + rw && u.y + r > ry && u.y - r < ry + rh) {
+      const overlaps = u.x + r > rx && u.x - r < rx + rw && u.y + r > ry && u.y - r < ry + rh;
+      const nearNewBuilding =
+        !overlaps &&
+        r > TILE_SIZE * 0.5 &&
+        u.x + r + TILE_SIZE > rx &&
+        u.x - r - TILE_SIZE < rx + rw &&
+        u.y + r + TILE_SIZE > ry &&
+        u.y - r - TILE_SIZE < ry + rh;
+
+      if (overlaps) {
         const leftD = u.x - rx;
         const rightD = rx + rw - u.x;
         const topD = u.y - ry;
@@ -733,6 +742,15 @@ export class GameWorld {
         else if (m === topD) u.y = clamp(ry - r - 2, r, WORLD_HEIGHT - r);
         else u.y = clamp(ry + rh + r + 2, r, WORLD_HEIGHT - r);
         this.pathing._pushOutOfObstacles(this, u);
+      }
+
+      if ((overlaps || nearNewBuilding) && !this.pathing.isPointWalkable(u.team, u.x, u.y, r)) {
+        const safe = this.pathing.findNearestWalkablePoint(u.team, u.x, u.y, r);
+        u.x = safe.x;
+        u.y = safe.y;
+        this.pathing._pushOutOfObstacles(this, u);
+        u.path = [];
+        u._repathTimer = 0;
       }
     }
   }
@@ -782,8 +800,16 @@ export class GameWorld {
       place.geyser ? place.geyser.id : null
     );
 
+    this.pathing.updateGrid(this);
     if (!def.autoLowersForAllies) {
       this._pushGroundUnitsOutOfRect(finalX, finalY, def.tileW, def.tileH);
+    }
+    const units = this._units || this.entities;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.kind === ENTITY_KINDS.UNIT && !u.isDead && !u.isFlying && u.wantsMove) {
+        u._repathTimer = 0;
+      }
     }
 
     if (immediate) {
@@ -791,11 +817,9 @@ export class GameWorld {
         this._assignWorkersToCompletedExtractor(building);
       }
       this._recomputeTeamSupplyAndStats();
-      this.pathing.updateGrid(this);
       this.fog.update(this);
       this.pushAudioForTeam(t, 'building_complete', building.x, building.y);
     } else {
-      this.pathing.updateGrid(this);
       this.fog.update(this);
       this.pushAudioForTeam(t, 'build_start', building.x, building.y);
     }
@@ -1126,18 +1150,25 @@ export class GameWorld {
     return best;
   }
 
-  _isFormationSegmentWalkable(team, x0, y0, x1, y1) {
+  _isFormationSegmentWalkable(team, x0, y0, x1, y1, radius = 9) {
     const dist = Math.hypot(x1 - x0, y1 - y0);
     const stepSize = TILE_SIZE * 0.5;
     const steps = Math.max(1, Math.ceil(dist / stepSize));
+    const wide = (radius || 9) > TILE_SIZE * 0.5;
     for (let s = 0; s <= steps; s++) {
       const frac = s / steps;
       const sx = x0 + (x1 - x0) * frac;
       const sy = y0 + (y1 - y0) * frac;
-      const col = Math.floor(sx / TILE_SIZE);
-      const row = Math.floor(sy / TILE_SIZE);
-      if (!this.pathing.isTileWalkable(team, col, row)) {
-        return false;
+      if (wide) {
+        if (!this.pathing.isPointWalkable(team, sx, sy, radius)) {
+          return false;
+        }
+      } else {
+        const col = Math.floor(sx / TILE_SIZE);
+        const row = Math.floor(sy / TILE_SIZE);
+        if (!this.pathing.isTileWalkable(team, col, row)) {
+          return false;
+        }
       }
     }
     return true;
@@ -1370,13 +1401,23 @@ export class GameWorld {
 
         for (let colIdx = 0; colIdx < rowLen; colIdx++) {
           const u = rowUnits[colIdx];
+          const uRad = u.radius || 9;
+          const margin = Math.max(12, uRad);
           const lat = lats[colIdx];
           const along = ((totalRows - 1) / 2 - rowIdx) * rowSpacing + (rawCurves[colIdx] - meanRowCurve);
 
-          const baseX = u.isFlying ? tx : ax;
-          const baseY = u.isFlying ? ty : ay;
-          const rawX = clamp(baseX + px * lat + fx * along, 12, WORLD_WIDTH - 12);
-          const rawY = clamp(baseY + py * lat + fy * along, 12, WORLD_HEIGHT - 12);
+          let uAx = ax;
+          let uAy = ay;
+          if (!u.isFlying && uRad > TILE_SIZE * 0.5 && !this.pathing.isPointWalkable(t, ax, ay, uRad)) {
+            const safeA = this.pathing.findNearestWalkablePoint(t, ax, ay, uRad);
+            uAx = clamp(safeA.x, margin, WORLD_WIDTH - margin);
+            uAy = clamp(safeA.y, margin, WORLD_HEIGHT - margin);
+          }
+
+          const baseX = u.isFlying ? tx : uAx;
+          const baseY = u.isFlying ? ty : uAy;
+          const rawX = clamp(baseX + px * lat + fx * along, margin, WORLD_WIDTH - margin);
+          const rawY = clamp(baseY + py * lat + fy * along, margin, WORLD_HEIGHT - margin);
 
           let ux = rawX;
           let uy = rawY;
@@ -1384,9 +1425,9 @@ export class GameWorld {
           if (!u.isFlying) {
             const alphas = [1.0, 0.75, 0.5, 0.25, 0];
             for (const alpha of alphas) {
-              const candX = clamp(ax + (rawX - ax) * alpha, 12, WORLD_WIDTH - 12);
-              const candY = clamp(ay + (rawY - ay) * alpha, 12, WORLD_HEIGHT - 12);
-              if (this._isFormationSegmentWalkable(t, ax, ay, candX, candY)) {
+              const candX = clamp(uAx + (rawX - uAx) * alpha, margin, WORLD_WIDTH - margin);
+              const candY = clamp(uAy + (rawY - uAy) * alpha, margin, WORLD_HEIGHT - margin);
+              if (this._isFormationSegmentWalkable(t, uAx, uAy, candX, candY, uRad)) {
                 ux = candX;
                 uy = candY;
                 break;
@@ -1399,11 +1440,11 @@ export class GameWorld {
               for (const rad of radii) {
                 for (let k = 0; k < 8; k++) {
                   const ang = (k * Math.PI) / 4;
-                  const altX = clamp(ax + Math.cos(ang) * rad, 12, WORLD_WIDTH - 12);
-                  const altY = clamp(ay + Math.sin(ang) * rad, 12, WORLD_HEIGHT - 12);
+                  const altX = clamp(uAx + Math.cos(ang) * rad, margin, WORLD_WIDTH - margin);
+                  const altY = clamp(uAy + Math.sin(ang) * rad, margin, WORLD_HEIGHT - margin);
                   if (
                     !isNearUsed(altX, altY) &&
-                    this._isFormationSegmentWalkable(t, ax, ay, altX, altY)
+                    this._isFormationSegmentWalkable(t, uAx, uAy, altX, altY, uRad)
                   ) {
                     ux = altX;
                     uy = altY;
@@ -2067,7 +2108,9 @@ export class GameWorld {
             ? -Math.PI / 2
             : Math.PI / 2
           : Math.atan2(dy, dx);
-      const spawnDist = Math.max(spawnOrigin.tileW, spawnOrigin.tileH) * TILE_SIZE * 0.5 + 14;
+      const unitRad = def?.radius || 9;
+      const spawnDist =
+        Math.max(spawnOrigin.tileW, spawnOrigin.tileH) * TILE_SIZE * 0.5 + Math.max(14, unitRad + 2);
 
       for (let i = 0; i < count; i++) {
         const offsetAngle = baseAngle + (i - (count - 1) / 2) * 0.35;
@@ -2082,13 +2125,21 @@ export class GameWorld {
           sy = spawnOrigin.y + Math.sin(offsetAngle) * spawnDist;
         }
         if (!def?.isFlying) {
-          const col = clamp(Math.floor(sx / TILE_SIZE), 0, GRID_COLS - 1);
-          const row = clamp(Math.floor(sy / TILE_SIZE), 0, GRID_ROWS - 1);
-          if (!this.pathing.isTileWalkable(b.team, col, row)) {
-            const grid = this.pathing.teamGrids[b.team === 1 ? 1 : 0];
-            const [wc, wr] = this.pathing._findNearestWalkableTile(grid, col, row);
-            sx = (wc + 0.5) * TILE_SIZE;
-            sy = (wr + 0.5) * TILE_SIZE;
+          if (unitRad > TILE_SIZE * 0.5) {
+            if (!this.pathing.isPointWalkable(b.team, sx, sy, unitRad)) {
+              const safe = this.pathing.findNearestWalkablePoint(b.team, sx, sy, unitRad);
+              sx = safe.x;
+              sy = safe.y;
+            }
+          } else {
+            const col = clamp(Math.floor(sx / TILE_SIZE), 0, GRID_COLS - 1);
+            const row = clamp(Math.floor(sy / TILE_SIZE), 0, GRID_ROWS - 1);
+            if (!this.pathing.isTileWalkable(b.team, col, row)) {
+              const grid = this.pathing.teamGrids[b.team === 1 ? 1 : 0];
+              const [wc, wr] = this.pathing._findNearestWalkableTile(grid, col, row);
+              sx = (wc + 0.5) * TILE_SIZE;
+              sy = (wr + 0.5) * TILE_SIZE;
+            }
           }
         }
         const unit = this._createUnitEntity(b.team, item.typeId, sx, sy);

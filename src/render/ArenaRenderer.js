@@ -973,12 +973,6 @@ export class ArenaRenderer {
     if (uiState?.lassoRect) {
       this._drawLassoRect(ctx, uiState.lassoRect, viewerTeam);
     }
-    if (uiState?.tutorialBeacon) {
-      this._drawTutorialBeacon(ctx, uiState.tutorialBeacon, viewerTeam, now);
-    } else {
-      this._beaconSmooth = null;
-      this._beaconScreenPos = null;
-    }
 
     ctx.restore();
 
@@ -1005,6 +999,14 @@ export class ArenaRenderer {
     ctx.moveTo(WORLD_WIDTH, rimGapBot);
     ctx.lineTo(WORLD_WIDTH, WORLD_HEIGHT);
     ctx.stroke();
+
+    // Draw tutorial beacon outside the arena clip rect so edge targets (e.g. flank Gold Crystals) stay centered on-target
+    if (uiState?.tutorialBeacon) {
+      this._drawTutorialBeacon(ctx, uiState.tutorialBeacon, viewerTeam, now);
+    } else {
+      this._beaconSmooth = null;
+      this._beaconScreenPos = null;
+    }
 
     ctx.restore();
   }
@@ -6510,8 +6512,8 @@ export class ArenaRenderer {
       this._beaconScreenPos = null;
       return;
     }
-    const rawX = clamp(beacon.x, 22, WORLD_WIDTH - 22);
-    const rawY = clamp(this._mapY(beacon.y, viewerTeam), 26, WORLD_HEIGHT - 22);
+    const rawX = clamp(beacon.x, 0, WORLD_WIDTH);
+    const rawY = clamp(this._mapY(beacon.y, viewerTeam), 0, WORLD_HEIGHT);
 
     const dt = clamp(now - (this._beaconLastNow || now), 0.001, 0.05);
     this._beaconLastNow = now;
@@ -6563,6 +6565,8 @@ export class ArenaRenderer {
       arenaRight: this.offsetX + WORLD_WIDTH * this.scale,
       arenaTop: this.offsetY,
       arenaBottom: this.offsetY + WORLD_HEIGHT * this.scale,
+      viewportWidth: this.cssWidth,
+      viewportHeight: this.cssHeight,
     };
   }
 

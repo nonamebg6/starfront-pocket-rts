@@ -103,10 +103,6 @@
 
 ## 5. Planned Next Steps & Backlog
 
-### Visuals, Audio & Docs
-- [ ] Redesign building models (`src/render/CharacterBundleRenderer.js`, `src/render/ArenaRenderer.js`).
-- [ ] Create icons for the HUD menu (`src/ui/Icons.js`, `src/ui/HUDController.js`).
-
 ### Hosting & Release
 - [ ] Research hosting opportunities for public release (WebSocket support, cold starts, latency, cost, and scaling options).
 

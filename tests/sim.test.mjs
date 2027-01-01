@@ -65,6 +65,7 @@ import {
   applyTroopCardSelection,
   collectSelectedUnitAbilities,
   computeSyncedArmySelection,
+  computeTutorialMapTagLayout,
   getAllArmyTargetTypes,
   getCompactBuildingInfo,
   getCompactUnitInfo,
@@ -5809,5 +5810,611 @@ test('Lotus Astral Hall & Sky Pagoda warp-in: accurate AUTO WARP indicator, inde
     inputCtrl._findFriendlyBuildingAt(pagodaLeftEdgeX, pagodaMidY),
     pagoda.building.id,
     'Clicking 2px inside Sky Pagoda next to Astral Hall must select Sky Pagoda, not Astral Hall'
+  );
+});
+
+test('Size-aware pathing: large units avoid 1-tile building gaps, traverse 2-tile gaps smoothly, and never get stuck', () => {
+  const world = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  world.teams[0].minerals = 5000;
+  world.teams[0].gas = 5000;
+
+  // Build two Barracks in open Team 0 area (rows 34..36) with a 1-tile (20px) gap at col 13 (x=260..280)
+  // Left Barracks: cols 10..12 (x=200..260), Right Barracks: cols 14..16 (x=280..340)
+  const bLeft = world.buildStructureOnTile(0, 'barracks', 10, 34);
+  const bRight = world.buildStructureOnTile(0, 'barracks', 14, 34);
+  assert.equal(bLeft.ok, true, bLeft.reason);
+  assert.equal(bRight.ok, true, bRight.reason);
+  completeAllBuildings(world);
+
+  // 1. Tank (r=14) ordered straight across the 1-tile gap must route around and arrive cleanly
+  const tank = world._createUnitEntity(0, 'tank', 270, 770);
+  const tankPath = world.pathing.findPath(0, tank.x, tank.y, 270, 620, tank.radius);
+  assert.ok(tankPath.length > 1, 'Tank path must detour around the 1-tile gap rather than going straight through');
+  for (const wp of tankPath) {
+    assert.ok(
+      world.pathing.isPointWalkable(0, wp.x, wp.y, tank.radius),
+      `Tank waypoint (${wp.x.toFixed(1)}, ${wp.y.toFixed(1)}) must have full Tank radius clearance`
+    );
+  }
+  world.commandUnits(0, [tank.id], { type: ORDER_TYPES.MOVE, x: 270, y: 620 });
+  stepSeconds(world, 6.0, 0.1);
+  assert.ok(
+    Math.hypot(tank.x - 270, tank.y - 620) < 16,
+    `Tank must route around 1-tile gap and reach destination (pos=${tank.x.toFixed(1)},${tank.y.toFixed(1)})`
+  );
+  assert.equal(tank.order, ORDER_TYPES.IDLE, 'Tank should settle cleanly to IDLE after arrival');
+
+  // 2. Ultralisk (r=17) and Roach (r=12) also route around the 1-tile gap without getting stuck
+  const ultra = world._createUnitEntity(0, 'tank', 270, 770);
+  ultra.radius = 17;
+  ultra.moveSpeed = 78;
+  world.commandUnits(0, [ultra.id], { type: ORDER_TYPES.MOVE, x: 270, y: 620 });
+  stepSeconds(world, 5.5, 0.1);
+  assert.ok(
+    Math.hypot(ultra.x - 270, ultra.y - 620) < 18,
+    `Ultralisk-sized unit (r=17) must route around 1-tile gap and arrive (pos=${ultra.x.toFixed(1)},${ultra.y.toFixed(1)})`
+  );
+
+  // 3. Small unit (Marine, r=9) CAN still walk directly through the 1-tile gap
+  const marine = world._createUnitEntity(0, 'marine', 270, 760);
+  const marinePath = world.pathing.findPath(0, marine.x, marine.y, 270, 620, marine.radius);
+  assert.equal(marinePath.length, 1, 'Marine (r=9) should still take straight line through a 1-tile gap');
+  world.commandUnits(0, [marine.id], { type: ORDER_TYPES.MOVE, x: 270, y: 620 });
+  stepSeconds(world, 3.0, 0.1);
+  assert.ok(
+    Math.hypot(marine.x - 270, marine.y - 620) < 14,
+    `Marine must pass straight through 1-tile gap (pos=${marine.x.toFixed(1)},${marine.y.toFixed(1)})`
+  );
+
+  // 4. 2-tile (40px) gap between buildings: Ultralisk (r=17) passes straight through along the centerline
+  const world2 = new GameWorld({
+    team0Faction: 'swarm',
+    team1Faction: 'vanguard',
+    mapId: 'twin_bridges',
+  });
+  world2.teams[0].minerals = 5000;
+  world2.teams[0].gas = 5000;
+  // Pool (3x3) at cols 9..11 (x=180..240) and Pool (3x3) at cols 14..16 (x=280..340) -> 2-tile gap cols 12..13 (x=240..280)
+  assert.equal(world2.buildStructureOnTile(0, 'pool', 9, 34).ok, true);
+  assert.equal(world2.buildStructureOnTile(0, 'pool', 14, 34).ok, true);
+  completeAllBuildings(world2);
+
+  const realUltra = world2._createUnitEntity(0, 'ultralisk', 260, 770);
+  const ultraGapPath = world2.pathing.findPath(0, realUltra.x, realUltra.y, 260, 620, realUltra.radius);
+  assert.equal(ultraGapPath.length, 1, 'Ultralisk (r=17) should go straight through a 2-tile (40px) gap');
+  world2.commandUnits(0, [realUltra.id], { type: ORDER_TYPES.MOVE, x: 260, y: 620 });
+  stepSeconds(world2, 3.0, 0.1);
+  assert.ok(
+    Math.hypot(realUltra.x - 260, realUltra.y - 620) < 14,
+    `Ultralisk must pass cleanly through 2-tile gap (pos=${realUltra.x.toFixed(1)},${realUltra.y.toFixed(1)})`
+  );
+  assert.ok(
+    realUltra.x > 245 && realUltra.x < 275,
+    `Ultralisk should travel through the 2-tile corridor instead of detouring (x=${realUltra.x.toFixed(1)})`
+  );
+
+  // 5. Building placed 1 tile from map border blocks Tank from squeezing along col 0
+  const edgeRes = world2.buildStructureOnTile(0, 'biopod', 1, 35);
+  assert.equal(edgeRes.ok, true, edgeRes.reason);
+  completeAllBuildings(world2);
+  const edgeTank = world2._createUnitEntity(0, 'roach', 22, 780);
+  const edgePath = world2.pathing.findPath(0, edgeTank.x, edgeTank.y, 22, 660, edgeTank.radius);
+  assert.ok(
+    edgePath.some((wp) => wp.x >= 60),
+    'Roach (r=12) must route around the right side of a building placed 1 tile from left map border'
+  );
+
+  // 6. Placing a new building next to an existing building pushes a pinched large unit out to clear space
+  const world3 = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+  });
+  world3.teams[0].minerals = 5000;
+  world3.teams[0].gas = 5000;
+  assert.equal(world3.buildStructureOnTile(0, 'barracks', 10, 34).ok, true);
+  completeAllBuildings(world3);
+  const pinchedTank = world3._createUnitEntity(0, 'tank', 274, 710);
+  assert.equal(world3.pathing.isPointWalkable(0, pinchedTank.x, pinchedTank.y, pinchedTank.radius), true);
+  // Build second Barracks at col 14 -> creates a 1-tile gap right where pinchedTank was standing
+  assert.equal(world3.buildStructureOnTile(0, 'barracks', 14, 34).ok, true);
+  assert.equal(
+    world3.pathing.isPointWalkable(0, pinchedTank.x, pinchedTank.y, pinchedTank.radius),
+    true,
+    `Pinched tank must be popped out of the newly created 1-tile gap (pos=${pinchedTank.x.toFixed(1)},${pinchedTank.y.toFixed(1)})`
+  );
+
+  // 7. Ordering a Tank directly into a 1-tile gap walks cleanly to the nearest clear spot and stops IDLE
+  const gapGoalTank = world3._createUnitEntity(0, 'tank', 270, 780);
+  world3.commandUnits(0, [gapGoalTank.id], { type: ORDER_TYPES.MOVE, x: 270, y: 710 });
+  stepSeconds(world3, 3.0, 0.1);
+  assert.equal(gapGoalTank.order, ORDER_TYPES.IDLE, 'Tank ordered into unreachable 1-tile gap must settle cleanly to IDLE');
+  assert.equal(
+    world3.pathing.isPointWalkable(0, gapGoalTank.x, gapGoalTank.y, gapGoalTank.radius),
+    true,
+    'Tank must stop at a clearance-valid spot outside the 1-tile gap'
+  );
+
+  // 8. Large unit approaching a 3x3 building from the north targets the north edge (not far south edge)
+  const cc0 = world3.entities.find((e) => e.team === 0 && e.isMainBase);
+  const northPath = world3.pathing.findPath(0, cc0.x, cc0.y - 80, cc0.x, cc0.y, 14);
+  assert.ok(northPath.length >= 1);
+  assert.ok(
+    northPath[northPath.length - 1].y < cc0.y,
+    `Large unit north of 3x3 HQ must target north edge, not route around to south (got y=${northPath[northPath.length - 1].y}, hq.y=${cc0.y})`
+  );
+
+  // 9. Large unit manually spawned inside a 1-tile gap escapes smoothly into open space and reaches goal
+  const trappedTank = world3._createUnitEntity(0, 'tank', 270, 710);
+  world3.commandUnits(0, [trappedTank.id], { type: ORDER_TYPES.MOVE, x: 270, y: 620 });
+  stepSeconds(world3, 4.0, 0.1);
+  assert.ok(
+    Math.hypot(trappedTank.x - 270, trappedTank.y - 620) < 16,
+    `Tank starting inside a 1-tile gap must escape cleanly and reach destination (pos=${trappedTank.x.toFixed(1)},${trappedTank.y.toFixed(1)})`
+  );
+});
+
+test('Landscape dual-panel: clicking Set Warp child span keeps settingRally active and does not exit inspector', () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+
+  class MockEl {
+    constructor(tagName = 'div', id = '') {
+      this.tagName = tagName.toUpperCase();
+      this.id = id;
+      this.parentNode = null;
+      this.children = [];
+      this.dataset = {};
+      this.style = { cssText: '' };
+      this._listeners = new Map();
+      this._classes = new Set();
+      this._innerHTML = '';
+      this.textContent = '';
+      this.title = '';
+      this.disabled = false;
+      this.isConnected = false;
+      this.classList = {
+        add: (...cls) => cls.forEach((c) => this._classes.add(c)),
+        remove: (...cls) => cls.forEach((c) => this._classes.delete(c)),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (this._classes.has(c)) this._classes.delete(c);
+            else this._classes.add(c);
+          } else if (force) {
+            this._classes.add(c);
+          } else {
+            this._classes.delete(c);
+          }
+        },
+        contains: (c) => this._classes.has(c),
+      };
+    }
+    set className(val) {
+      this._classes = new Set(String(val || '').split(/\s+/).filter(Boolean));
+    }
+    get className() {
+      return Array.from(this._classes).join(' ');
+    }
+    set innerHTML(val) {
+      for (const ch of this.children) {
+        ch.parentNode = null;
+        ch._setConnected(false);
+      }
+      this.children = [];
+      this._innerHTML = String(val || '');
+      // Create a representative child <span> so clicking inner text simulates real browser event target detachment
+      if (this._innerHTML.includes('<span')) {
+        const span = new MockEl('span');
+        this.appendChild(span);
+      }
+    }
+    get innerHTML() {
+      return this._innerHTML;
+    }
+    _setConnected(flag) {
+      this.isConnected = flag;
+      for (const ch of this.children) ch._setConnected(flag);
+    }
+    appendChild(child) {
+      child.parentNode = this;
+      child._setConnected(this.isConnected);
+      this.children.push(child);
+      return child;
+    }
+    contains(node) {
+      let cur = node;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    matches(selector) {
+      const parts = selector.split(',').map((s) => s.trim());
+      for (const p of parts) {
+        if (p.startsWith('.') && this._classes.has(p.slice(1))) return true;
+        if (p.toUpperCase() === this.tagName) return true;
+      }
+      return false;
+    }
+    closest(selector) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(selector)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    querySelector(selector) {
+      for (const ch of this.children) {
+        if (ch.matches(selector)) return ch;
+        const found = ch.querySelector(selector);
+        if (found) return found;
+      }
+      return null;
+    }
+    querySelectorAll() {
+      return [];
+    }
+    setAttribute() {}
+    addEventListener(type, fn) {
+      if (!this._listeners.has(type)) this._listeners.set(type, []);
+      this._listeners.get(type).push(fn);
+    }
+    dispatchClick() {
+      const path = [];
+      let cur = this;
+      while (cur) {
+        path.push(cur);
+        cur = cur.parentNode;
+      }
+      let stopped = false;
+      const evt = {
+        target: this,
+        composedPath: () => path,
+        stopPropagation: () => {
+          stopped = true;
+        },
+      };
+      for (const node of path) {
+        for (const fn of node._listeners.get('click') || []) {
+          fn(evt);
+        }
+        if (stopped) break;
+      }
+    }
+  }
+
+  try {
+    const byId = new Map();
+    const reg = (tag, id) => {
+      const el = new MockEl(tag, id);
+      el._setConnected(true);
+      byId.set(id, el);
+      return el;
+    };
+    const panelBase = reg('div', 'panel-base');
+    const baseContent = reg('div', 'base-content');
+    panelBase.appendChild(baseContent);
+    reg('div', 'panel-army');
+    reg('button', 'tab-base');
+    reg('button', 'tab-army');
+    reg('div', 'arena-prompt-chip');
+    reg('span', 'arena-prompt-text');
+    reg('button', 'btn-prompt-cancel');
+
+    globalThis.document = {
+      getElementById: (id) => byId.get(id) || null,
+      createElement: (tag) => new MockEl(tag),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    };
+    globalThis.window = {
+      matchMedia: () => ({ matches: true }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const hud = new HUDController({});
+    const sanctum = {
+      id: 'b_sanctum_1',
+      kind: ENTITY_KINDS.BUILDING,
+      team: 0,
+      factionId: 'lotus',
+      typeId: 'sanctum',
+      isMainBase: false,
+      isConstructed: true,
+      hp: 500,
+      maxHp: 500,
+      shield: 350,
+      maxShield: 350,
+      tileW: 3,
+      tileH: 3,
+      queue: [],
+    };
+    const snapshot = {
+      viewerTeam: 0,
+      factionId: 'lotus',
+      status: MATCH_STATUS.PLAYING,
+      teamState: { minerals: 300, gas: 100, supplyUsed: 5, supplyCap: 22, upgrades: [] },
+      entities: [sanctum],
+    };
+    hud._latestSnapshot = snapshot;
+    hud.selectBuilding(sanctum.id);
+
+    // Simulate landscape workflow: user focused Army tab and armed an ability, then clicks Set Warp on left panel
+    hud.setActiveTab('army', true);
+    hud.uiState.targetingAbility = { kind: 'command', abilityId: 'chrono', name: 'Chrono' };
+    hud._updateBasePanel(snapshot);
+
+    const rallyBtn = hud._inspectorRefs?.rallyBtn;
+    assert.ok(rallyBtn, 'Lotus Dojo inspector must render Set Warp button');
+    const innerSpan = rallyBtn.children[0];
+    assert.ok(innerSpan, 'Set Warp button must contain inner span element');
+
+    // Click the inner <span> (which gets detached when rallyBtn.innerHTML updates to "Tap Aura...")
+    innerSpan.dispatchClick();
+    assert.equal(innerSpan.isConnected, false, 'Old span was detached by innerHTML update');
+    assert.equal(hud.uiState.settingRally, true, 'Set Warp must stay active in landscape mode');
+    assert.equal(hud.uiState.selectedBuildingId, sanctum.id, 'Inspector must remain on Lotus Dojo');
+    assert.equal(hud.uiState.baseSubMode, 'building', 'Must not jump back to construct menu');
+    assert.equal(hud.uiState.activeTab, 'base', 'Clicking Set Warp in landscape must focus Base tab');
+    assert.equal(hud.uiState.targetingAbility, null, 'Clicking Set Warp must clear stale ability targeting');
+
+    // Clicking Set Warp a second time cancels settingRally without leaving the inspector
+    rallyBtn.children[0].dispatchClick();
+    assert.equal(hud.uiState.settingRally, false, 'Second click on Set Warp toggles off cleanly');
+    assert.equal(hud.uiState.selectedBuildingId, sanctum.id, 'Inspector stays open after cancelling Set Warp');
+
+    // Clicking empty background of panelBase still exits inspector back to Construction
+    panelBase.dispatchClick();
+    assert.equal(hud.uiState.selectedBuildingId, null, 'Empty sidebar background click exits inspector');
+    assert.equal(hud.uiState.baseSubMode, 'construct', 'Empty sidebar background click returns to Construction');
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+  }
+});
+
+test('Tutorial edge popups: beacon stays on board-edge targets and map tag arrow tracks target accurately', () => {
+  // 1. Wide/desktop viewport with ambient margins: edge-of-board pills center directly over target
+  const wideLeft = computeTutorialMapTagLayout(
+    {
+      x: 187,
+      y: 320,
+      ringRadiusPx: 20,
+      arenaLeft: 180,
+      arenaRight: 540,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 720,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    null
+  );
+  assert.equal(wideLeft.left, 117, 'Desktop viewport should center pill using ambient left margin');
+  assert.equal(wideLeft.left + wideLeft.arrowX, 187, 'Arrow tip must point straight at left-edge target');
+  assert.equal(wideLeft.placeBelow, false);
+
+  const wideRight = computeTutorialMapTagLayout(
+    {
+      x: 533,
+      y: 320,
+      ringRadiusPx: 20,
+      arenaLeft: 180,
+      arenaRight: 540,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 720,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    null
+  );
+  assert.equal(wideRight.left, 463, 'Desktop viewport should center pill using ambient right margin');
+  assert.equal(wideRight.left + wideRight.arrowX, 533, 'Arrow tip must point straight at right-edge target');
+
+  // 2. Narrow mobile viewport: pill clamps inside viewport and arrow slides to the target edge
+  const narrowLeft = computeTutorialMapTagLayout(
+    {
+      x: 7,
+      y: 320,
+      ringRadiusPx: 20,
+      arenaLeft: 0,
+      arenaRight: 360,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 360,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    null
+  );
+  assert.equal(narrowLeft.left, 6, 'Narrow viewport clamps pill inside left padding');
+  assert.equal(narrowLeft.arrowX, 12, 'Arrow slides to left edge of pill instead of staying centered 70px away');
+
+  const narrowRight = computeTutorialMapTagLayout(
+    {
+      x: 353,
+      y: 320,
+      ringRadiusPx: 20,
+      arenaLeft: 0,
+      arenaRight: 360,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 360,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    null
+  );
+  assert.equal(narrowRight.left, 214, 'Narrow viewport clamps pill inside right padding');
+  assert.equal(narrowRight.arrowX, 128, 'Arrow slides to right edge of pill toward right-edge target');
+
+  // 3. Top-edge & banner avoidance: flips below when top edge or top banner blocks space above
+  const topEdge = computeTutorialMapTagLayout(
+    {
+      x: 180,
+      y: 12,
+      ringRadiusPx: 20,
+      arenaLeft: 0,
+      arenaRight: 360,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 360,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    { pos: 'bottom', top: 550, bottom: 632 }
+  );
+  assert.equal(topEdge.placeBelow, true, 'Top-edge target must flip popup below beacon');
+  assert.equal(topEdge.top, 36, 'Flipped popup sits directly below beacon ring');
+
+  const nearTopBanner = computeTutorialMapTagLayout(
+    {
+      x: 180,
+      y: 110,
+      ringRadiusPx: 20,
+      arenaLeft: 0,
+      arenaRight: 360,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 360,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    { pos: 'top', top: 8, bottom: 92 }
+  );
+  assert.equal(nearTopBanner.placeBelow, true, 'Target right below top tutorial banner must flip below');
+  assert.ok(nearTopBanner.top >= 96, `Popup top (${nearTopBanner.top}) must not overlap top banner`);
+
+  const nearBottomBanner = computeTutorialMapTagLayout(
+    {
+      x: 180,
+      y: 590,
+      ringRadiusPx: 20,
+      arenaLeft: 0,
+      arenaRight: 360,
+      arenaTop: 0,
+      arenaBottom: 640,
+      viewportWidth: 360,
+      viewportHeight: 640,
+    },
+    { w: 140, h: 34 },
+    { pos: 'bottom', top: 540, bottom: 632 }
+  );
+  assert.equal(nearBottomBanner.placeBelow, false, 'Target near bottom banner stays above');
+  assert.ok(
+    nearBottomBanner.top + 34 <= 536,
+    `Popup bottom (${nearBottomBanner.top + 34}) must stay above bottom banner`
+  );
+
+  // 4. ArenaRenderer._drawTutorialBeacon must not push edge coordinates inward (e.g. flank Gold at x=10 or x=530)
+  const noop = () => {};
+  const mockCtx = {
+    save: noop,
+    restore: noop,
+    beginPath: noop,
+    arc: noop,
+    stroke: noop,
+  };
+  const mockCanvas = {
+    width: 720,
+    height: 640,
+    clientWidth: 720,
+    clientHeight: 640,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 720, height: 640 }),
+    getContext: () => mockCtx,
+  };
+  const renderer = new ArenaRenderer(mockCanvas);
+  renderer.resize();
+  renderer._drawTutorialBeacon(mockCtx, { x: 10, y: 480, label: 'Mid Gold (+12)' }, 0, 1.0);
+  const leftScreen = renderer.getTutorialBeaconScreenPos();
+  assert.ok(leftScreen, 'Renderer must publish beacon screen position');
+  assert.ok(
+    Math.abs(leftScreen.x - (renderer.offsetX + 10 * renderer.scale)) < 0.01,
+    `Left-edge beacon screen x (${leftScreen.x}) must match exact world x=10 without 22px clamping`
+  );
+  assert.equal(leftScreen.viewportWidth, 720);
+  assert.equal(leftScreen.viewportHeight, 640);
+
+  renderer._beaconSmooth = null;
+  renderer._drawTutorialBeacon(mockCtx, { x: WORLD_WIDTH - 10, y: 480, label: 'Mid Gold (+12)' }, 0, 2.0);
+  const rightScreen = renderer.getTutorialBeaconScreenPos();
+  assert.ok(
+    Math.abs(rightScreen.x - (renderer.offsetX + (WORLD_WIDTH - 10) * renderer.scale)) < 0.01,
+    `Right-edge beacon screen x (${rightScreen.x}) must match exact world x=${WORLD_WIDTH - 10}`
+  );
+
+  // 5. TutorialController gather_gold beacon points directly at edge Gold crystal (not clamped 20px inward)
+  const w1 = new GameWorld({
+    team0Faction: 'vanguard',
+    team1Faction: 'swarm',
+    mapId: 'twin_bridges',
+    tutorialMode: true,
+  });
+  setupTutorialWorld(w1, 'part1_building');
+  const tut1 = new TutorialController(w1, 'vanguard', 'part1_building');
+  while (tut1.currentStep && tut1.currentStep.id !== 'gather_gold') {
+    tut1.skipStep(w1);
+  }
+  const goldBeacon = tut1.getState({ activeTab: 'army', selectedUnitIds: new Set() }).beacon;
+  assert.ok(goldBeacon, 'gather_gold must emit a beacon');
+  assert.ok(
+    goldBeacon.x <= 12 || goldBeacon.x >= WORLD_WIDTH - 12,
+    `gather_gold beacon x (${goldBeacon.x}) must sit directly on flank edge Gold crystal, not clamped to 30`
+  );
+});
+
+test('Tutorial early enemy HQ kill: every chapter completes cleanly and main loop never freezes on throttled frame', () => {
+  // 1. Destroying enemy HQ on step 1 of every chapter must immediately complete that chapter without throwing
+  for (const part of TUTORIAL_PARTS) {
+    const world = new GameWorld({
+      team0Faction: part.faction,
+      team1Faction: part.enemyFaction,
+      mapId: 'twin_bridges',
+      tutorialMode: !part.noAssistance,
+    });
+    if (!part.noAssistance) {
+      setupTutorialWorld(world, part.id);
+    }
+    const tut = new TutorialController(world, part.faction, part.id);
+    const enemyHq = world.entities.find((e) => e.team === 1 && e.isMainBase && !e.isDead);
+    assert.ok(enemyHq, `Expected enemy HQ in ${part.id}`);
+    enemyHq.hp = 0;
+    enemyHq.isDead = true;
+    world.update(0.1);
+    assert.equal(world.status, MATCH_STATUS.ENDED);
+    assert.equal(world.winnerTeam, 0);
+
+    const res = tut.update(world, {});
+    assert.equal(res.advanced, true, `${part.id}: must advance immediately on early HQ kill`);
+    assert.equal(res.finished, true, `${part.id}: must finish immediately on early HQ kill`);
+    assert.equal(res.partCompleted, true, `${part.id}: must mark partCompleted on early HQ kill`);
+    assert.equal(res.nextPartId, getNextTutorialPartId(part.id));
+  }
+
+  // 2. Regression check on src/main.js: match-end must bypass 100ms tutorial poll throttle and never freeze loop
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const mainSrc = readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+  assert.match(
+    mainSrc,
+    /const matchEndedNow = this\.world\.status === MATCH_STATUS\.ENDED;\s*if \(this\.tutorial && \(matchEndedNow \|\| nowMs - this\._lastTutorialPollMs >= 100\)\)/,
+    'main.js must poll tutorial.update() immediately on the exact frame the match ends (bypassing 100ms throttle)'
+  );
+  assert.match(
+    mainSrc,
+    /this\._endedFramePainted && !tutorialPendingEnd/,
+    'main.js must not short-circuit _startLoop before tutorial finishes handling MATCH_STATUS.ENDED'
+  );
+  assert.match(
+    mainSrc,
+    /if \(matchEnded && this\.currentSnapshot\)\s*\{\s*this\._endedFramePainted = false;\s*this\.hud\.updateFromSnapshot\(this\.currentSnapshot\);\s*\}/,
+    'Dismissing tutorial after match end must unfreeze and reveal post-match summary'
   );
 });
